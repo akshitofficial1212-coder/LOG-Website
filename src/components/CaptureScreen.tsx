@@ -15,11 +15,24 @@ import {
 } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
+import { calculateAgeMonths, getStartingQuestIndex } from '../lib/guardrails';
 import type { MediaKind, MilestoneProgress } from '../types/log';
 import { isMilestoneCompleted, MAX_MEDIA_ITEMS } from '../types/log';
 
-const REC_CACHE_KEY = 'log_capture_recommendations_cache_v1';
+const REC_CACHE_KEY = 'log_capture_recommendations_cache_v2';
 const REC_INTERVAL_MS = 2500;
+
+type AgeStage = 'infant' | 'toddler' | 'preschool' | 'school' | 'tween' | 'teen' | 'young_adult';
+
+function getAgeStage(ageMonths: number | null): AgeStage {
+  if (ageMonths === null || ageMonths < 18) return 'infant';
+  if (ageMonths < 36) return 'toddler';
+  if (ageMonths < 72) return 'preschool';
+  if (ageMonths < 108) return 'school';
+  if (ageMonths < 156) return 'tween';
+  if (ageMonths < 216) return 'teen';
+  return 'young_adult';
+}
 
 interface CachedRecommendations {
   childKey: string;
@@ -29,20 +42,74 @@ interface CachedRecommendations {
 
 function buildDefaultRecommendations(
   childName: string,
+  ageMonths: number | null,
   progressMap: Record<string, MilestoneProgress>,
 ): string[] {
   const name = childName.trim() || 'Baby';
   const childLabel = childName.trim() || 'your little one';
-  const base = [
-    `Record in text format: ${name} smiled at me today!`,
-    `अरे जया, ${name} ने आज पहली बार अम्मा बोला!`,
-    `Save a voice memory of ${childLabel} laughing`,
-    `${name} rolled over from tummy to back`,
-    `Log a peek-a-boo moment with ${childLabel}`,
-    `${name} took their first solo steps today`,
-  ];
+  const stage = getAgeStage(ageMonths);
 
-  const unachievedHints = MILESTONE_CATALOG.filter((m) => !isMilestoneCompleted(progressMap[m.id]))
+  let base: string[];
+  if (stage === 'tween') {
+    base = [
+      `Record in text format: ${name} finished a big school project today!`,
+      `अरे जया, ${name} ने आज दोस्तों के साथ कमाल की कहानी सुनाई!`,
+      `Save a voice memory of ${childLabel} talking about their day`,
+      `${name} had a wobbly premolar / tooth swap update today`,
+      `Log a proud team sport or music practice moment for ${childLabel}`,
+      `${name} showed real grit solving a tough puzzle solo`,
+    ];
+  } else if (stage === 'school') {
+    base = [
+      `Record in text format: ${name} lost a wobbly tooth for the Tooth Fairy!`,
+      `अरे जया, ${name} ने आज खुद से पूरी कहानी पढ़ी!`,
+      `Save a voice memory of ${childLabel} explaining how something works`,
+      `${name} rode a two-wheeler without training wheels today`,
+      `Log a board game or creative hobby moment with ${childLabel}`,
+    ];
+  } else if (stage === 'preschool') {
+    base = [
+      `Record in text format: ${name} asked a hilarious "why?" question today!`,
+      `अरे जया, ${name} ने आज एक मज़ेदार कहानी सुनाई!`,
+      `Save a voice memory of ${childLabel} singing a rhyme`,
+      `${name} invited a friend into pretend play today`,
+      `Log a proud drawing or name-writing moment for ${childLabel}`,
+    ];
+  } else if (stage === 'teen') {
+    base = [
+      `Record in text format: ${name} sparked a thoughtful dinner-table debate!`,
+      `Save a voice memory of ${childLabel} sharing their latest passion`,
+      `${name} stayed up late working on a personal project`,
+      `Log a milestone of ${childLabel} owning a tough decision`,
+    ];
+  } else if (stage === 'young_adult') {
+    base = [
+      `Record in text format: ${name} took a big solo step toward adulthood today!`,
+      `Save a voice memory of a heartfelt conversation with ${childLabel}`,
+      `${name} had a wisdom teeth or college milestone update`,
+    ];
+  } else if (stage === 'toddler') {
+    base = [
+      `Record in text format: ${name} combined two words together today!`,
+      `अरे जया, ${name} ने आज पहली बार "मेरा" कहा!`,
+      `Save a voice memory of ${childLabel} chatting away`,
+      `${name} fed a doll during pretend play today`,
+      `${name} got a new molar tooth this week`,
+    ];
+  } else {
+    base = [
+      `Record in text format: ${name} smiled at me today!`,
+      `अरे जया, ${name} ने आज पहली बार अम्मा बोला!`,
+      `Save a voice memory of ${childLabel} laughing`,
+      `${name} rolled over from tummy to back`,
+      `Log a peek-a-boo moment with ${childLabel}`,
+      `${name} took their first solo steps today`,
+    ];
+  }
+
+  const startIdx = getStartingQuestIndex(ageMonths);
+  const unachievedHints = MILESTONE_CATALOG.slice(startIdx)
+    .filter((m) => !isMilestoneCompleted(progressMap[m.id]))
     .slice(0, 3)
     .map((m) => `${name}: ${m.title}`);
 
@@ -50,12 +117,69 @@ function buildDefaultRecommendations(
   return merged.slice(0, 10);
 }
 
+function buildQuickPromptsForStage(childName: string, ageMonths: number | null): string[] {
+  const name = childName.trim() || 'Baby';
+  const hindiName = childName.trim() || 'बच्चे';
+  const label = childName.trim() || 'your child';
+  const stage = getAgeStage(ageMonths);
+
+  if (stage === 'tween') {
+    return [
+      `अरे जया, ${hindiName} ने आज टीम में बहुत अच्छा किया!`,
+      `Save a voice memory of ${label} talking about their day`,
+      `${name} lost a baby tooth / premolar swap update`,
+    ];
+  }
+  if (stage === 'school') {
+    return [
+      `अरे जया, ${hindiName} ने आज खुद से पूरी किताब पढ़ी!`,
+      `Save a voice memory of ${label} telling a story`,
+      'Wobbly tooth or 6-year molar update today',
+    ];
+  }
+  if (stage === 'preschool') {
+    return [
+      `अरे जया, ${hindiName} ने आज बड़ा मज़ेदार सवाल पूछा!`,
+      `Save a voice memory of ${label} reciting a rhyme`,
+      `${name} comforted a friend or shared pretend play`,
+    ];
+  }
+  if (stage === 'teen') {
+    return [
+      `Save a voice memory of ${label}'s thoughts today`,
+      `${name} defended their own perspective at dinner`,
+      '12-year molar / braces or growth spurt note',
+    ];
+  }
+  if (stage === 'young_adult') {
+    return [
+      `Save a voice memory from today with ${label}`,
+      `${name} hit an independent milestone today`,
+      'Wisdom teeth / adult-threshold update',
+    ];
+  }
+  if (stage === 'toddler') {
+    return [
+      `अरे जया, ${hindiName} ने आज दो शब्द जोड़कर बोला!`,
+      `Save a voice memory of ${label} laughing`,
+      'Molar tooth appeared or Mirror Moment today',
+    ];
+  }
+  return [
+    `अरे जया, ${childName.trim() || 'बेबी'} ने आज पहली बार अम्मा बोला!`,
+    `Save a voice memory of ${childName.trim() || 'your little one'} laughing`,
+    'First tooth appeared this morning',
+  ];
+}
+
 function loadCachedRecommendations(
   childName: string,
+  ageMonths: number | null,
   progressMap: Record<string, MilestoneProgress>,
 ): string[] {
-  const childKey = childName.trim().toLowerCase();
-  const defaults = buildDefaultRecommendations(childName, progressMap);
+  const stage = getAgeStage(ageMonths);
+  const childKey = `${childName.trim().toLowerCase()}::${stage}`;
+  const defaults = buildDefaultRecommendations(childName, ageMonths, progressMap);
   try {
     const raw = localStorage.getItem(REC_CACHE_KEY);
     if (raw) {
@@ -82,13 +206,20 @@ function loadCachedRecommendations(
   return defaults;
 }
 
-function cacheUsedRecommendation(childName: string, prompt: string, current: string[]): string[] {
+function cacheUsedRecommendation(
+  childName: string,
+  ageMonths: number | null,
+  prompt: string,
+  current: string[],
+): string[] {
   const trimmed = prompt.trim();
   if (!trimmed) return current;
+  const stage = getAgeStage(ageMonths);
+  const childKey = `${childName.trim().toLowerCase()}::${stage}`;
   const next = Array.from(new Set([trimmed, ...current])).slice(0, 12);
   try {
     const payload: CachedRecommendations = {
-      childKey: childName.trim().toLowerCase(),
+      childKey,
       items: next,
       updatedAt: Date.now(),
     };
@@ -215,13 +346,20 @@ export const CaptureScreen: React.FC = () => {
     startUtteranceCapture,
   ]);
 
+  const childAgeMonths = useMemo(() => calculateAgeMonths(profile.dob), [profile.dob]);
+
   const [recommendations, setRecommendations] = useState<string[]>(() =>
-    loadCachedRecommendations(profile.childName, progressMap),
+    loadCachedRecommendations(profile.childName, childAgeMonths, progressMap),
   );
 
   useEffect(() => {
-    setRecommendations(loadCachedRecommendations(profile.childName, progressMap));
-  }, [profile.childName, progressMap]);
+    setRecommendations(loadCachedRecommendations(profile.childName, childAgeMonths, progressMap));
+  }, [profile.childName, childAgeMonths, progressMap]);
+
+  const quickPrompts = useMemo(
+    () => buildQuickPromptsForStage(profile.childName, childAgeMonths),
+    [profile.childName, childAgeMonths],
+  );
 
   const [recTicker, setRecTicker] = useState<{ index: number; prevIndex: number; tick: number }>({
     index: 0,
@@ -256,10 +394,10 @@ export const CaptureScreen: React.FC = () => {
     (cmd: string) => {
       const cleaned = cmd.trim();
       if (!cleaned || isBusy) return;
-      setRecommendations((prev) => cacheUsedRecommendation(profile.childName, cleaned, prev));
+      setRecommendations((prev) => cacheUsedRecommendation(profile.childName, childAgeMonths, cleaned, prev));
       void engine.submitTextCommand(cleaned);
     },
-    [engine, isBusy, profile.childName],
+    [childAgeMonths, engine, isBusy, profile.childName],
   );
 
   const handleTextSubmit = (e: React.FormEvent) => {
@@ -314,17 +452,13 @@ export const CaptureScreen: React.FC = () => {
       <main className="flex-1 flex flex-col justify-end px-4 sm:px-8 py-4 pb-[calc(17.5rem+env(safe-area-inset-bottom))] lg:pb-10">
         <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col justify-end gap-5">
 
-          {/* 1-Tap Quick Demo Prompts (Regional Hindi, Voice Memory, Teething) */}
+          {/* 1-Tap Quick Demo Prompts (Age-matched across Acts I–X) */}
           {engine.turns.length === 0 && !engine.draft && (
             <section
               aria-label="Quick memory prompts"
               className="animate-pop-in flex flex-wrap items-center gap-2"
             >
-              {[
-                `अरे जया, ${profile.childName.trim() || 'बेबी'} ने आज पहली बार अम्मा बोला!`,
-                `Save a voice memory of ${profile.childName.trim() || 'your little one'} laughing`,
-                'First tooth appeared this morning',
-              ].map((chip) => (
+              {quickPrompts.map((chip) => (
                 <button
                   key={chip}
                   type="button"
@@ -363,29 +497,29 @@ export const CaptureScreen: React.FC = () => {
           {engine.draft?.verificationIssue && (
             <section
               aria-label="Milestone verification check"
-              className="animate-pop-in rounded-2xl bg-sun-gold-light border-2 border-sun-gold p-4 sm:p-5 flex flex-col gap-3"
+              className="animate-pop-in rounded-2xl bg-cream-card/94 surface-frosted border border-sun-gold/55 border-l-4 border-l-sun-gold p-3.5 sm:p-4 flex flex-col gap-2.5 shadow-sm"
             >
               <div className="flex items-start gap-2.5">
-                <AlertTriangle className="w-5 h-5 text-on-sun-gold shrink-0 mt-0.5" />
-                <div>
-                  <h2 className="font-playful text-base font-bold text-on-sun-gold">
+                <AlertTriangle className="w-4 h-4 text-on-sun-gold shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <h2 className="font-playful text-sm font-bold text-ink-black">
                     {engine.draft.verificationIssue.headline}
                   </h2>
-                  <p className="font-friendly text-sm text-on-sun-gold mt-1 leading-relaxed">
+                  <p className="font-friendly text-xs sm:text-sm text-on-surface-variant mt-0.5 leading-relaxed">
                     {engine.draft.verificationIssue.question}
                   </p>
-                  <p className="font-friendly text-xs text-on-sun-gold/80 mt-1">
+                  <p className="font-friendly text-[11px] text-on-surface-variant/80 mt-0.5">
                     {engine.draft.verificationIssue.detail}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 {engine.draft.verificationIssue.suggestedCorrection && (
                   <button
                     type="button"
                     onClick={engine.applySuggestedCorrection}
-                    className="min-h-[44px] px-4 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-xs font-bold cursor-pointer"
+                    className="min-h-[36px] px-3 rounded-lg bg-meadow-green/90 text-on-meadow-green font-playful text-xs font-semibold hover:opacity-95 cursor-pointer"
                   >
                     Use suggested fix
                   </button>
@@ -393,21 +527,21 @@ export const CaptureScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={engine.dismissVerificationToEdit}
-                  className="min-h-[44px] px-4 rounded-xl bg-cream-card border border-outline-variant font-playful text-xs font-bold text-ink-black cursor-pointer"
+                  className="min-h-[36px] px-3 rounded-lg bg-surface-low border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black hover:bg-surface-container cursor-pointer"
                 >
                   Edit details
                 </button>
                 <button
                   type="button"
                   onClick={() => void engine.commitDraftWithStatus('overridden')}
-                  className="min-h-[44px] px-4 rounded-xl bg-coral-joy text-[#FFFDF8] font-friendly text-xs font-bold cursor-pointer"
+                  className="min-h-[36px] px-3 rounded-lg bg-surface-low border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black hover:bg-surface-container cursor-pointer"
                 >
                   Save as Early Bloomer
                 </button>
                 <button
                   type="button"
                   onClick={() => void engine.commitDraftWithStatus('unverified_note')}
-                  className="min-h-[44px] px-4 rounded-xl bg-surface-low border border-outline-variant font-friendly text-xs font-bold text-ink-black cursor-pointer"
+                  className="min-h-[36px] px-3 rounded-lg bg-surface-low border border-outline-variant/80 font-friendly text-xs font-semibold text-on-surface-variant hover:text-ink-black hover:bg-surface-container cursor-pointer"
                 >
                   Save as Family Note
                 </button>
@@ -417,23 +551,23 @@ export const CaptureScreen: React.FC = () => {
 
           {/* Active Draft Card */}
           {engine.draft && (
-            <section className="animate-pop-in rounded-3xl bg-cream-card/86 backdrop-blur-md border border-outline-variant/80 p-5 flex flex-col gap-4 shadow-md">
+            <section className="animate-pop-in rounded-2xl bg-cream-card/90 backdrop-blur-md border border-outline-variant/75 p-3.5 sm:p-4 flex flex-col gap-2.5 shadow-sm">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant">
                   <span className="font-playful text-sm font-bold text-ink-black">Draft Entry</span>
-                  <span className="tabular-nums">
+                  <span className="tabular-nums text-[11px]">
                     ({engine.draft.mediaBlobs.length}/{MAX_MEDIA_ITEMS} media)
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1 p-1 rounded-2xl bg-surface-low">
+                <div className="flex items-center gap-1 p-0.5 rounded-xl bg-surface-low border border-outline-variant/60">
                   <button
                     type="button"
                     onClick={() => engine.toggleDraftFormat('text')}
-                    className={`min-h-[44px] px-3.5 rounded-xl font-friendly text-xs font-bold transition-colors duration-150 cursor-pointer ${
+                    className={`min-h-[32px] px-2.5 rounded-lg font-friendly text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                       engine.draft.format === 'text'
                         ? 'bg-cream-card text-ink-black shadow-xs'
-                        : 'text-on-surface-variant'
+                        : 'text-on-surface-variant hover:text-ink-black'
                     }`}
                   >
                     Text entry
@@ -441,10 +575,10 @@ export const CaptureScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => engine.toggleDraftFormat('voice')}
-                    className={`min-h-[44px] px-3.5 rounded-xl font-friendly text-xs font-bold transition-colors duration-150 cursor-pointer ${
+                    className={`min-h-[32px] px-2.5 rounded-lg font-friendly text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                       engine.draft.format === 'voice'
                         ? 'bg-cream-card text-ink-black shadow-xs'
-                        : 'text-on-surface-variant'
+                        : 'text-on-surface-variant hover:text-ink-black'
                     }`}
                   >
                     Voice memory
@@ -453,23 +587,23 @@ export const CaptureScreen: React.FC = () => {
               </div>
 
               <textarea
-                rows={3}
+                rows={2}
                 value={engine.draft.transcript}
                 onChange={(e) => engine.updateDraftTranscript(e.target.value)}
                 placeholder="Write or adjust what happened..."
-                className="ruled-paper w-full rounded-2xl border border-outline-variant bg-surface-lowest px-4 py-2 font-friendly text-base text-ink-black focus:outline-none focus:border-meadow-green resize-none"
+                className="ruled-paper w-full rounded-xl border border-outline-variant/85 bg-surface-lowest px-3.5 py-2 font-friendly text-sm sm:text-base text-ink-black focus:outline-none focus:border-meadow-green resize-none"
               />
 
               {/* Optional Milestone Link */}
               <div className="flex items-center gap-2 flex-wrap">
-                <label htmlFor="draft-milestone-select" className="font-playful text-xs font-bold text-on-surface-variant">
-                  Linked quest:
+                <label htmlFor="draft-milestone-select" className="font-playful text-xs font-semibold text-on-surface-variant">
+                  Quest:
                 </label>
                 <select
                   id="draft-milestone-select"
                   value={engine.draft.milestoneId ?? ''}
                   onChange={(e) => engine.updateDraftMilestone(e.target.value || undefined)}
-                  className="flex-1 min-w-[200px] min-h-[44px] rounded-xl border border-outline-variant bg-surface-lowest px-3 font-friendly text-base sm:text-xs font-semibold text-ink-black focus:outline-none focus:border-meadow-green"
+                  className="flex-1 min-w-[180px] min-h-[36px] rounded-xl border border-outline-variant/85 bg-surface-lowest px-2.5 font-friendly text-sm sm:text-xs font-semibold text-ink-black focus:outline-none focus:border-meadow-green"
                 >
                   <option value="">General daily moment (no quest)</option>
                   {MILESTONE_CATALOG.map((q) => (
@@ -487,17 +621,17 @@ export const CaptureScreen: React.FC = () => {
 
               {/* Dedicated Voice Memory Recorder */}
               {engine.voiceRecorderOpen && (
-                <div className="rounded-xl bg-meadow-light/70 border border-meadow-green/30 p-3 flex items-center justify-between gap-2 flex-wrap">
+                <div className="rounded-xl bg-meadow-light/55 border border-meadow-green/25 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
                   <span className="font-friendly text-xs font-semibold text-ink-black">
                     {engine.isRecordingVoiceMemory
                       ? 'Recording voice memory… tap Stop when finished.'
-                      : 'Capture a voice clip to play later in your Passport pocket radio.'}
+                      : 'Capture a voice clip to keep with this moment.'}
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={engine.isRecordingVoiceMemory ? engine.stopVoiceMemoryRecording : () => void engine.startVoiceMemoryRecording()}
-                      className={`min-h-[44px] px-4 rounded-xl font-playful text-xs font-bold text-[#FFFDF8] inline-flex items-center gap-1.5 cursor-pointer ${
+                      className={`min-h-[36px] px-3 rounded-lg font-playful text-xs font-semibold text-[#FFFDF8] inline-flex items-center gap-1.5 cursor-pointer ${
                         engine.isRecordingVoiceMemory ? 'bg-coral-joy' : 'bg-meadow-green'
                       }`}
                     >
@@ -508,7 +642,7 @@ export const CaptureScreen: React.FC = () => {
                       type="button"
                       onClick={() => engine.setVoiceRecorderOpen(false)}
                       aria-label="Close voice recorder"
-                      className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-on-surface-variant cursor-pointer"
+                      className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-on-surface-variant cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -518,7 +652,7 @@ export const CaptureScreen: React.FC = () => {
 
               {/* Attached Media Thumbnails (0–3 enforced) */}
               {engine.draft.mediaBlobs.length > 0 && (
-                <div className="flex items-center gap-2.5 overflow-x-auto touch-pan-y pb-1">
+                <div className="flex items-center gap-2 overflow-x-auto touch-pan-y pb-1">
                   {engine.draft.mediaBlobs.map((blob, idx) => (
                     <MediaThumb
                       key={`${idx}-${blob.size}-${blob.type}`}
@@ -530,43 +664,43 @@ export const CaptureScreen: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-outline-variant">
-                <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-outline-variant/60">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     type="button"
                     onClick={triggerPhotoPicker}
                     disabled={engine.draft.mediaBlobs.length >= MAX_MEDIA_ITEMS}
-                    className="min-h-[44px] px-3.5 rounded-xl bg-surface-low border border-outline-variant font-playful text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
+                    className="min-h-[36px] px-3 rounded-lg bg-surface-low/90 border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 hover:bg-surface-container disabled:opacity-45 cursor-pointer"
                   >
-                    <ImagePlus className="w-4 h-4" />
+                    <ImagePlus className="w-3.5 h-3.5" />
                     <span>Photo</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => triggerCamera('photo')}
                     disabled={engine.draft.mediaBlobs.length >= MAX_MEDIA_ITEMS}
-                    className="min-h-[44px] px-3.5 rounded-xl bg-surface-low border border-outline-variant font-playful text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
+                    className="min-h-[36px] px-3 rounded-lg bg-surface-low/90 border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 hover:bg-surface-container disabled:opacity-45 cursor-pointer"
                   >
-                    <Camera className="w-4 h-4" />
+                    <Camera className="w-3.5 h-3.5" />
                     <span>Camera</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={engine.discardDraft}
-                    className="min-h-[44px] px-3.5 rounded-xl font-playful text-xs font-semibold text-on-surface-variant hover:text-coral-joy inline-flex items-center gap-1 cursor-pointer"
+                    className="min-h-[36px] px-2.5 rounded-lg font-friendly text-xs font-semibold text-on-surface-variant hover:text-coral-joy inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                     <span>Discard</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => void engine.commitDraftWithStatus()}
-                    className="min-h-[44px] px-5 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 hover:opacity-95 cursor-pointer"
+                    className="min-h-[36px] px-4 rounded-lg bg-meadow-green text-on-meadow-green font-playful text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-95 cursor-pointer"
                   >
-                    <Check className="w-4 h-4" />
+                    <Check className="w-3.5 h-3.5" />
                     <span>Save Entry</span>
                   </button>
                 </div>
@@ -574,10 +708,10 @@ export const CaptureScreen: React.FC = () => {
             </section>
           )}
 
-          {/* Enlarged Chat Column Merged Seamlessly with Bottom Navigation */}
-          <section className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 lg:static lg:z-auto rounded-t-3xl rounded-b-none lg:rounded-3xl bg-cream-card/92 surface-frosted border border-b-0 lg:border-b border-outline-variant/80 px-4 pt-4 pb-3 sm:p-6 flex flex-col gap-3 shadow-[0_-10px_28px_rgba(28,27,25,0.12)] lg:shadow-lg">
+          {/* Compact Chat Input Column */}
+          <section className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 lg:static lg:z-auto rounded-t-2xl rounded-b-none lg:rounded-2xl bg-cream-card/92 surface-frosted border border-b-0 lg:border-b border-outline-variant/75 px-3.5 pt-3 pb-2.5 sm:px-4 sm:py-3.5 flex flex-col gap-2 shadow-[0_-8px_22px_rgba(28,27,25,0.09)] lg:shadow-md">
             {(engine.caption || isListening || (isBusy && engine.activeInputMode === 'voice')) && (
-              <div className="flex items-center justify-between gap-3 text-xs font-friendly font-bold text-meadow-green px-1">
+              <div className="flex items-center justify-between gap-3 text-xs font-friendly font-semibold text-meadow-green px-0.5">
                 <span className="min-w-0 truncate">
                   {engine.caption ||
                     (isListening
@@ -586,7 +720,7 @@ export const CaptureScreen: React.FC = () => {
                 </span>
                 {isListening && (
                   <div className="flex items-center gap-2 shrink-0">
-                    <div className="w-16 h-2 rounded-full bg-surface-container overflow-hidden" aria-label="Microphone level">
+                    <div className="w-16 h-1.5 rounded-full bg-surface-container overflow-hidden" aria-label="Microphone level">
                       <div
                         className="h-full rounded-full bg-coral-joy transition-[width] duration-75"
                         style={{ width: `${Math.max(12, Math.round(engine.micLevel * 100))}%` }}
@@ -604,7 +738,7 @@ export const CaptureScreen: React.FC = () => {
               </div>
             )}
 
-            <form onSubmit={handleTextSubmit} className="flex flex-col gap-3">
+            <form onSubmit={handleTextSubmit} className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
                 <div className="relative flex-1 min-w-0">
                   <textarea
@@ -626,43 +760,41 @@ export const CaptureScreen: React.FC = () => {
                       }
                     }}
                     aria-label="Command or memory input"
-                    className="block w-full min-w-0 h-16 sm:h-[68px] rounded-lg border border-outline-variant bg-surface-lowest px-3 py-2 font-friendly text-sm sm:text-base text-ink-black focus:outline-none focus:border-meadow-green resize-none leading-snug"
+                    className="block w-full min-w-0 h-12 sm:h-[54px] rounded-xl border border-outline-variant/85 bg-surface-lowest px-3 py-2 font-friendly text-sm text-ink-black focus:outline-none focus:border-meadow-green resize-none leading-snug"
                   />
 
                   {!textInput && (
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 px-3 py-2 flex flex-col justify-between overflow-hidden rounded-lg"
+                      className="pointer-events-none absolute inset-0 px-3 py-1.5 flex items-center justify-between gap-2 overflow-hidden rounded-xl"
                     >
-                      <div className="relative h-9 overflow-hidden">
+                      <div className="relative flex-1 h-8 overflow-hidden">
                         {recTicker.tick > 0 && previousRecommendation && (
                           <span
                             key={`rec-out-${recTicker.tick}`}
-                            className="rec-slide-out absolute inset-0 font-friendly text-xs sm:text-sm text-on-surface-variant/75 leading-tight line-clamp-2"
+                            className="rec-slide-out absolute inset-0 font-friendly text-xs text-on-surface-variant/65 leading-tight line-clamp-2"
                           >
-                            Try: &ldquo;{previousRecommendation}&rdquo;
+                            {previousRecommendation}
                           </span>
                         )}
                         <span
                           key={`rec-in-${recTicker.tick}`}
                           className={`${
                             recTicker.tick > 0 ? 'rec-slide-in ' : ''
-                          }absolute inset-0 font-friendly text-xs sm:text-sm text-on-surface-variant/75 leading-tight line-clamp-2`}
+                          }absolute inset-0 font-friendly text-xs text-on-surface-variant/65 leading-tight line-clamp-2`}
                         >
-                          Try: &ldquo;{activeRecommendation}&rdquo;
+                          {activeRecommendation}
                         </span>
                       </div>
 
-                      <div className="flex justify-end">
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          onClick={() => runCachedCommand(activeRecommendation)}
-                          className="pointer-events-auto text-[10px] leading-none font-playful font-semibold text-meadow-green hover:underline cursor-pointer"
-                        >
-                          Try this
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={() => runCachedCommand(activeRecommendation)}
+                        className="pointer-events-auto shrink-0 text-[11px] font-friendly font-semibold text-meadow-green/90 hover:text-meadow-green hover:underline cursor-pointer"
+                      >
+                        Use
+                      </button>
                     </div>
                   )}
                 </div>
@@ -671,15 +803,15 @@ export const CaptureScreen: React.FC = () => {
                   type="submit"
                   disabled={isBusy || !textInput.trim()}
                   aria-label="Send message"
-                  className="w-11 h-11 rounded-lg bg-ink-black text-on-ink-black inline-flex items-center justify-center disabled:opacity-45 cursor-pointer shrink-0"
+                  className="w-10 h-10 rounded-xl bg-ink-black text-on-ink-black inline-flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
                 >
                   <Send className="w-4 h-4" />
                 </button>
               </div>
 
               {/* Desktop centered middle voice button (on mobile this sits in the middle of the merged nav bar directly below) */}
-              <div className="hidden lg:flex items-center justify-between gap-3 pt-1">
-                <span className="font-friendly text-[11px] font-semibold text-on-surface-variant/75">
+              <div className="hidden lg:flex items-center justify-between gap-3 pt-0.5">
+                <span className="font-friendly text-[11px] font-medium text-on-surface-variant/70">
                   Powered by Sarvam AI
                 </span>
                 <button
@@ -689,10 +821,10 @@ export const CaptureScreen: React.FC = () => {
                   }
                   disabled={isBusy}
                   aria-label={isListening ? 'Finish speaking with Jaya' : 'Speak with Jaya'}
-                  className={`w-13 h-13 rounded-full overflow-hidden bg-white shadow-md flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-150 disabled:opacity-60 ${
+                  className={`w-11 h-11 rounded-full overflow-hidden bg-white shadow-sm flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-150 disabled:opacity-60 ${
                     isListening
-                      ? 'ring-4 ring-coral-joy scale-105'
-                      : 'ring-2 ring-outline-variant hover:scale-105'
+                      ? 'ring-2 ring-coral-joy scale-105'
+                      : 'ring-1 ring-outline-variant hover:scale-105'
                   }`}
                 >
                   <img
@@ -701,7 +833,7 @@ export const CaptureScreen: React.FC = () => {
                     className="w-full h-full object-cover scale-[1.38] pointer-events-none select-none"
                   />
                 </button>
-                <span className="font-friendly text-[11px] font-semibold text-on-surface-variant/75">
+                <span className="font-friendly text-[11px] font-medium text-on-surface-variant/70">
                   Saved on this device
                 </span>
               </div>

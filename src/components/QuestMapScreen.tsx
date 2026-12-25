@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCircle2, Clock, MapPin, Mic, Star, X } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, ChevronUp, Clock, Heart, MapPin, Mic, Star, X } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG, PERMANENT_DENTAL_PHASES } from '../data/milestones';
-import { calculateAgeMonths, formatChildAge } from '../lib/guardrails';
+import { calculateAgeMonths, formatChildAge, getActiveQuestForChild, getStartingQuestIndex } from '../lib/guardrails';
 import { triggerHaptic } from '../lib/haptics';
-import { isMilestoneCompleted, type MilestoneDefinition, type SideQuest } from '../types/log';
+import { isMilestoneCompleted, type JournalEntry, type MilestoneDefinition, type SideQuest } from '../types/log';
+import { CollapsibleMomentsList } from './CollapsibleMomentsList';
 import { MilestoneMedallionIcon } from './MilestoneMedallionIcon';
 import { TeethArchTracker } from './TeethArchTracker';
 
@@ -113,8 +114,10 @@ function buildSmoothSCurve(points: Array<{ x: number; y: number }>): string {
 export const QuestMapScreen: React.FC = () => {
   const {
     profile,
+    entries,
     progressMap,
     openCaptureForQuest,
+    removeEntry,
     toggleSideQuest,
     toggleTooth,
     markQuestAchieved,
@@ -125,6 +128,13 @@ export const QuestMapScreen: React.FC = () => {
     quest: MilestoneDefinition;
     sideQuest: SideQuest;
   } | null>(null);
+  const [showEarlierChapters, setShowEarlierChapters] = useState(false);
+  const [expandedMomentGroups, setExpandedMomentGroups] = useState<Record<string, boolean>>({});
+  const [sheetSections, setSheetSections] = useState<{
+    moments: boolean;
+    sideQuests: boolean;
+    dental: boolean;
+  }>({ moments: true, sideQuests: true, dental: false });
   const trackWrapRef = useRef<HTMLDivElement | null>(null);
   const circleRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const sheetRef = useRef<HTMLDivElement | null>(null);
@@ -164,7 +174,14 @@ export const QuestMapScreen: React.FC = () => {
     setDragY(0);
     setIsDraggingSheet(false);
     setIsDismissingSheet(false);
-  }, [selectedQuest?.id]);
+    if (selectedQuest) {
+      setSheetSections({
+        moments: true,
+        sideQuests: false,
+        dental: selectedQuest.actNumber <= 5,
+      });
+    }
+  }, [selectedQuest]);
 
   const dismissSheet = useCallback(() => {
     setIsDismissingSheet(true);
@@ -261,6 +278,18 @@ export const QuestMapScreen: React.FC = () => {
   const babyAgeMonths = useMemo(() => calculateAgeMonths(profile.dob), [profile.dob]);
   const babyAgeLabel = useMemo(() => formatChildAge(profile.dob), [profile.dob]);
 
+  const startQuestIndex = useMemo(() => getStartingQuestIndex(babyAgeMonths), [babyAgeMonths]);
+
+  // Reset earlier-chapter fold when DOB shifts the child's starting stage
+  useEffect(() => {
+    setShowEarlierChapters(false);
+  }, [startQuestIndex]);
+
+  const visibleCatalog = useMemo(
+    () => (showEarlierChapters || startQuestIndex <= 0 ? MILESTONE_CATALOG : MILESTONE_CATALOG.slice(startQuestIndex)),
+    [showEarlierChapters, startQuestIndex],
+  );
+
   const allLoggedTeethIds = useMemo(() => {
     const set = new Set<string>();
     for (const p of Object.values(progressMap)) {
@@ -277,16 +306,45 @@ export const QuestMapScreen: React.FC = () => {
     return count;
   }, [allLoggedTeethIds]);
 
-  // Single clear active milestone medallion so butterflies know where to perch
-  const activeQuestId = useMemo(() => {
-    const unachieved = MILESTONE_CATALOG.filter((q) => !isMilestoneCompleted(progressMap[q.id]));
-    if (unachieved.length === 0) return MILESTONE_CATALOG[MILESTONE_CATALOG.length - 1].id;
-    if (babyAgeMonths !== null) {
-      const windowMatch = unachieved.find((q) => babyAgeMonths <= q.plausibleWindowMonths[1] + 1);
-      if (windowMatch) return windowMatch.id;
+  // Single clear active milestone medallion matching the child's current age & progress
+  const activeQuestId = useMemo(
+    () => getActiveQuestForChild(babyAgeMonths, progressMap).id,
+    [babyAgeMonths, progressMap],
+  );
+
+  // Map every user recording / journal entry onto its matching milestone (linked or age-matched)
+  const momentsByQuestId = useMemo(() => {
+    const map: Record<string, JournalEntry[]> = {};
+    const validIds = new Set(MILESTONE_CATALOG.map((q) => q.id));
+
+    for (const entry of entries) {
+      let targetId =
+        entry.milestoneId && validIds.has(entry.milestoneId) ? entry.milestoneId : undefined;
+      if (!targetId) {
+        const ageAtEntry = calculateAgeMonths(profile.dob, entry.createdAt);
+        if (ageAtEntry !== null) {
+          targetId = MILESTONE_CATALOG[getStartingQuestIndex(ageAtEntry)]?.id;
+        }
+      }
+      if (!targetId) targetId = activeQuestId;
+      if (!map[targetId]) map[targetId] = [];
+      map[targetId].push(entry);
     }
-    return unachieved[0].id;
-  }, [babyAgeMonths, progressMap]);
+
+    for (const list of Object.values(map)) {
+      list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    }
+    return map;
+  }, [activeQuestId, entries, profile.dob]);
+
+  const hiddenEarlierMomentsCount = useMemo(() => {
+    if (showEarlierChapters || startQuestIndex <= 0) return 0;
+    let total = 0;
+    for (let i = 0; i < startQuestIndex; i += 1) {
+      total += momentsByQuestId[MILESTONE_CATALOG[i].id]?.length ?? 0;
+    }
+    return total;
+  }, [momentsByQuestId, showEarlierChapters, startQuestIndex]);
 
   const getQuestState = useCallback(
     (quest: MilestoneDefinition): QuestState => {
@@ -304,7 +362,7 @@ export const QuestMapScreen: React.FC = () => {
     const wrapRect = wrap.getBoundingClientRect();
     const pts: Array<{ key: string; reached: boolean; x: number; y: number }> = [];
 
-    for (const q of MILESTONE_CATALOG) {
+    for (const q of visibleCatalog) {
       const completedSubs = progressMap[q.id]?.completedSideQuestIds ?? [];
       const questCompleted = isMilestoneCompleted(progressMap[q.id]);
       for (const sq of q.sideQuests) {
@@ -315,6 +373,18 @@ export const QuestMapScreen: React.FC = () => {
         pts.push({
           key: subKey,
           reached: questCompleted || completedSubs.includes(sq.id),
+          x: r.left - wrapRect.left + r.width / 2,
+          y: r.top - wrapRect.top + r.height / 2,
+        });
+      }
+
+      const momentsKey = `moments-${q.id}`;
+      const momentsEl = circleRefs.current[momentsKey];
+      if (momentsEl) {
+        const r = momentsEl.getBoundingClientRect();
+        pts.push({
+          key: momentsKey,
+          reached: questCompleted || (momentsByQuestId[q.id]?.length ?? 0) > 0,
           x: r.left - wrapRect.left + r.width / 2,
           y: r.top - wrapRect.top + r.height / 2,
         });
@@ -347,7 +417,7 @@ export const QuestMapScreen: React.FC = () => {
       fullPath: buildSmoothSCurve(pts),
       goldPath: goldEndIdx > 0 ? buildSmoothSCurve(pts.slice(0, goldEndIdx + 1)) : '',
     });
-  }, [activeQuestId, progressMap]);
+  }, [activeQuestId, momentsByQuestId, progressMap, visibleCatalog]);
 
   useLayoutEffect(() => {
     recomputeTrack();
@@ -370,7 +440,7 @@ export const QuestMapScreen: React.FC = () => {
       ? `${profile.childName}, ${babyAgeLabel}`
       : profile.childName
     : babyAgeLabel
-      ? `Baby, ${babyAgeLabel}`
+      ? `${babyAgeMonths !== null && babyAgeMonths >= 24 ? 'Child' : 'Baby'}, ${babyAgeLabel}`
       : 'You are here';
 
   return (
@@ -382,6 +452,37 @@ export const QuestMapScreen: React.FC = () => {
 
       {/* Transparent S-Curved Em-Dash Track & Tactile Circular Medallions over the Living Backdrop */}
       <main className="flex-1 px-4 sm:px-8 pt-2 pb-28 lg:pb-16">
+        {startQuestIndex > 0 && (
+          <div className="max-w-4xl mx-auto mb-3 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setShowEarlierChapters((prev) => !prev)}
+              className="min-h-[40px] px-4 py-1.5 rounded-2xl bg-[#FAF7F0]/90 dark:bg-[#1E1B4B]/88 backdrop-blur-md border border-[#14746F]/45 dark:border-[#F4CE54]/40 text-[#1E325C] dark:text-[#F8FAFC] font-playful text-xs font-bold shadow-xs inline-flex items-center gap-2 hover:opacity-95 cursor-pointer transition-opacity"
+            >
+              {showEarlierChapters ? (
+                <>
+                  <ChevronUp className="w-4 h-4 shrink-0 text-[#14746F] dark:text-[#F4CE54]" />
+                  <span>
+                    Focus on {profile.childName ? `${profile.childName}’s` : 'current'} stage (
+                    {babyAgeLabel ?? MILESTONE_CATALOG[startQuestIndex]?.avgWindowLabel})
+                  </span>
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="w-4 h-4 shrink-0 text-[#14746F] dark:text-[#F4CE54]" />
+                  <span>
+                    Starting at {babyAgeLabel ?? MILESTONE_CATALOG[startQuestIndex]?.avgWindowLabel} · Show {startQuestIndex} earlier{' '}
+                    {startQuestIndex === 1 ? 'milestone' : 'milestones'}
+                    {hiddenEarlierMomentsCount > 0
+                      ? ` (${hiddenEarlierMomentsCount} ${hiddenEarlierMomentsCount === 1 ? 'moment' : 'moments'})`
+                      : ''}
+                  </span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
+
         <div ref={trackWrapRef} className="max-w-4xl mx-auto relative">
           {/* Dynamic S-Curved Rounded Em-Dash Track SVG */}
           {trackGeo.width > 0 && trackGeo.fullPath && (
@@ -427,12 +528,17 @@ export const QuestMapScreen: React.FC = () => {
           <div className="relative z-10 flex flex-col gap-6 sm:gap-7 py-4">
             {(() => {
               let waveStep = 0;
-              return MILESTONE_CATALOG.map((quest) => {
+              return visibleCatalog.map((quest, qIdx) => {
                 const meta = NODE_META[quest.id] ?? {
                   shortLabel: quest.title,
                   ageChip: quest.avgWindowLabel,
                   align: 'center',
                 };
+                const topBannerText =
+                  meta.bannerBefore ??
+                  (qIdx === 0
+                    ? `Act ${quest.actNumber}: ${quest.actTitle} (${quest.actRangeLabel})`
+                    : undefined);
                 const state = getQuestState(quest);
                 const isPast = state === 'past';
                 const isCurrent = state === 'current';
@@ -458,10 +564,10 @@ export const QuestMapScreen: React.FC = () => {
                 return (
                   <React.Fragment key={quest.id}>
                     {/* Minimal Centered Act Pill Divider */}
-                    {meta.bannerBefore && (
+                    {topBannerText && (
                       <div className="flex justify-center py-2">
                         <span className="px-4 py-1.5 rounded-2xl bg-[#FAF7F0]/92 dark:bg-[#1E1B4B]/90 backdrop-blur-md border border-[#14746F]/60 dark:border-[#F4CE54]/50 text-[#1E325C] dark:text-[#F8FAFC] font-playful text-xs font-bold shadow-sm text-center">
-                          {meta.bannerBefore}
+                          {topBannerText}
                         </span>
                       </div>
                     )}
@@ -516,6 +622,104 @@ export const QuestMapScreen: React.FC = () => {
                         </div>
                       );
                     })}
+
+                    {/* Collapsible "Your Moments" Node in between Sub-Milestones & Major Milestone */}
+                    {(() => {
+                      const questEntries = momentsByQuestId[quest.id] ?? [];
+                      if (questEntries.length === 0 && !isCurrent) return null;
+
+                      const momentsPos = SUB_WAVE_POSITIONS[waveStep % SUB_WAVE_POSITIONS.length];
+                      waveStep += 1;
+                      const momentsRefKey = `moments-${quest.id}`;
+                      const isMomentsOpen = Boolean(expandedMomentGroups[quest.id]);
+                      const voiceCount = questEntries.filter((e) => e.format === 'voice' || Boolean(e.audioBlob)).length;
+                      const noteCount = questEntries.length - voiceCount;
+                      const summaryParts = [
+                        voiceCount > 0 ? `${voiceCount} voice` : '',
+                        noteCount > 0 ? `${noteCount} ${noteCount === 1 ? 'note' : 'notes'}` : '',
+                      ].filter(Boolean);
+
+                      return (
+                        <div className="flex flex-col gap-3">
+                          <div className={`flex ${momentsPos.rowClass}`}>
+                            <button
+                              type="button"
+                              aria-expanded={isMomentsOpen}
+                              onClick={() =>
+                                setExpandedMomentGroups((prev) => ({
+                                  ...prev,
+                                  [quest.id]: !prev[quest.id],
+                                }))
+                              }
+                              className={`medallion-tappable group flex items-center gap-3 cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2DD4BF]/60 rounded-2xl ${
+                                momentsPos.labelSide === 'left' ? 'flex-row-reverse text-right' : 'flex-row text-left'
+                              }`}
+                            >
+                              <div
+                                ref={(el) => {
+                                  circleRefs.current[momentsRefKey] = el;
+                                }}
+                                className={`relative w-12 h-12 rounded-full shrink-0 border-[3px] flex items-center justify-center transition-transform duration-150 group-hover:scale-105 ${
+                                  questEntries.length > 0
+                                    ? 'bg-[#E85D75] border-[#FFFDF8] text-[#FFFDF8] shadow-[2px_4px_0_#BE185D]'
+                                    : 'bg-[#FFFDF8] dark:bg-[#1E293B] border-[#E85D75]/70 text-[#E85D75] shadow-[2px_4px_0_#FDA4AF] dark:shadow-[2px_4px_0_rgba(15,23,42,0.85)]'
+                                }`}
+                              >
+                                <Heart className={`w-5 h-5 ${questEntries.length > 0 ? 'fill-current' : ''}`} />
+                                {questEntries.length > 0 && (
+                                  <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-[#1E325C] text-[#FFFDF8] border-2 border-[#FFFDF8] font-playful text-[10px] font-bold flex items-center justify-center tabular-nums">
+                                    {questEntries.length}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="max-w-[215px] sm:max-w-[265px] px-3 py-1.5 rounded-xl bg-[#FFFDF8]/94 dark:bg-[#1E1B4B]/90 backdrop-blur-sm border border-[#E85D75]/45 dark:border-[#FDA4AF]/30 shadow-xs flex items-center gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-playful text-xs font-bold text-[#1E325C] dark:text-[#F8FAFC] leading-snug">
+                                    Your Moments {questEntries.length > 0 ? `(${questEntries.length})` : ''}
+                                  </p>
+                                  <p className="font-friendly text-[11px] font-semibold text-[#475569] dark:text-[#CBD5E1] leading-tight mt-0.5 truncate">
+                                    {summaryParts.length > 0
+                                      ? summaryParts.join(' · ')
+                                      : 'Tap to record or view moments'}
+                                  </p>
+                                </div>
+                                <span className="text-[#475569] dark:text-[#CBD5E1] shrink-0">
+                                  {isMomentsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                                </span>
+                              </div>
+                            </button>
+                          </div>
+
+                          {isMomentsOpen && (
+                            <div className="w-full max-w-xl mx-auto px-2 sm:px-6 animate-pop-in">
+                              <div className="rounded-2xl bg-cream-card/95 dark:bg-[#1E1B4B]/92 backdrop-blur-md border border-[#E85D75]/40 dark:border-white/15 shadow-md p-3.5 flex flex-col gap-2.5">
+                                <div className="flex items-center justify-between gap-2 px-0.5">
+                                  <span className="font-playful text-xs font-bold text-ink-black">
+                                    Your Moments · {NODE_META[quest.id]?.shortLabel ?? quest.title}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedMomentGroups((prev) => ({ ...prev, [quest.id]: false }))
+                                    }
+                                    className="font-friendly text-[11px] font-semibold text-on-surface-variant hover:text-ink-black cursor-pointer"
+                                  >
+                                    Collapse
+                                  </button>
+                                </div>
+
+                                <CollapsibleMomentsList
+                                  entries={questEntries}
+                                  onRemoveEntry={removeEntry}
+                                  onRecordMoment={() => openCaptureForQuest(quest.id, quest.title)}
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Major Milestone Medallion */}
                     <div className={`flex ${rowAlignClass} py-1`}>
@@ -731,46 +935,114 @@ export const QuestMapScreen: React.FC = () => {
               </div>
             </div>
 
-            {/* Side Quests Checklist */}
-            <div className="flex flex-col gap-2">
-              <h3 className="font-playful text-sm font-bold text-ink-black">Side Quests</h3>
-              {selectedQuest.sideQuests.map((sq) => {
-                const done = Boolean(progressMap[selectedQuest.id]?.completedSideQuestIds?.includes(sq.id));
-                return (
+            {/* Collapsible "Your Moments" Recordings Section */}
+            {(() => {
+              const questEntries = momentsByQuestId[selectedQuest.id] ?? [];
+              const isOpen = sheetSections.moments;
+              return (
+                <div className="rounded-2xl border border-outline-variant bg-surface-lowest/70 overflow-hidden">
                   <button
-                    key={sq.id}
                     type="button"
-                    onClick={() => void toggleSideQuest(selectedQuest.id, sq.id)}
-                    className={`w-full text-left rounded-xl border p-3 flex items-start gap-3 transition-colors cursor-pointer ${
-                      done
-                        ? 'bg-meadow-light/60 border-meadow-green/40'
-                        : 'bg-surface-lowest border-outline-variant hover:bg-surface-low'
-                    }`}
+                    aria-expanded={isOpen}
+                    onClick={() =>
+                      setSheetSections((prev) => ({ ...prev, moments: !prev.moments }))
+                    }
+                    className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-surface-low/70 transition-colors cursor-pointer"
                   >
-                    <CheckCircle2
-                      className={`w-5 h-5 shrink-0 mt-0.5 ${
-                        done ? 'text-meadow-green' : 'text-outline-variant'
-                      }`}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                        <span className="font-playful text-sm font-semibold text-ink-black">
-                          {sq.title}
-                        </span>
-                        <span className="font-friendly text-xs font-semibold text-on-surface-variant">
-                          Avg {sq.avgTime}
-                        </span>
-                      </div>
-                      <p className="font-friendly text-xs text-on-surface-variant mt-0.5">
-                        {sq.detail}
-                      </p>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Heart className={`w-4 h-4 shrink-0 text-coral-joy ${questEntries.length > 0 ? 'fill-current' : ''}`} />
+                      <span className="font-playful text-sm font-bold text-ink-black">
+                        Your Moments ({questEntries.length})
+                      </span>
                     </div>
+                    <span className="text-on-surface-variant shrink-0">
+                      {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </span>
                   </button>
-                );
-              })}
-            </div>
+                  {isOpen && (
+                    <div className="px-3.5 pb-3.5 pt-1 border-t border-outline-variant/60">
+                      <CollapsibleMomentsList
+                        entries={questEntries}
+                        onRemoveEntry={removeEntry}
+                        onRecordMoment={() => {
+                          const q = selectedQuest;
+                          setSelectedQuest(null);
+                          openCaptureForQuest(q.id, q.title);
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
-            {/* ADA Teeth Progression Arch on Baby Dental Quests or Permanent Dental Roadmap (20 -> 32) on Acts VII–X */}
+            {/* Collapsible Side Quests Checklist */}
+            {(() => {
+              const completedSubIds = progressMap[selectedQuest.id]?.completedSideQuestIds ?? [];
+              const doneCount = selectedQuest.sideQuests.filter((sq) =>
+                completedSubIds.includes(sq.id),
+              ).length;
+              const isOpen = sheetSections.sideQuests;
+              return (
+                <div className="rounded-2xl border border-outline-variant bg-surface-lowest/70 overflow-hidden">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() =>
+                      setSheetSections((prev) => ({ ...prev, sideQuests: !prev.sideQuests }))
+                    }
+                    className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-surface-low/70 transition-colors cursor-pointer"
+                  >
+                    <span className="font-playful text-sm font-bold text-ink-black">
+                      Side Quests ({doneCount}/{selectedQuest.sideQuests.length})
+                    </span>
+                    <span className="text-on-surface-variant shrink-0">
+                      {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="px-3.5 pb-3.5 pt-2 border-t border-outline-variant/60 flex flex-col gap-2">
+                      {selectedQuest.sideQuests.map((sq) => {
+                        const done = completedSubIds.includes(sq.id);
+                        return (
+                          <button
+                            key={sq.id}
+                            type="button"
+                            onClick={() => void toggleSideQuest(selectedQuest.id, sq.id)}
+                            className={`w-full text-left rounded-xl border p-3 flex items-start gap-3 transition-colors cursor-pointer ${
+                              done
+                                ? 'bg-meadow-light/60 border-meadow-green/40'
+                                : 'bg-surface-lowest border-outline-variant hover:bg-surface-low'
+                            }`}
+                          >
+                            <CheckCircle2
+                              className={`w-5 h-5 shrink-0 mt-0.5 ${
+                                done ? 'text-meadow-green' : 'text-outline-variant'
+                              }`}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-2 flex-wrap">
+                                <span className="font-playful text-sm font-semibold text-ink-black">
+                                  {sq.title}
+                                </span>
+                                <span className="font-friendly text-xs font-semibold text-on-surface-variant">
+                                  Avg {sq.avgTime}
+                                </span>
+                              </div>
+                              <p className="font-friendly text-xs text-on-surface-variant mt-0.5">
+                                {sq.detail}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* ADA Teeth Progression Arch on Baby Dental Quests or Collapsible Permanent Dental Roadmap (20 -> 32) on Acts VII–X */}
             {selectedQuest.isDentalQuest && selectedQuest.actNumber <= 5 && (
               <TeethArchTracker
                 dob={profile.dob}
@@ -780,35 +1052,49 @@ export const QuestMapScreen: React.FC = () => {
             )}
 
             {selectedQuest.isDentalQuest && selectedQuest.actNumber >= 7 && (
-              <div className="rounded-2xl bg-surface-lowest border border-outline-variant p-4 flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="font-playful text-base font-bold text-ink-black">
-                    The Dental Story After 20 Baby Teeth (ADA)
+              <div className="rounded-2xl bg-surface-lowest/70 border border-outline-variant overflow-hidden">
+                <button
+                  type="button"
+                  aria-expanded={sheetSections.dental}
+                  onClick={() =>
+                    setSheetSections((prev) => ({ ...prev, dental: !prev.dental }))
+                  }
+                  className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-surface-low/70 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-playful text-sm font-bold text-ink-black">
+                      Dental Story After 20 Baby Teeth (ADA)
+                    </span>
+                    <span className="font-friendly text-xs font-semibold text-meadow-green">
+                      20 → 32
+                    </span>
+                  </div>
+                  <span className="text-on-surface-variant shrink-0">
+                    {sheetSections.dental ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                   </span>
-                  <span className="font-friendly text-xs font-semibold text-meadow-green">
-                    20 primary → 32 adult
-                  </span>
-                </div>
-                <div className="flex flex-col gap-2">
-                  {PERMANENT_DENTAL_PHASES.map((phase) => (
-                    <div
-                      key={phase.ageLabel}
-                      className="rounded-xl bg-cream-card border border-outline-variant/80 px-3.5 py-2.5 flex flex-col gap-0.5"
-                    >
-                      <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                        <span className="font-playful text-xs font-bold text-ink-black">
-                          {phase.ageLabel} · {phase.title}
-                        </span>
-                        <span className="font-friendly text-[11px] font-semibold text-on-surface-variant tabular-nums">
-                          {phase.toothCountRange}
-                        </span>
+                </button>
+                {sheetSections.dental && (
+                  <div className="px-3.5 pb-3.5 pt-2 border-t border-outline-variant/60 flex flex-col gap-2">
+                    {PERMANENT_DENTAL_PHASES.map((phase) => (
+                      <div
+                        key={phase.ageLabel}
+                        className="rounded-xl bg-cream-card border border-outline-variant/80 px-3.5 py-2.5 flex flex-col gap-0.5"
+                      >
+                        <div className="flex items-baseline justify-between gap-2 flex-wrap">
+                          <span className="font-playful text-xs font-bold text-ink-black">
+                            {phase.ageLabel} · {phase.title}
+                          </span>
+                          <span className="font-friendly text-[11px] font-semibold text-on-surface-variant tabular-nums">
+                            {phase.toothCountRange}
+                          </span>
+                        </div>
+                        <p className="font-friendly text-xs text-on-surface-variant leading-relaxed">
+                          {phase.detail}
+                        </p>
                       </div>
-                      <p className="font-friendly text-xs text-on-surface-variant leading-relaxed">
-                        {phase.detail}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

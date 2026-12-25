@@ -482,7 +482,7 @@ export function useJayaVoiceEngine({
           } else if (tc.name === 'request_camera') {
             onRequestCamera(tc.args.media_type === 'video' ? 'video' : 'photo');
           } else if (tc.name === 'request_voice_recorder') {
-            if (mode === 'voice') setVoiceRecorderOpen(true);
+            setVoiceRecorderOpen(true);
           }
         }
 

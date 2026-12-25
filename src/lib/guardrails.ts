@@ -1,5 +1,25 @@
 import { MILESTONE_CATALOG, getMilestoneById } from '../data/milestones';
-import { isMilestoneCompleted, type MilestoneProgress, type ToothDefinition, type VerificationIssue } from '../types/log';
+import { isMilestoneCompleted, type MilestoneDefinition, type MilestoneProgress, type ToothDefinition, type VerificationIssue } from '../types/log';
+
+export function getStartingQuestIndex(ageMonths: number | null): number {
+  if (ageMonths === null || !Number.isFinite(ageMonths)) return 0;
+  const idx = MILESTONE_CATALOG.findIndex((q) => ageMonths <= q.avgWindowMonths[1] + 2);
+  return idx >= 0 ? idx : Math.max(0, MILESTONE_CATALOG.length - 1);
+}
+
+export function getActiveQuestForChild(
+  ageMonths: number | null,
+  progressMap: Record<string, MilestoneProgress>,
+): MilestoneDefinition {
+  const startIdx = getStartingQuestIndex(ageMonths);
+  const fromAgeOnward = MILESTONE_CATALOG.slice(startIdx).find(
+    (q) => !isMilestoneCompleted(progressMap[q.id]),
+  );
+  if (fromAgeOnward) return fromAgeOnward;
+
+  const anyUnachieved = MILESTONE_CATALOG.find((q) => !isMilestoneCompleted(progressMap[q.id]));
+  return anyUnachieved ?? MILESTONE_CATALOG[MILESTONE_CATALOG.length - 1];
+}
 
 export function calculateAgeMonths(dobIso: string, atIso = new Date().toISOString()): number | null {
   if (!dobIso) return null;
@@ -178,8 +198,15 @@ export function evaluateMilestoneVerification({
     return null;
   }
 
-  // 4. Prerequisite / Order Checks
-  const missingPrereqs = milestone.prerequisites.filter((pid) => !isMilestoneCompleted(progressMap[pid]));
+  // 4. Prerequisite / Order Checks (skip prerequisites from stages prior to the child's current age)
+  const missingPrereqs = milestone.prerequisites.filter((pid) => {
+    if (isMilestoneCompleted(progressMap[pid])) return false;
+    const prereqDef = getMilestoneById(pid);
+    if (prereqDef && computedAge !== null && computedAge > prereqDef.avgWindowMonths[1] + 6) {
+      return false;
+    }
+    return true;
+  });
   if (missingPrereqs.length > 0 && (milestone.isDentalQuest || milestone.id === 'q-4-1')) {
     const firstMissing = getMilestoneById(missingPrereqs[0]);
     if (firstMissing) {

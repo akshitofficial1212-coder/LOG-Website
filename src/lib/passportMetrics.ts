@@ -1,5 +1,5 @@
 import { MILESTONE_CATALOG, getHumanizedAgeOneLiner, getMilestoneById } from '../data/milestones';
-import { calculateAgeMonths, formatChildAge } from './guardrails';
+import { calculateAgeMonths, formatChildAge, getStartingQuestIndex } from './guardrails';
 import {
   isMilestoneCompleted,
   type FamilyProfile,
@@ -578,8 +578,12 @@ export function computePassportYearStats(
         }, and logged ${eruptedTeethCount} ${eruptedTeethCount === 1 ? 'tooth' : 'teeth'}.`
       : `${childName}'s ${selectedYear} Passport is ready. Open Capture with Jaya to record your first story or voice keepsake.`;
 
-  // Next unachieved milestone
-  const nextDef = MILESTONE_CATALOG.find((m) => !unlockedSet.has(m.id)) ?? null;
+  // Next unachieved milestone starting from the child's current age stage
+  const startIdx = getStartingQuestIndex(ageMonths);
+  const nextDef =
+    MILESTONE_CATALOG.slice(startIdx).find((m) => !unlockedSet.has(m.id)) ??
+    MILESTONE_CATALOG.find((m) => !unlockedSet.has(m.id)) ??
+    null;
   const nextMilestone = nextDef
     ? {
         actNumber: nextDef.actNumber,

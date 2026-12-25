@@ -274,8 +274,14 @@ async function startServer() {
     const childName = typeof req.body?.childName === 'string' ? req.body.childName.slice(0, 60) : '';
     const childAgeMonths =
       typeof req.body?.childAgeMonths === 'number' && Number.isFinite(req.body.childAgeMonths)
-        ? Math.max(0, Math.min(120, Math.round(req.body.childAgeMonths * 10) / 10))
+        ? Math.max(0, Math.min(264, Math.round(req.body.childAgeMonths * 10) / 10))
         : null;
+    const childAgeDisplay =
+      childAgeMonths === null
+        ? ''
+        : childAgeMonths >= 24
+          ? `${Math.floor(childAgeMonths / 12)} years ${Math.floor(childAgeMonths % 12)} months (${childAgeMonths} months)`
+          : `${childAgeMonths} months`;
     const currentDraftText =
       typeof req.body?.currentDraftText === 'string' ? req.body.currentDraftText.slice(0, 800) : '';
     const currentDraftFormat = req.body?.currentDraftFormat === 'voice' ? 'voice' : 'text';
@@ -283,7 +289,7 @@ async function startServer() {
     const contextParts = [
       parentName ? `Parent name: ${parentName}.` : '',
       childName ? `Child name: ${childName}.` : 'Child name: not set yet.',
-      childAgeMonths !== null ? `Child age: about ${childAgeMonths} months.` : '',
+      childAgeDisplay ? `Child age: about ${childAgeDisplay}.` : '',
       currentDraftText
         ? `Current draft (${currentDraftFormat}): "${currentDraftText}".`
         : 'No active draft yet.',
