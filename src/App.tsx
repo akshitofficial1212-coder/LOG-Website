@@ -16,6 +16,8 @@ import { LogProvider, useLog } from './context/LogContext';
 function LogRouter() {
   const { screen, theme } = useLog();
 
+  if (screen === 'passport') return <PassportScreen />;
+
   const page = (() => {
     if (screen === 'splash') return <SplashScreen />;
     if (screen === 'profile') return <SignInScreen />;
@@ -24,8 +26,6 @@ function LogRouter() {
       switch (screen) {
         case 'capture':
           return <CaptureScreen />;
-        case 'passport':
-          return <PassportScreen />;
         case 'quests':
         default:
           return <QuestMapScreen />;
@@ -38,7 +38,9 @@ function LogRouter() {
   return (
     <div className="relative min-h-[100dvh] overflow-x-hidden">
       <StorybookBackdrop screen={screen} theme={theme} />
-      <div className="relative z-10 min-h-[100dvh]">{page}</div>
+      <div key={screen} className="relative z-10 min-h-[100dvh] animate-route-enter">
+        {page}
+      </div>
     </div>
   );
 }

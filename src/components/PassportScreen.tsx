@@ -1,456 +1,485 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  BookOpen,
-  Mic,
-  Pause,
-  Play,
-  Radio,
-  Trash2,
-  X,
-} from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useLog } from '../context/LogContext';
-import { getMilestoneById } from '../data/milestones';
-import type { JournalEntry, MediaKind } from '../types/log';
+import { CuttingMatBackdrop, LeafShadowOverlay } from './passport/CuttingMatBackdrop';
+import {
+  BarcodeGraphic,
+  DotMatrixSLogo,
+  LeatherGrainOverlay,
+} from './passport/PassportArt';
+import {
+  CoverFrontFace,
+  Spread01Left,
+  Spread01Right,
+  Spread02Left,
+  Spread02Right,
+  Spread03Left,
+  Spread03Right,
+  type PassportAppCard,
+} from './passport/PassportSpreadsA';
+import {
+  Spread04Left,
+  Spread04Right,
+  Spread05Left,
+  Spread05Right,
+  Spread06Left,
+  Spread06Right,
+  Spread07Left,
+  Spread07Right,
+} from './passport/PassportSpreadsB';
 
-function formatDateStamp(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-}
+const PAGE_W = 480;
+const PAGE_H = 610;
+const SPREAD_W = PAGE_W * 2; // 960
+const TOTAL_LEAVES = 8; // indices 0..7 => spreadIndex 0 (closed front) .. 8 (closed back + CTA card)
 
-function formatTimeStamp(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-}
-
-function formatDuration(sec: number): string {
-  if (!Number.isFinite(sec) || sec <= 0) return '0:00';
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-/** Compact pocket-sized radio player for voice memories */
-const PocketRadioPlayer: React.FC<{
-  blob: Blob;
-  entryId: string;
-  activeId: string | null;
-  onActivate: (id: string | null) => void;
-}> = ({ blob, entryId, activeId, onActivate }) => {
-  const [url, setUrl] = useState('');
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-
-  useEffect(() => {
-    const objectUrl = URL.createObjectURL(blob);
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [blob]);
-
-  useEffect(() => {
-    if (activeId !== entryId && playing && audioRef.current) {
-      audioRef.current.pause();
-      setPlaying(false);
-    }
-  }, [activeId, entryId, playing]);
-
-  const togglePlay = () => {
-    const el = audioRef.current;
-    if (!el) return;
-    if (playing) {
-      el.pause();
-      setPlaying(false);
-      onActivate(null);
-    } else {
-      onActivate(entryId);
-      void el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
-    }
-  };
-
-  const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
-
-  return (
-    <div className="mt-3 max-w-xs rounded-2xl bg-[#24324E] text-[#FAF7F0] p-3 border-2 border-[#1A2438] shadow-sm flex items-center gap-3">
-      {url && (
-        <audio
-          ref={audioRef}
-          src={url}
-          preload="metadata"
-          onLoadedMetadata={(e) => {
-            const d = e.currentTarget.duration;
-            if (Number.isFinite(d) && d > 0) setDuration(d);
-          }}
-          onDurationChange={(e) => {
-            const d = e.currentTarget.duration;
-            if (Number.isFinite(d) && d > 0) setDuration(d);
-          }}
-          onTimeUpdate={(e) => {
-            const t = e.currentTarget.currentTime;
-            setCurrentTime(t);
-            const d = e.currentTarget.duration;
-            if (Number.isFinite(d) && d > 0) setDuration(d);
-          }}
-          onEnded={() => {
-            setPlaying(false);
-            setCurrentTime(0);
-            onActivate(null);
-          }}
-        />
-      )}
-
-      {/* Tactile Play Dial */}
-      <button
-        type="button"
-        onClick={togglePlay}
-        aria-label={playing ? 'Pause voice memory' : 'Play voice memory'}
-        className="w-11 h-11 rounded-full bg-sun-gold text-on-sun-gold flex items-center justify-center shrink-0 shadow-xs hover:opacity-95 transition-transform duration-150 cursor-pointer"
-      >
-        {playing ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
-      </button>
-
-      {/* Miniature Radio Speaker & Dial Display */}
-      <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-2 text-xs font-playful text-[#F4CE54]">
-          <span className="inline-flex items-center gap-1">
-            <Radio className="w-3.5 h-3.5" />
-            <span>Voice Memory</span>
-          </span>
-          <span className="tabular-nums text-[#FAF7F0]/80">
-            {formatDuration(currentTime)} / {formatDuration(duration)}
-          </span>
-        </div>
-
-        <input
-          type="range"
-          min={0}
-          max={duration || 1}
-          step={0.1}
-          value={currentTime}
-          aria-label="Seek voice memory"
-          onChange={(e) => {
-            const v = Number(e.target.value);
-            if (audioRef.current) audioRef.current.currentTime = v;
-            setCurrentTime(v);
-          }}
-          className="w-full h-1.5 accent-sun-gold cursor-pointer"
-        />
-
-        {/* Mini Grille Slits */}
-        <div className="flex items-center gap-1" aria-hidden="true">
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-            <span
-              key={i}
-              className={`h-1 flex-1 rounded-full transition-colors ${
-                playing && (i / 8) * 100 <= progress ? 'bg-[#F4CE54]' : 'bg-[#FFFDF8]/20'
-              }`}
-            />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-/** Postage-stamp-sized photo/video thumbnail */
-const StampThumbnail: React.FC<{
-  blob: Blob;
-  kind: MediaKind;
-  tiltClass: string;
-  onClick: () => void;
-}> = ({ blob, kind, tiltClass, onClick }) => {
-  const [url, setUrl] = useState('');
-  useEffect(() => {
-    const objectUrl = URL.createObjectURL(blob);
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [blob]);
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={kind === 'video' ? 'View saved video stamp' : 'View saved photo stamp'}
-      className={`group shrink-0 snap-start bg-cream-card p-1.5 border-2 border-dashed border-outline-variant shadow-xs transition-transform duration-150 hover-scale cursor-pointer ${tiltClass}`}
-    >
-      <div className="w-16 h-16 sm:w-20 sm:h-20 overflow-hidden bg-surface-container">
-        {url && (kind === 'video' ? (
-          <video src={url} className="w-full h-full object-cover" muted playsInline />
-        ) : (
-          <img
-            src={url}
-            alt="Passport photo stamp"
-            className="w-full h-full object-cover"
-          />
-        ))}
-      </div>
-    </button>
-  );
-};
-
-const TILT_CLASSES = ['-rotate-2', 'rotate-1', '-rotate-1'];
+const WHALE_STICKER = '/src/assets/images/bp_whale_sticker_1798182432440.jpg';
+const WEDNESDAY_POSTCARD = '/src/assets/images/bp_wednesday_postcard_1798182432172.jpg';
 
 export const PassportScreen: React.FC = () => {
-  const {
-    profile,
-    entries,
-    progressMap,
-    availableYears,
-    removeEntry,
-    setScreen,
-  } = useLog();
+  const { setScreen } = useLog();
+  const [spreadIndex, setSpreadIndex] = useState(0);
+  const [wallOpen, setWallOpen] = useState(false);
+  const [selectedApp, setSelectedApp] = useState<PassportAppCard | null>(null);
+  const [scale, setScale] = useState(1);
+  const touchStartXRef = useRef<number | null>(null);
 
-  const [selectedYear, setSelectedYear] = useState<number>(
-    availableYears[0] ?? new Date().getFullYear(),
-  );
-  const [activeRadioId, setActiveRadioId] = useState<string | null>(null);
-  const [lightbox, setLightbox] = useState<{ blob: Blob; kind: MediaKind; caption: string } | null>(null);
-  const [lightboxUrl, setLightboxUrl] = useState('');
-
+  // Dynamically fit the exact 960×610 (or unfolded 1260×610) passport onto any viewport
   useEffect(() => {
-    if (availableYears.length > 0 && !availableYears.includes(selectedYear)) {
-      setSelectedYear(availableYears[0]);
-    }
-  }, [availableYears, selectedYear]);
+    const computeScale = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const targetW = spreadIndex === 2 && wallOpen ? 1360 : 1140;
+      const targetH = 740;
+      const next = Math.min(vw / targetW, vh / targetH, 1.12);
+      setScale(Math.max(0.32, next));
+    };
+    computeScale();
+    window.addEventListener('resize', computeScale);
+    return () => window.removeEventListener('resize', computeScale);
+  }, [spreadIndex, wallOpen]);
 
+  // Video choreography (00:07 → 00:08): auto-unfold "THE WALL" shortly after turning onto Spread 02
   useEffect(() => {
-    if (!lightbox) {
-      setLightboxUrl('');
+    if (spreadIndex !== 2) {
+      setWallOpen(false);
       return;
     }
-    const objectUrl = URL.createObjectURL(lightbox.blob);
-    setLightboxUrl(objectUrl);
+    const timer = window.setTimeout(() => {
+      setWallOpen(true);
+    }, 520);
+    return () => window.clearTimeout(timer);
+  }, [spreadIndex]);
+
+  const goNext = useCallback(() => {
+    if (selectedApp) return;
+    setSpreadIndex((prev) => Math.min(TOTAL_LEAVES, prev + 1));
+  }, [selectedApp]);
+
+  const goPrev = useCallback(() => {
+    if (selectedApp) return;
+    setSpreadIndex((prev) => Math.max(0, prev - 1));
+  }, [selectedApp]);
+
+  // Keyboard navigation (ArrowLeft / ArrowRight / Escape)
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightbox(null);
+      if (e.key === 'Escape') {
+        if (selectedApp) setSelectedApp(null);
+        else setScreen('quests');
+        return;
+      }
+      if (selectedApp) return;
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        goNext();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goPrev();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      URL.revokeObjectURL(objectUrl);
-    };
-  }, [lightbox]);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [goNext, goPrev, selectedApp, setScreen]);
 
-  const yearEntries = useMemo(
-    () =>
-      entries
-        .filter((e) => e.year === selectedYear)
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
-    [entries, selectedYear],
-  );
-
-  const textCount = yearEntries.filter((e) => e.format === 'text').length;
-  const voiceCount = yearEntries.filter((e) => e.format === 'voice').length;
-  const stampCount = yearEntries.reduce((sum, e) => sum + e.mediaBlobs.length, 0);
-  const unlockedThisYear = Object.values(progressMap).filter(
-    (p) => new Date(p.achievedAt).getFullYear() === selectedYear,
-  ).length;
-
-  const childLabel = profile.childName.trim() || 'Little One';
-
-  const renderEntryCard = (entry: JournalEntry) => {
-    const milestone = getMilestoneById(entry.milestoneId);
-    return (
-      <article
-        key={entry.id}
-        className="rounded-2xl bg-cream-card/84 backdrop-blur-md border border-outline-variant/80 p-4 sm:p-5 flex flex-col gap-2 shadow-sm"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-x-2.5 gap-y-1 flex-wrap text-xs font-semibold text-on-surface-variant">
-            <span className="font-playful text-meadow-green">
-              {entry.format === 'voice' ? 'Voice memory' : 'Text note'}
-            </span>
-            <span className="tabular-nums">
-              {formatDateStamp(entry.createdAt)}, {formatTimeStamp(entry.createdAt)}
-            </span>
-            {milestone && (
-              <span className="text-coral-joy">Quest {milestone.code}</span>
-            )}
-            {entry.verificationStatus === 'unverified_note' && (
-              <span className="text-on-sun-gold">Special note</span>
-            )}
-            {entry.verificationStatus === 'overridden' && (
-              <span className="text-on-sun-gold">Verified override</span>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void removeEntry(entry.id)}
-            aria-label="Delete memory"
-            className="min-w-[44px] min-h-[44px] -mr-2 -mt-2 rounded-xl text-on-surface-variant hover:text-coral-joy hover:bg-coral-light/60 flex items-center justify-center cursor-pointer shrink-0"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
-
-        <p className="font-friendly text-sm sm:text-base text-ink-black leading-relaxed">
-          {entry.transcript}
-        </p>
-
-        {/* Pocket-sized Radio Player for voice entries */}
-        {entry.format === 'voice' && entry.audioBlob && (
-          <PocketRadioPlayer
-            blob={entry.audioBlob}
-            entryId={entry.id}
-            activeId={activeRadioId}
-            onActivate={setActiveRadioId}
-          />
-        )}
-
-        {/* Stamp-sized Photo/Video Strip */}
-        {entry.mediaBlobs.length > 0 && (
-          <div className="flex items-center gap-3 overflow-x-auto touch-pan-y snap-x snap-mandatory pt-2 pb-1">
-            {entry.mediaBlobs.map((blob, idx) => (
-              <StampThumbnail
-                key={`${entry.id}-s-${idx}`}
-                blob={blob}
-                kind={entry.mediaTypes[idx] ?? 'image'}
-                tiltClass={TILT_CLASSES[idx % TILT_CLASSES.length]}
-                onClick={() => setLightbox({ blob, kind: entry.mediaTypes[idx] ?? 'image', caption: entry.transcript })}
-              />
-            ))}
-          </div>
-        )}
-      </article>
-    );
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
   };
 
-  return (
-    <div className="flex-1 flex flex-col min-h-[100dvh]">
-      {/* Open space showcasing the full-screen animated cartoon garden */}
-      <header className="px-4 sm:px-8 pt-[max(1.5rem,env(safe-area-inset-top))] pb-2">
-        <div className="max-w-5xl mx-auto flex flex-col gap-4">
-          <div className="h-24 sm:h-36" aria-hidden="true" />
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartXRef.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+    const dx = endX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(dx) < 42) return;
+    if (dx < 0) goNext();
+    else goPrev();
+  };
 
-          {/* Yearly Wrapped Tabs (instant peer switching) */}
-          <div className="flex items-center gap-2 overflow-x-auto touch-pan-y pb-0.5" role="tablist" aria-label="Passport years">
-            {availableYears.map((yr) => {
-              const active = yr === selectedYear;
+  // Horizontal book centering shift depending on closed / open / unfolded / back-cover states
+  const bookShiftX = useMemo(() => {
+    if (spreadIndex === 0) return -PAGE_W / 2; // center the closed right-half cover
+    if (spreadIndex === 2 && wallOpen) return -154; // center 3-panel unfolded THE WALL spread
+    if (spreadIndex === TOTAL_LEAVES) return PAGE_W / 2; // center the closed left-half back cover
+    return 0;
+  }, [spreadIndex, wallOpen]);
+
+  // Clicking on the left or right half of the open passport flips pages naturally
+  const handleStageClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (selectedApp) return;
+    if ((e.target as HTMLElement).closest('button, [role="button"], a')) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = e.clientX - rect.left;
+    if (relX < rect.width * 0.44) goPrev();
+    else goNext();
+  };
+
+  const leaves = [
+    {
+      front: <CoverFrontFace onOpen={() => setSpreadIndex(1)} />,
+      back: <Spread01Left />,
+    },
+    {
+      front: <Spread01Right />,
+      back: <Spread02Left />,
+    },
+    {
+      front: (
+        <Spread02Right
+          wallOpen={wallOpen}
+          onToggleWall={() => setWallOpen((v) => !v)}
+          onSelectApp={(app) => setSelectedApp(app)}
+        />
+      ),
+      back: <Spread03Left />,
+    },
+    {
+      front: <Spread03Right />,
+      back: <Spread04Left />,
+    },
+    {
+      front: <Spread04Right />,
+      back: <Spread05Left />,
+    },
+    {
+      front: <Spread05Right />,
+      back: <Spread06Left />,
+    },
+    {
+      front: <Spread06Right />,
+      back: <Spread07Left />,
+    },
+    {
+      front: <Spread07Right />,
+      back: (
+        <div
+          onClick={() => setSpreadIndex(0)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setSpreadIndex(0);
+            }
+          }}
+          aria-label="Replay passport from front cover"
+          className="relative w-full h-full bp-leather-back rounded-l-[16px] rounded-r-[4px] overflow-hidden cursor-pointer select-none shadow-[0_28px_60px_rgba(6,20,12,0.52),0_8px_18px_rgba(6,20,12,0.36)] border-l border-t border-b border-white/10"
+        >
+          <LeatherGrainOverlay id="bp-back-leather" opacity={0.32} />
+          <div
+            aria-hidden="true"
+            className="absolute right-[26px] top-0 bottom-0 w-[11px] bg-[linear-gradient(90deg,rgba(12,18,52,0.45)_0%,rgba(52,70,150,0.2)_55%,rgba(12,18,52,0.58)_100%)]"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-[10px] right-[40px] rounded-l-[10px] border border-dashed border-[#c7d3ff]/20 pointer-events-none"
+          />
+          <div className="absolute inset-0 flex items-center justify-center pr-[20px]">
+            <DotMatrixSLogo variant="deboss" />
+          </div>
+          <div className="absolute bottom-[36px] left-0 right-0 flex justify-center pr-[20px]">
+            <span className="bp-font-mono text-[8.5px] tracking-[0.18em] bp-foil-text uppercase">
+              AI STUDIO BUILDER PASSPORT
+            </span>
+          </div>
+        </div>
+      ),
+    },
+  ];
+
+  const isClosedFront = spreadIndex === 0;
+  const isClosedBack = spreadIndex === TOTAL_LEAVES;
+
+  return (
+    <div
+      className="fixed inset-0 z-40 overflow-hidden select-none"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
+      {/* Full-viewport green self-healing cutting mat + 20cm ruler */}
+      <CuttingMatBackdrop />
+
+      {/* Minimal discreet back button tucked cleanly top-left to return to LOG */}
+      <button
+        type="button"
+        onClick={() => setScreen('quests')}
+        aria-label="Back to Quest Map"
+        className="fixed top-3 left-3 z-50 w-9 h-9 rounded-full bg-black/22 hover:bg-black/38 text-white/85 flex items-center justify-center backdrop-blur-sm transition-colors cursor-pointer"
+      >
+        <ArrowLeft className="w-4 h-4" />
+      </button>
+
+      {/* Main Centered 3D Passport Stage */}
+      <div
+        className="relative z-10 w-full h-full flex items-center justify-center"
+        onClick={handleStageClick}
+      >
+        <div
+          className="bp-book-scene relative flex items-center justify-center"
+          style={{
+            width: `${SPREAD_W}px`,
+            height: `${PAGE_H}px`,
+            transform: `scale(${scale})`,
+            transformOrigin: 'center center',
+          }}
+        >
+          {/* Ambient ground contact shadow under book */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-[18px] h-[596px] rounded-[18px] bg-black/32 transition-all duration-700"
+            style={{
+              width: isClosedFront || isClosedBack ? `${PAGE_W}px` : `${SPREAD_W}px`,
+              left: isClosedFront || isClosedBack
+                ? `${PAGE_W / 2}px`
+                : spreadIndex === 2 && wallOpen
+                  ? '-154px'
+                  : '0px',
+              filter: 'blur(24px)',
+            }}
+          />
+
+          {/* Sliding 3D Book Shell */}
+          <div
+            className={`bp-book-shell relative ${isClosedFront ? 'bp-cover-enter' : ''}`}
+            style={{
+              width: `${SPREAD_W}px`,
+              height: `${PAGE_H}px`,
+              transform: `translateX(${bookShiftX}px)`,
+            }}
+          >
+            {/* Peeking tabs tucked behind the passport pages (exact positions from video) */}
+            {/* Top peeking "Greetings from" postcard tab */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-[-34px] w-[142px] h-[160px] rounded-[4px] bg-[#ebe8e0] shadow-[0_6px_14px_rgba(0,0,0,0.22)] p-1.5 rotate-[-2deg] overflow-hidden transition-all duration-700"
+              style={{
+                left: isClosedBack ? '248px' : '502px',
+                zIndex: 0,
+                opacity: spreadIndex === 5 ? 0 : 1,
+              }}
+            >
+              {!isClosedBack && (
+                <div className="w-full h-full overflow-hidden rounded-[2px] relative">
+                  <img
+                    src={WEDNESDAY_POSTCARD}
+                    alt=""
+                    className="w-full h-full object-cover opacity-80"
+                  />
+                  <span className="absolute top-1 left-1.5 bp-font-serif text-[12px] text-[#283834] font-semibold">
+                    Greetings from
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Bottom peeking white ADMIT ONE barcode ticket */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-[-44px] w-[150px] h-[120px] rounded-[5px] bg-[#ebeff2] shadow-[0_8px_18px_rgba(0,0,0,0.26)] p-3 flex flex-col justify-end gap-1 rotate-[2deg] transition-all duration-700"
+              style={{
+                left: isClosedBack ? '100px' : '646px',
+                zIndex: 0,
+                opacity: spreadIndex === 6 ? 0 : 1,
+              }}
+            >
+              {!isClosedBack && (
+                <>
+                  <span className="bp-font-mono text-[6px] tracking-[0.12em] text-[#4e555e] text-center">
+                    2 SHIPPED · REPEAT SHIPPER
+                  </span>
+                  <BarcodeGraphic className="w-full h-[22px]" bars={32} />
+                </>
+              )}
+            </div>
+
+            {/* Closed-front peeking stickers on right edge (whale + red HELLO nametag) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-[-30px] top-[198px] w-[120px] rotate-[-4deg] transition-opacity duration-500"
+              style={{
+                zIndex: 0,
+                opacity: isClosedFront ? 1 : 0,
+              }}
+            >
+              <div className="bg-[#f5f2ea] p-1 rounded-[18px] border-[3px] border-white shadow-md overflow-hidden">
+                <img src={WHALE_STICKER} alt="" className="w-full h-auto block rounded-[14px]" />
+              </div>
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-[-44px] bottom-[34px] w-[124px] h-[132px] rounded-[11px] bg-white p-[5px] shadow-[0_12px_24px_rgba(0,0,0,0.3)] rotate-[-8deg] transition-opacity duration-500"
+              style={{
+                zIndex: 0,
+                opacity: isClosedFront ? 1 : 0,
+              }}
+            >
+              <div className="w-full h-full rounded-[8px] overflow-hidden border border-[#e14b66]/25 flex flex-col">
+                <div className="h-[34px] bg-[#e14b66]" />
+                <div className="flex-1 bg-[#f9f8f5]" />
+                <div className="h-[10px] bg-[#e14b66]" />
+              </div>
+            </div>
+
+            {/* Left-side subtle white peeking tab on closed back cover */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-[-30px] bottom-[48px] w-[80px] h-[126px] rounded-[10px] bg-[#f4f1ea] shadow-md rotate-[4deg] transition-opacity duration-500"
+              style={{
+                zIndex: 0,
+                opacity: isClosedBack ? 1 : 0,
+              }}
+            />
+
+            {/* Thick stacked paper page edge thickness visible along bottom/right */}
+            {!isClosedFront && !isClosedBack && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-[4px] right-[4px] bottom-[-6px] h-[8px] rounded-b-[14px] bg-[linear-gradient(180deg,#d8d3c9_0%,#b9b3a7_100%)]"
+                  style={{ zIndex: 0 }}
+                />
+              </>
+            )}
+
+            {/* Right-side base backplate when all leaves are flipped left (just before back cover settles) */}
+            {/* The 8 Flippable 3D Leaves anchored at the spine (left: PAGE_W) */}
+            {leaves.map((leaf, i) => {
+              const flipped = i < spreadIndex;
+              // Exact stacking z-index so the topmost page on each side always renders cleanly
+              const zIndex = flipped ? i + 1 : TOTAL_LEAVES - i + 10;
+              // Elevate actively turning leaf during Spread 02 foldout
+              const effectiveZ = i === 2 && spreadIndex === 2 && wallOpen ? 50 : zIndex;
+
               return (
-                <button
-                  key={yr}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setSelectedYear(yr)}
-                  className={`chip-tactile min-h-[44px] px-4 rounded-2xl font-playful text-xs font-semibold tabular-nums transition-none cursor-pointer whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'bg-[#23396D] text-[#F4CE54]'
-                      : 'bg-surface-low text-on-surface-variant hover:text-ink-black'
-                  }`}
+                <div
+                  key={i}
+                  className="bp-leaf absolute top-0"
+                  style={{
+                    left: `${PAGE_W}px`,
+                    width: `${PAGE_W}px`,
+                    height: `${PAGE_H}px`,
+                    transform: flipped ? 'rotateY(-180deg)' : 'rotateY(0deg)',
+                    zIndex: effectiveZ,
+                    pointerEvents:
+                      (flipped && i === spreadIndex - 1) || (!flipped && i === spreadIndex)
+                        ? 'auto'
+                        : 'none',
+                  }}
                 >
-                  {yr} Wrapped
-                </button>
+                  {/* Front face (visible when unflipped on the RIGHT side) */}
+                  <div className="bp-leaf-face absolute inset-0">{leaf.front}</div>
+                  {/* Back face (visible when flipped to the LEFT side) */}
+                  <div className="bp-leaf-face bp-leaf-back absolute inset-0">{leaf.back}</div>
+                </div>
               );
             })}
           </div>
         </div>
-      </header>
+      </div>
 
-      <main className="flex-1 px-4 sm:px-8 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-12">
-        <div className="max-w-5xl mx-auto flex flex-col gap-6">
-          {/* Tactile Passport Cover / Wrapped Summary Banner */}
-          <section className="rounded-3xl bg-[#23396D] text-[#FAF7F0] p-6 sm:p-7 shadow-md border border-[#1A2B54] flex flex-col sm:flex-row sm:items-end justify-between gap-6">
-            <div className="flex flex-col gap-1.5">
-              <p className="font-playful text-xs sm:text-sm font-bold text-[#F4CE54]">
-                LOG Passport, {selectedYear} Edition
-              </p>
-              <h2 className="font-storybook text-3xl sm:text-4xl font-bold text-[#F4CE54]">
-                {yearEntries.length}{' '}
-                <span className="text-[#FAF7F0] text-2xl sm:text-3xl font-semibold">
-                  {yearEntries.length === 1 ? 'recorded moment' : 'recorded moments'}
-                </span>
-              </h2>
-              <p className="font-friendly text-sm text-[#FAF7F0]/80 mt-1 tabular-nums">
-                {textCount} text notes, {voiceCount} voice memories, {stampCount} photo stamps, {unlockedThisYear} quests completed
-              </p>
-            </div>
+      {/* Dappled botanical leaf shadows swaying continuously over mat + passport */}
+      <LeafShadowOverlay />
 
-            <div className="flex items-center gap-3 shrink-0 flex-wrap">
-              <button
-                type="button"
-                onClick={() => setScreen('capture')}
-                className="min-h-[44px] px-4 rounded-xl bg-coral-joy text-[#FFFDF8] font-playful text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-xs"
-              >
-                <Mic className="w-4 h-4" />
-                <span>Record moment</span>
-              </button>
-              <div className="border border-[#F4CE54]/45 rounded-2xl px-4 py-2.5 text-center shrink-0">
-                <p className="font-playful text-xs font-bold text-[#F4CE54]">
-                  Saved Locally
-                </p>
-                <p className="font-storybook text-lg font-bold text-[#FAF7F0] tabular-nums">
-                  {selectedYear}
-                </p>
-              </div>
-            </div>
-          </section>
+      {/* Quiet edge flip chevrons (visible gently on hover for easy mouse navigation) */}
+      {spreadIndex > 0 && (
+        <button
+          type="button"
+          onClick={goPrev}
+          aria-label="Previous passport page"
+          className="fixed left-3 top-1/2 -translate-y-1/2 z-50 w-10 h-10 rounded-full bg-black/18 hover:bg-black/38 text-white/75 hover:text-white flex items-center justify-center backdrop-blur-xs transition-all cursor-pointer"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+      )}
+      {spreadIndex < TOTAL_LEAVES && (
+        <button
+          type="button"
+          onClick={goNext}
+          aria-label="Next passport page"
+          className="fixed right-3 top-1/2 -translate-y-1/2 z-50 w-10 h-10 rounded-full bg-black/18 hover:bg-black/38 text-white/75 hover:text-white flex items-center justify-center backdrop-blur-xs transition-all cursor-pointer"
+        >
+          <ChevronRight className="w-5 h-5" />
+        </button>
+      )}
 
-          {/* Chronological Wrapped Entries */}
-          {yearEntries.length === 0 ? (
-            <section className="rounded-3xl overflow-hidden bg-cream-card/84 backdrop-blur-md border border-dashed border-outline-variant text-center flex flex-col items-center shadow-md">
-              <div className="w-full h-44 sm:h-52 relative overflow-hidden">
-                <img
-                  src="/src/assets/images/milestone_wooden_tower_1798099825391.jpg"
-                  alt="Wooden milestone blocks in a sunny room"
-                  className="w-full h-full object-cover object-center"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-cream-card via-transparent to-transparent" />
-              </div>
-              <div className="px-6 pb-9 -mt-3 relative z-10 flex flex-col items-center gap-2.5">
-                <p className="font-playful text-lg font-bold text-ink-black">
-                  No moments saved in {selectedYear} yet
-                </p>
-                <p className="font-friendly text-sm text-on-surface-variant max-w-md">
-                  Every text note, pocket voice recording, and photo stamp you capture with Jaya lands cleanly inside this yearly wrapped passport.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setScreen('capture')}
-                  className="mt-2 min-h-[44px] px-5 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
-                >
-                  <Mic className="w-4 h-4" />
-                  <span>Start capturing with Jaya</span>
-                </button>
-              </div>
-            </section>
-          ) : (
-            <section className="flex flex-col gap-3.5" aria-label={`Saved moments from ${selectedYear}`}>
-              {yearEntries.map(renderEntryCard)}
-            </section>
-          )}
-        </div>
-      </main>
-
-      {/* Fullscreen Stamp Lightbox */}
-      {lightbox && lightboxUrl && (
+      {/* App Card Preview Modal (when clicking any mini Polaroid on Spread 02) */}
+      {selectedApp && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink-black/85 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Stamp photo viewer"
-          onClick={() => setLightbox(null)}
+          aria-label={selectedApp.label}
+          onClick={() => setSelectedApp(null)}
         >
           <div
-            className="animate-pop-in relative max-w-3xl max-h-[90dvh] overscroll-contain rounded-2xl overflow-hidden bg-ink-black"
+            className="animate-pop-in w-full max-w-sm rounded-xl bg-[#f3f0ea] text-[#1a1917] shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={() => setLightbox(null)}
-              aria-label="Close viewer"
-              className="absolute top-3 right-3 z-10 min-w-[44px] min-h-[44px] rounded-full bg-black/60 text-[#FFFDF8] flex items-center justify-center cursor-pointer"
+            <div
+              className="h-44 relative flex items-center justify-center"
+              style={{ backgroundColor: selectedApp.bg }}
             >
-              <X className="w-5 h-5" />
-            </button>
-            {lightbox.kind === 'video' ? (
-              <video src={lightboxUrl} controls autoPlay className="max-h-[78dvh] w-auto object-contain" />
-            ) : (
-              <img src={lightboxUrl} alt={lightbox.caption} className="max-h-[78dvh] w-auto object-contain" />
-            )}
-            <p className="px-4 py-3 text-sm font-friendly text-cream-paper">{lightbox.caption}</p>
+              <button
+                type="button"
+                onClick={() => setSelectedApp(null)}
+                aria-label="Close app preview"
+                className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/45 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              {selectedApp.image ? (
+                <img
+                  src={selectedApp.image}
+                  alt={selectedApp.label}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span
+                  className="bp-font-display text-6xl"
+                  style={{ color: selectedApp.textColor ?? '#181816' }}
+                >
+                  {selectedApp.shortCode}
+                </span>
+              )}
+            </div>
+            <div className="p-5">
+              <div className="bp-font-mono text-[10px] tracking-[0.12em] text-[#66625a] uppercase">
+                2026 BUILD · {selectedApp.turns} TURNS
+              </div>
+              <h3 className="bp-font-sans text-xl font-semibold mt-1">{selectedApp.label}</h3>
+              <p className="bp-font-serif text-[18px] leading-snug text-[#403d37] mt-2">
+                {selectedApp.description}
+              </p>
+              <button
+                type="button"
+                onClick={() => setSelectedApp(null)}
+                className="mt-4 w-full h-10 bg-[#191917] text-white bp-font-sans text-sm font-medium rounded-md cursor-pointer hover:bg-[#2e2d2a] transition-colors"
+              >
+                Back to Passport
+              </button>
+            </div>
           </div>
         </div>
       )}

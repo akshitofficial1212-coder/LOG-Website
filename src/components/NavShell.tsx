@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BookOpen, Compass, Mic, UserRound } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
@@ -18,9 +18,15 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { screen, setScreen, profile, entries, progressMap, theme } = useLog();
+  const { screen, setScreen, profile, entries, progressMap, theme, jayaListening, triggerJayaVoice } = useLog();
   const ageLabel = formatChildAge(profile.dob);
   const unlockedCount = Object.keys(progressMap).length;
+
+  useEffect(() => {
+    const handleNavigateCapture = () => setScreen('capture');
+    window.addEventListener('log-navigate-capture', handleNavigateCapture);
+    return () => window.removeEventListener('log-navigate-capture', handleNavigateCapture);
+  }, [setScreen]);
 
   return (
     <div className="min-h-[100dvh] flex flex-col lg:flex-row">
@@ -58,7 +64,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 type="button"
                 onClick={() => setScreen(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`w-full min-h-[48px] px-4 py-3 rounded-2xl flex items-center gap-3.5 font-playful text-base font-semibold transition-none whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`w-full min-h-[48px] px-4 py-3 rounded-2xl flex items-center gap-3.5 font-playful text-base font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-meadow-light/95 text-meadow-green shadow-xs'
                     : 'text-ink-black/80 hover:bg-cream-card/60 hover:text-ink-black'
@@ -139,22 +145,28 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         {children}
       </div>
 
-      {/* Mobile Bottom Navigation blended with local meadow / wood / garden ground colors */}
+      {/* Mobile Bottom Navigation blended with local meadow / wood / garden ground colors (and merged with Capture chat dock) */}
       <nav
         aria-label="LOG mobile navigation"
-        className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 safe-bottom-bar surface-frosted border-t px-2 flex items-center justify-around transition-colors duration-300 ${
-          theme === 'starry'
-            ? 'bg-[linear-gradient(180deg,rgba(30,27,75,0.78)_0%,rgba(18,16,52,0.94)_100%)] border-[#FDE68A]/24 shadow-[0_-10px_28px_rgba(10,8,32,0.45)]'
-            : theme === 'dark'
-              ? 'bg-[linear-gradient(180deg,rgba(28,30,38,0.8)_0%,rgba(17,18,24,0.94)_100%)] border-white/14 shadow-[0_-10px_28px_rgba(0,0,0,0.42)]'
-              : screen === 'capture'
-                ? 'bg-[linear-gradient(180deg,rgba(182,138,90,0.78)_0%,rgba(126,88,52,0.92)_100%)] border-[#6E4926]/45 shadow-[0_-10px_28px_rgba(52,32,14,0.24)]'
-                : screen === 'passport'
-                  ? 'bg-[linear-gradient(180deg,rgba(114,158,92,0.76)_0%,rgba(62,102,68,0.91)_100%)] border-[#345C3B]/45 shadow-[0_-10px_28px_rgba(26,52,30,0.22)]'
-                  : 'bg-[linear-gradient(180deg,rgba(138,162,78,0.74)_0%,rgba(92,126,56,0.9)_100%)] border-[#486B2F]/45 shadow-[0_-10px_28px_rgba(38,58,24,0.22)]'
+        className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 safe-bottom-bar surface-frosted px-2 flex items-center justify-around transition-colors duration-300 ${
+          screen === 'capture'
+            ? theme === 'starry'
+              ? 'border-t border-white/10 bg-[#262358]/92'
+              : theme === 'dark'
+                ? 'border-t border-white/10 bg-[#1F1E2A]/92'
+                : 'border-t border-outline-variant/45 bg-cream-card/92'
+            : `border-t ${
+                theme === 'starry'
+                  ? 'bg-[linear-gradient(180deg,rgba(30,27,75,0.78)_0%,rgba(18,16,52,0.94)_100%)] border-[#FDE68A]/24 shadow-[0_-10px_28px_rgba(10,8,32,0.45)]'
+                  : theme === 'dark'
+                    ? 'bg-[linear-gradient(180deg,rgba(28,30,38,0.8)_0%,rgba(17,18,24,0.94)_100%)] border-white/14 shadow-[0_-10px_28px_rgba(0,0,0,0.42)]'
+                    : screen === 'passport'
+                      ? 'bg-[linear-gradient(180deg,rgba(114,158,92,0.76)_0%,rgba(62,102,68,0.91)_100%)] border-[#345C3B]/45 shadow-[0_-10px_28px_rgba(26,52,30,0.22)]'
+                      : 'bg-[linear-gradient(180deg,rgba(138,162,78,0.74)_0%,rgba(92,126,56,0.9)_100%)] border-[#486B2F]/45 shadow-[0_-10px_28px_rgba(38,58,24,0.22)]'
+              }`
         }`}
       >
-        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+        {NAV_ITEMS.slice(0, 2).map(({ id, label, icon: Icon }) => {
           const active = screen === id;
           const activePillClass =
             theme === 'starry'
@@ -162,7 +174,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               : theme === 'dark'
                 ? 'bg-[#6EE7B7]/16 text-[#A7F3D0] ring-1 ring-[#6EE7B7]/35'
                 : screen === 'capture'
-                  ? 'bg-[#FFF3DE]/94 text-[#8C3712] shadow-xs'
+                  ? 'bg-[#FFF3DE] text-[#8C3712] shadow-xs'
                   : screen === 'passport'
                     ? 'bg-[#FBF3DA]/94 text-[#1D5434] shadow-xs'
                     : 'bg-[#FAF1D4]/94 text-[#23471E] shadow-xs';
@@ -171,36 +183,113 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               ? 'text-[#E2E8F0]/82 hover:text-[#FFFDF8]'
               : theme === 'dark'
                 ? 'text-[#D6D3CB]/82 hover:text-[#FFFDF8]'
-                : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]';
+                : screen === 'capture'
+                  ? 'text-ink-black/75 hover:text-ink-black'
+                  : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]';
           return (
             <button
               key={id}
               type="button"
               onClick={() => setScreen(id)}
               aria-current={active ? 'page' : undefined}
-              className="flex-1 min-h-[48px] flex items-center justify-center transition-none cursor-pointer"
+              className="flex-1 min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer"
             >
               <span
-                className={`px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-none ${
+                className={`px-2.5 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
                   active ? activePillClass : inactiveClass
                 }`}
               >
                 <Icon className="w-5 h-5" strokeWidth={active ? 2.5 : 2} />
-                <span className="font-playful text-xs font-semibold leading-none whitespace-nowrap">
+                <span className="font-playful text-[11px] font-semibold leading-none whitespace-nowrap">
                   {label}
                 </span>
               </span>
             </button>
           );
         })}
+
+        {/* Middle Circular Voice Action Button (rainbow waves pop only when Jaya wakes) */}
+        <div className="shrink-0 px-1 flex items-center justify-center">
+          <button
+            type="button"
+            onClick={triggerJayaVoice}
+            aria-label={jayaListening ? 'Finish speaking with Jaya' : 'Wake Jaya'}
+            className={`relative w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-transform duration-150 ${
+              jayaListening ? 'scale-105' : 'hover:scale-105'
+            }`}
+          >
+            {jayaListening && (
+              <span className="voice-wave-wrap absolute inset-0 pointer-events-none" aria-hidden="true">
+                <span className="voice-wave-bleed" />
+                <span className="voice-wave-crest" />
+              </span>
+            )}
+            <span
+              className={`relative z-[2] w-full h-full rounded-full overflow-hidden bg-white block transition-shadow duration-200 ${
+                jayaListening
+                  ? 'shadow-[0_0_14px_rgba(255,255,255,0.65)]'
+                  : 'shadow-md ring-1 ring-outline-variant/75'
+              }`}
+            >
+              <img
+                src="/assets/aistudio/image_567edb97.png"
+                alt="Voice mode"
+                className="w-full h-full object-cover scale-[1.86] pointer-events-none select-none"
+              />
+            </span>
+          </button>
+        </div>
+
+        {NAV_ITEMS.slice(2).map(({ id, label, icon: Icon }) => {
+          const active = screen === id;
+          const activePillClass =
+            theme === 'starry'
+              ? 'bg-[#FDE68A]/20 text-[#FDE68A] ring-1 ring-[#FDE68A]/45'
+              : theme === 'dark'
+                ? 'bg-[#6EE7B7]/16 text-[#A7F3D0] ring-1 ring-[#6EE7B7]/35'
+                : screen === 'capture'
+                  ? 'bg-[#FFF3DE] text-[#8C3712] shadow-xs'
+                  : screen === 'passport'
+                    ? 'bg-[#FBF3DA]/94 text-[#1D5434] shadow-xs'
+                    : 'bg-[#FAF1D4]/94 text-[#23471E] shadow-xs';
+          const inactiveClass =
+            theme === 'starry'
+              ? 'text-[#E2E8F0]/82 hover:text-[#FFFDF8]'
+              : theme === 'dark'
+                ? 'text-[#D6D3CB]/82 hover:text-[#FFFDF8]'
+                : screen === 'capture'
+                  ? 'text-ink-black/75 hover:text-ink-black'
+                  : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]';
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setScreen(id)}
+              aria-current={active ? 'page' : undefined}
+              className="flex-1 min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer"
+            >
+              <span
+                className={`px-2.5 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
+                  active ? activePillClass : inactiveClass
+                }`}
+              >
+                <Icon className="w-5 h-5" strokeWidth={active ? 2.5 : 2} />
+                <span className="font-playful text-[11px] font-semibold leading-none whitespace-nowrap">
+                  {label}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+
         <button
           type="button"
           onClick={() => setScreen('profile')}
           aria-label="Family profile"
-          className="flex-1 min-h-[48px] flex items-center justify-center transition-none cursor-pointer"
+          className="flex-1 min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer"
         >
           <span
-            className={`px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-none ${
+            className={`px-2.5 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
               screen === 'profile'
                 ? theme === 'starry'
                   ? 'bg-[#FDE68A]/20 text-[#FDE68A] ring-1 ring-[#FDE68A]/45'
@@ -211,11 +300,13 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   ? 'text-[#E2E8F0]/82 hover:text-[#FFFDF8]'
                   : theme === 'dark'
                     ? 'text-[#D6D3CB]/82 hover:text-[#FFFDF8]'
-                    : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]'
+                    : screen === 'capture'
+                      ? 'text-ink-black/75 hover:text-ink-black'
+                      : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]'
             }`}
           >
             <UserRound className="w-5 h-5" strokeWidth={screen === 'profile' ? 2.5 : 2} />
-            <span className="font-playful text-xs font-semibold leading-none whitespace-nowrap">
+            <span className="font-playful text-[11px] font-semibold leading-none whitespace-nowrap">
               Profile
             </span>
           </span>

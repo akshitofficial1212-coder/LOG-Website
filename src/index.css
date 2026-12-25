@@ -100,19 +100,21 @@
     background-color: var(--color-cream-paper);
     color: var(--color-ink-black);
     overflow-x: hidden;
-    overscroll-behavior: none;
+    overflow-y: auto;
+    overscroll-behavior-y: auto;
     -webkit-tap-highlight-color: transparent;
     line-height: 1.55;
     letter-spacing: 0em;
   }
 
-  h1, h2, h3, h4, .font-playful {
-    font-family: var(--font-playful);
-  }
-
   h1, h2, .font-storybook {
+    font-family: var(--font-storybook);
     letter-spacing: -0.02em;
     line-height: 1.08;
+  }
+
+  h3, h4, .font-playful {
+    font-family: var(--font-playful);
   }
 
   button, a, [role="button"], [role="tab"], .tappable {
@@ -231,6 +233,28 @@
   animation: stagger-fade-up 340ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
+@keyframes route-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-route-enter {
+  animation: route-enter 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .surface-frosted {
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
@@ -250,6 +274,7 @@
   .animate-pop-in,
   .animate-sheet-enter,
   .animate-stagger-item,
+  .animate-route-enter,
   .medallion-enter {
     animation: fadeOnly 140ms ease-out both !important;
   }
@@ -569,4 +594,355 @@
 .storybook-butterfly-btn:hover {
   filter: drop-shadow(0 0 10px rgba(253, 230, 138, 0.95));
 }
+
+@keyframes voiceWavePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes rainbowWaveA {
+  0% {
+    border-radius: 62% 38% 42% 58% / 58% 40% 60% 42%;
+    transform: translate(3px, -2.5px) scale(1.12, 0.96);
+  }
+  25% {
+    border-radius: 44% 56% 64% 36% / 40% 62% 38% 60%;
+    transform: translate(2.5px, 3px) scale(0.97, 1.13);
+  }
+  50% {
+    border-radius: 38% 62% 56% 44% / 60% 42% 58% 40%;
+    transform: translate(-3px, 2.5px) scale(1.13, 0.95);
+  }
+  75% {
+    border-radius: 56% 44% 36% 64% / 44% 58% 42% 56%;
+    transform: translate(-2.5px, -3px) scale(0.96, 1.12);
+  }
+  100% {
+    border-radius: 62% 38% 42% 58% / 58% 40% 60% 42%;
+    transform: translate(3px, -2.5px) scale(1.12, 0.96);
+  }
+}
+
+@keyframes rainbowWaveB {
+  0% {
+    border-radius: 40% 60% 58% 42% / 44% 56% 40% 60%;
+    transform: translate(-2.5px, 2.5px) scale(0.97, 1.1);
+  }
+  33% {
+    border-radius: 60% 40% 44% 56% / 58% 42% 56% 44%;
+    transform: translate(3px, 1.5px) scale(1.1, 0.97);
+  }
+  66% {
+    border-radius: 48% 52% 62% 38% / 38% 62% 48% 52%;
+    transform: translate(-1.5px, -3px) scale(0.98, 1.11);
+  }
+  100% {
+    border-radius: 40% 60% 58% 42% / 44% 56% 40% 60%;
+    transform: translate(-2.5px, 2.5px) scale(0.97, 1.1);
+  }
+}
+
+.voice-wave-wrap {
+  animation: voiceWavePop 280ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+
+.voice-wave-bleed {
+  position: absolute;
+  inset: -6px;
+  background: conic-gradient(
+    from 25deg,
+    #ff3b30,
+    #ff9500,
+    #ffcc00,
+    #34c759,
+    #00c7be,
+    #007aff,
+    #af52de,
+    #ff2d55,
+    #ff3b30
+  );
+  filter: blur(8px);
+  opacity: 0.88;
+  animation: rainbowWaveA 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.voice-wave-crest {
+  position: absolute;
+  inset: -3.5px;
+  background: conic-gradient(
+    from 145deg,
+    #00c7be,
+    #007aff,
+    #af52de,
+    #ff2d55,
+    #ff3b30,
+    #ff9500,
+    #ffcc00,
+    #34c759,
+    #00c7be
+  );
+  filter: blur(2.5px);
+  opacity: 0.92;
+  animation: rainbowWaveB 2.1s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-wave-wrap,
+  .voice-wave-bleed,
+  .voice-wave-crest,
+  .rec-slide-out,
+  .rec-slide-in {
+    animation: none !important;
+  }
+}
+
+@keyframes recSlideOutUp {
+  0% {
+    opacity: 1;
+    transform: translateY(0%);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes recSlideInUp {
+  0% {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0%);
+  }
+}
+
+.rec-slide-out {
+  animation: recSlideOutUp 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.rec-slide-in {
+  animation: recSlideInUp 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* =====================================================================
+   BUILDER PASSPORT (2026) — Cutting Mat, Leather, Paper & 3D Flip Book
+   ===================================================================== */
+
+.bp-font-display {
+  font-family: "Anton", "Impact", sans-serif;
+  letter-spacing: 0.01em;
+}
+
+.bp-font-serif {
+  font-family: "Cormorant Garamond", "Fraunces", Georgia, serif;
+}
+
+.bp-font-mono {
+  font-family: "DM Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.bp-font-sans {
+  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+}
+
+.bp-font-hand {
+  font-family: "Caveat", cursive;
+}
+
+/* Self-healing green cutting mat */
+.bp-cutting-mat {
+  background:
+    radial-gradient(ellipse 68% 62% at 62% 38%, rgba(128, 198, 138, 0.32) 0%, rgba(56, 128, 82, 0.08) 54%, rgba(18, 52, 34, 0.42) 100%),
+    linear-gradient(145deg, #2d7048 0%, #3a7f56 42%, #296541 78%, #1e4f32 100%);
+}
+
+/* Matte cobalt leather cover grain */
+.bp-leather-front {
+  background:
+    radial-gradient(ellipse 90% 80% at 32% 18%, rgba(92, 118, 224, 0.28) 0%, transparent 60%),
+    linear-gradient(155deg, #3448a0 0%, #2a3c8d 48%, #212f74 100%);
+}
+
+.bp-leather-back {
+  background:
+    radial-gradient(ellipse 90% 80% at 68% 22%, rgba(92, 118, 224, 0.26) 0%, transparent 62%),
+    linear-gradient(205deg, #3448a0 0%, #2a3c8d 48%, #202e71 100%);
+}
+
+/* Warm cotton passport paper */
+.bp-paper {
+  background-color: #f3f0ea;
+  background-image:
+    radial-gradient(rgba(30, 26, 20, 0.025) 0.75px, transparent 0.75px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(235, 229, 218, 0.35) 100%);
+  background-size: 14px 14px, 100% 100%;
+}
+
+/* Speckled charcoal board paper */
+.bp-charcoal {
+  background-color: #1f1f1d;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.11) 0.75px, transparent 0.75px),
+    radial-gradient(rgba(255, 255, 255, 0.06) 0.6px, transparent 0.6px),
+    linear-gradient(145deg, #252522 0%, #191917 100%);
+  background-size: 29px 29px, 17px 17px, 100% 100%;
+  background-position: 0 0, 9px 11px, 0 0;
+}
+
+/* Matte silver embossed foil text */
+.bp-foil-text {
+  background: linear-gradient(160deg, #f3f6ff 0%, #d2d9ef 38%, #aeb8d9 62%, #eef2ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(16, 24, 62, 0.6));
+}
+
+/* Subtle diagonal shimmer across the cover logo on load */
+@keyframes bpFoilSweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.45;
+  }
+  75% {
+    opacity: 0.3;
+  }
+  100% {
+    transform: translateX(160%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.bp-foil-sheen {
+  animation: bpFoilSweep 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.55s 1 both;
+}
+
+/* Cover drop-in entrance animation */
+@keyframes bpCoverSettle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.bp-cover-enter {
+  animation: bpCoverSettle 820ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Ambient dappled botanical sunlight shadows swaying gently */
+@keyframes bpLeafSwayA {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg) scale(1.03);
+  }
+  50% {
+    transform: translate3d(14px, 9px, 0) rotate(1.1deg) scale(1.05);
+  }
+}
+
+@keyframes bpLeafSwayB {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg) scale(1.02);
+  }
+  50% {
+    transform: translate3d(-12px, 11px, 0) rotate(-0.9deg) scale(1.04);
+  }
+}
+
+.bp-leaf-layer-a {
+  animation: bpLeafSwayA 14s ease-in-out infinite;
+}
+
+.bp-leaf-layer-b {
+  animation: bpLeafSwayB 19s ease-in-out infinite;
+}
+
+/* 3D Passport book stage & flip leaves */
+.bp-book-scene {
+  perspective: 2400px;
+  perspective-origin: 50% 48%;
+}
+
+.bp-book-shell {
+  transform-style: preserve-3d;
+  transition: transform 760ms cubic-bezier(0.34, 0.08, 0.2, 1);
+}
+
+.bp-leaf {
+  transform-style: preserve-3d;
+  transform-origin: left center;
+  transition: transform 780ms cubic-bezier(0.32, 0.06, 0.18, 1);
+  will-change: transform;
+}
+
+.bp-leaf-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform-style: preserve-3d;
+}
+
+.bp-leaf-back {
+  transform: rotateY(180deg);
+}
+
+/* Fold-out right gatefold flap (Spread 02: THE WALL) */
+.bp-wall-flap {
+  transform-style: preserve-3d;
+  transform-origin: right center;
+  transition: transform 820ms cubic-bezier(0.3, 0.08, 0.2, 1);
+  will-change: transform;
+}
+
+/* Split-flap mechanical digit animation on Spread 06 */
+@keyframes bpSplitFlapDrop {
+  0% {
+    transform: rotateX(0deg);
+  }
+  45% {
+    transform: rotateX(-90deg);
+  }
+  100% {
+    transform: rotateX(0deg);
+  }
+}
+
+.bp-split-flap-anim {
+  animation: bpSplitFlapDrop 680ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-leaf-layer-a,
+  .bp-leaf-layer-b,
+  .bp-foil-sheen,
+  .bp-cover-enter,
+  .bp-split-flap-anim {
+    animation: none !important;
+  }
+  .bp-leaf,
+  .bp-book-shell,
+  .bp-wall-flap {
+    transition-duration: 120ms !important;
+  }
+}
+
 

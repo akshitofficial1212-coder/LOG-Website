@@ -132,10 +132,25 @@ function extensionForMime(mime: string): string {
   return 'webm';
 }
 
+async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 15000): Promise<globalThis.Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    return res;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '18mb' }));
+
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
 
   app.get('/api/sarvam/status', (_req: Request, res: Response) => {
     res.json({ configured: getApiKey() !== null });
@@ -184,7 +199,7 @@ async function startServer() {
     formData.append('file', blob, filename);
 
     try {
-      const upstream = await fetch(`${SARVAM_BASE_URL}/speech-to-text`, {
+      const upstream = await fetchWithTimeout(`${SARVAM_BASE_URL}/speech-to-text`, {
         method: 'POST',
         headers: {
           'api-subscription-key': apiKey,
@@ -255,7 +270,7 @@ async function startServer() {
     ].filter(Boolean);
 
     try {
-      const upstream = await fetch(`${SARVAM_BASE_URL}/v1/chat/completions`, {
+      const upstream = await fetchWithTimeout(`${SARVAM_BASE_URL}/v1/chat/completions`, {
         method: 'POST',
         headers: {
           'api-subscription-key': apiKey,
@@ -309,7 +324,7 @@ async function startServer() {
         : 'en-IN';
 
     try {
-      const upstream = await fetch(`${SARVAM_BASE_URL}/text-to-speech`, {
+      const upstream = await fetchWithTimeout(`${SARVAM_BASE_URL}/text-to-speech`, {
         method: 'POST',
         headers: {
           'api-subscription-key': apiKey,

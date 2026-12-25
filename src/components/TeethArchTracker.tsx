@@ -71,8 +71,8 @@ export const TeethArchTracker: React.FC<TeethArchTrackerProps> = ({
   return (
     <div className="rounded-2xl bg-surface-lowest border border-outline-variant p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="font-playful text-sm font-bold text-ink-black">
-          ADA Teeth Progression (#1–#20)
+        <span className="font-playful text-base font-bold text-ink-black">
+          Baby Teeth Tracker (#1–#20)
         </span>
         <span className="font-friendly text-xs font-semibold text-on-surface-variant tabular-nums">
           {loggedToothIds.length} of 20 logged
@@ -113,7 +113,7 @@ export const TeethArchTracker: React.FC<TeethArchTrackerProps> = ({
               }}
               className="min-h-[44px] px-3.5 rounded-xl bg-coral-joy text-[#FFFDF8] font-playful text-xs font-semibold cursor-pointer"
             >
-              Log as exception
+              Log as Early Bloomer
             </button>
           </div>
         </div>

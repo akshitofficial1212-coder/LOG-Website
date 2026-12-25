@@ -12,9 +12,12 @@ import {
   getAllMilestoneProgress,
   getAvailableYears,
   loadFamilyProfile,
+  loadThemeOverride,
   saveFamilyProfile,
   saveJournalEntry,
   saveMilestoneProgress,
+  saveThemeOverride,
+  seedSampleFamilyBook,
 } from '../lib/storage';
 import type {
   AppScreen,
@@ -23,9 +26,11 @@ import type {
   JournalEntry,
   MediaKind,
   MilestoneProgress,
+  ThemeOverride,
   ToastMessage,
   VerificationStatus,
 } from '../types/log';
+import { useJayaVoiceEngine, type JayaVoiceEngineReturn } from '../hooks/useJayaVoiceEngine';
 
 interface LogContextValue {
   screen: AppScreen;
@@ -56,13 +61,22 @@ interface LogContextValue {
   markQuestAchieved: (questId: string, status?: VerificationStatus, reason?: string) => Promise<void>;
   exportSummaryJson: () => string;
   resetAllLocalData: () => Promise<void>;
+  loadSampleBook: () => Promise<void>;
   theme: AppThemeMode;
+  themeOverride: ThemeOverride;
+  setThemeOverride: (mode: ThemeOverride) => void;
   istInfo: IstThemeInfo;
   hasSeenIstGreeting: boolean;
   markIstGreetingSeen: () => void;
   toasts: ToastMessage[];
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
+  jayaListening: boolean;
+  setJayaListening: (listening: boolean) => void;
+  pendingVoiceTrigger: boolean;
+  triggerJayaVoice: () => void;
+  consumeVoiceTrigger: () => void;
+  jayaEngine: JayaVoiceEngineReturn;
 }
 
 const LogContext = createContext<LogContextValue | null>(null);
@@ -77,8 +91,35 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [pendingQuestLog, setPendingQuestLog] = useState<{ questId: string; title: string } | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [istInfo, setIstInfo] = useState<IstThemeInfo>(() => getIstThemeInfo());
+  const [themeOverride, setThemeOverrideState] = useState<ThemeOverride>(() => loadThemeOverride());
   const [hasSeenIstGreeting, setHasSeenIstGreeting] = useState(false);
-  const theme = istInfo.theme;
+  const [jayaListening, setJayaListening] = useState(false);
+  const [pendingVoiceTrigger, setPendingVoiceTrigger] = useState(false);
+  const theme: AppThemeMode = themeOverride === 'auto' ? istInfo.theme : themeOverride;
+
+  const setThemeOverride = useCallback((mode: ThemeOverride) => {
+    setThemeOverrideState(mode);
+    saveThemeOverride(mode);
+  }, []);
+
+  const commitEntryRef = useRef<any>(null);
+
+  const jayaEngine = useJayaVoiceEngine({
+    profile,
+    progressMap,
+    onCommitEntry: (input) => (commitEntryRef.current ? commitEntryRef.current(input) : Promise.reject(new Error('Not initialized'))),
+    onRequestPhotoPicker: () => window.dispatchEvent(new CustomEvent('log-request-photo-picker')),
+    onRequestCamera: (type) => window.dispatchEvent(new CustomEvent('log-request-camera', { detail: type })),
+    onNotice: (message, tone = 'meadow') => pushToast({ title: message, tone }),
+  });
+
+  useEffect(() => {
+    const onWake = () => {
+      setScreen('capture');
+    };
+    window.addEventListener('log-jaya-wake', onWake);
+    return () => window.removeEventListener('log-jaya-wake', onWake);
+  }, []);
 
   useEffect(() => {
     progressMapRef.current = progressMap;
@@ -106,6 +147,29 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     document.documentElement.classList.toggle('dark', theme === 'dark' || theme === 'starry');
     document.documentElement.classList.toggle('starry-mode', theme === 'starry');
   }, [theme]);
+
+  // Dynamically load regional Noto Sans font only when needed so initial load stays fast
+  useEffect(() => {
+    const langFontMap: Record<string, string> = {
+      'bn-IN': 'Noto+Sans+Bengali:wght@400;500;600;700',
+      'ta-IN': 'Noto+Sans+Tamil:wght@400;500;600;700',
+      'te-IN': 'Noto+Sans+Telugu:wght@400;500;600;700',
+      'kn-IN': 'Noto+Sans+Kannada:wght@400;500;600;700',
+      'ml-IN': 'Noto+Sans+Malayalam:wght@400;500;600;700',
+      'gu-IN': 'Noto+Sans+Gujarati:wght@400;500;600;700',
+      'pa-IN': 'Noto+Sans+Gurmukhi:wght@400;500;600;700',
+      'od-IN': 'Noto+Sans+Oriya:wght@400;500;600;700',
+    };
+    const family = langFontMap[profile.languageCode];
+    if (!family) return;
+    const linkId = `log-regional-font-${profile.languageCode}`;
+    if (document.getElementById(linkId)) return;
+    const link = document.createElement('link');
+    link.id = linkId;
+    link.rel = 'stylesheet';
+    link.href = `https://fonts.googleapis.com/css2?family=${family}&display=swap`;
+    document.head.appendChild(link);
+  }, [profile.languageCode]);
 
   useEffect(() => {
     void Promise.all([getAllEntries(), getAllMilestoneProgress()])
@@ -262,6 +326,10 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [markQuestAchieved, pushToast],
   );
 
+  useEffect(() => {
+    commitEntryRef.current = commitEntry;
+  }, [commitEntry]);
+
   const removeEntry = useCallback(
     async (id: string) => {
       await deleteJournalEntry(id);
@@ -351,6 +419,31 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, [pushToast]);
 
+  const loadSampleBook = useCallback(async () => {
+    const seeded = await seedSampleFamilyBook();
+    setProfile(seeded.profile);
+    setEntries(seeded.entries);
+    progressMapRef.current = seeded.progressMap;
+    setProgressMap(seeded.progressMap);
+    setHasSeenIstGreeting(true);
+    setScreen('quests');
+    triggerHaptic('success');
+    pushToast({
+      title: 'Sample book ready: Raju (10m)',
+      subtitle: '7 memories, 4 teeth logged, and Acts I–II unlocked on this device.',
+      tone: 'gold',
+    });
+  }, [pushToast]);
+
+  const triggerJayaVoice = useCallback(() => {
+    setScreen('capture');
+    void jayaEngine.startUtteranceCapture(true);
+  }, [jayaEngine]);
+
+  const consumeVoiceTrigger = useCallback(() => {
+    setPendingVoiceTrigger(false);
+  }, []);
+
   const value = useMemo<LogContextValue>(
     () => ({
       screen,
@@ -371,13 +464,22 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       markQuestAchieved: (questId, status, reason) => markQuestAchieved(questId, status, reason),
       exportSummaryJson,
       resetAllLocalData,
+      loadSampleBook,
       theme,
+      themeOverride,
+      setThemeOverride,
       istInfo,
       hasSeenIstGreeting,
       markIstGreetingSeen,
       toasts,
       pushToast,
       dismissToast,
+      jayaListening,
+      setJayaListening,
+      pendingVoiceTrigger,
+      triggerJayaVoice,
+      consumeVoiceTrigger,
+      jayaEngine,
     }),
     [
       screen,
@@ -397,13 +499,21 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       markQuestAchieved,
       exportSummaryJson,
       resetAllLocalData,
+      loadSampleBook,
       theme,
+      themeOverride,
+      setThemeOverride,
       istInfo,
       hasSeenIstGreeting,
       markIstGreetingSeen,
       toasts,
       pushToast,
       dismissToast,
+      jayaListening,
+      pendingVoiceTrigger,
+      triggerJayaVoice,
+      consumeVoiceTrigger,
+      jayaEngine,
     ],
   );
 

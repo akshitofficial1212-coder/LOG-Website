@@ -1,9 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Download, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookHeart, Download, Loader2, Moon, ShieldCheck, Sparkles, Sun, Trash2, Clock } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { formatChildAge } from '../lib/guardrails';
-import { SUPPORTED_LANGUAGES } from '../types/log';
+import { SUPPORTED_LANGUAGES, type ThemeOverride } from '../types/log';
 import { PrivacyTermsModal } from './PrivacyTermsModal';
+
+const THEME_OPTIONS: Array<{ value: ThemeOverride; label: string; icon: React.FC<{ className?: string }> }> = [
+  { value: 'auto', label: 'Auto IST', icon: Clock },
+  { value: 'light', label: 'Day', icon: Sun },
+  { value: 'dark', label: 'Night', icon: Moon },
+  { value: 'starry', label: 'Starry', icon: Sparkles },
+];
 
 export const SignInScreen: React.FC = () => {
   const {
@@ -13,13 +20,22 @@ export const SignInScreen: React.FC = () => {
     updateProfile,
     exportSummaryJson,
     resetAllLocalData,
+    loadSampleBook,
+    themeOverride,
+    setThemeOverride,
     pushToast,
   } = useLog();
 
   const [childName, setChildName] = useState(profile.childName);
   const [dob, setDob] = useState(profile.dob);
-  const [fatherName, setFatherName] = useState(profile.fatherName);
-  const [motherName, setMotherName] = useState(profile.motherName);
+  const [primaryCaregiver, setPrimaryCaregiver] = useState(
+    profile.primaryParentName || profile.motherName || '',
+  );
+  const [coCaregiver, setCoCaregiver] = useState(
+    profile.fatherName && profile.fatherName !== (profile.primaryParentName || profile.motherName)
+      ? profile.fatherName
+      : '',
+  );
   const [languageCode, setLanguageCode] = useState(profile.languageCode || 'en-IN');
   const [appStartYear, setAppStartYear] = useState(profile.appStartYear || new Date().getFullYear());
   const [submitting, setSubmitting] = useState(false);
@@ -37,9 +53,9 @@ export const SignInScreen: React.FC = () => {
       updateProfile({
         childName: childName.trim(),
         dob: dob.trim(),
-        fatherName: fatherName.trim(),
-        motherName: motherName.trim(),
-        primaryParentName: motherName.trim() || fatherName.trim() || profile.primaryParentName,
+        fatherName: coCaregiver.trim(),
+        motherName: primaryCaregiver.trim(),
+        primaryParentName: primaryCaregiver.trim() || coCaregiver.trim() || profile.primaryParentName,
         languageCode,
         appStartYear: Math.min(currentYear, Math.max(2000, Math.round(Number(appStartYear) || currentYear))),
         completeSetup: true,
@@ -117,10 +133,10 @@ export const SignInScreen: React.FC = () => {
             <div className="animate-stagger-item flex items-start justify-between gap-3" style={{ animationDelay: '50ms' }}>
               <div className="flex flex-col gap-1">
                 <h1 className="font-storybook text-3xl sm:text-4xl font-bold text-ink-black leading-tight text-balance">
-                  {profile.hasCompletedProfileSetup ? 'Family Profile' : 'Begin Your Book'}
+                  {profile.hasCompletedProfileSetup ? 'Family Setup' : 'Begin Your Book'}
                 </h1>
                 <p className="font-friendly text-sm font-medium text-on-surface-variant leading-relaxed">
-                  Local-only setup for Jaya&apos;s greetings and milestone age checks.
+                  Private on-device setup for Jaya&apos;s greetings, milestone age tips, and appearance.
                 </p>
               </div>
               <img
@@ -199,30 +215,31 @@ export const SignInScreen: React.FC = () => {
                 className="animate-stagger-item grid grid-cols-1 sm:grid-cols-2 gap-3"
                 style={{ animationDelay: '185ms' }}
               >
-                <div className="flex flex-col gap-1.5 transition-transform duration-150 focus-within:-translate-y-0.5">
-                  <label htmlFor="father-name" className="font-playful text-sm font-bold text-ink-black">
-                    Father’s Name
+                <div className="flex flex-col gap-1.5 transition-transform duration-200 focus-within:-translate-y-0.5">
+                  <label htmlFor="primary-caregiver" className="font-friendly text-sm font-bold text-ink-black">
+                    Your Name
                   </label>
                   <input
-                    id="father-name"
+                    id="primary-caregiver"
                     type="text"
-                    value={fatherName}
-                    onChange={(e) => setFatherName(e.target.value)}
-                    placeholder="Father’s name"
+                    value={primaryCaregiver}
+                    onChange={(e) => setPrimaryCaregiver(e.target.value)}
+                    placeholder="e.g. Priya, Mom, Dad, Nani"
                     className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
                   />
                 </div>
 
-                <div className="flex flex-col gap-1.5 transition-transform duration-150 focus-within:-translate-y-0.5">
-                  <label htmlFor="mother-name" className="font-playful text-sm font-bold text-ink-black">
-                    Mother’s Name
+                <div className="flex flex-col gap-1.5 transition-transform duration-200 focus-within:-translate-y-0.5">
+                  <label htmlFor="co-caregiver" className="font-friendly text-sm font-bold text-ink-black">
+                    Co-parent / Caregiver{' '}
+                    <span className="text-xs font-semibold text-on-surface-variant">(Optional)</span>
                   </label>
                   <input
-                    id="mother-name"
+                    id="co-caregiver"
                     type="text"
-                    value={motherName}
-                    onChange={(e) => setMotherName(e.target.value)}
-                    placeholder="Mother’s name"
+                    value={coCaregiver}
+                    onChange={(e) => setCoCaregiver(e.target.value)}
+                    placeholder="Partner, grandparent, or helper"
                     className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
                   />
                 </div>
@@ -249,6 +266,42 @@ export const SignInScreen: React.FC = () => {
                 </select>
               </div>
 
+              {/* Appearance Mode Switcher (Auto IST / Day / Night / Starry) */}
+              <div
+                className="animate-stagger-item flex flex-col gap-1.5"
+                style={{ animationDelay: '245ms' }}
+              >
+                <span className="font-friendly text-sm font-bold text-ink-black">
+                  Appearance
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-label="Appearance theme"
+                  className="grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-surface-low border border-outline-variant/80"
+                >
+                  {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
+                    const selected = themeOverride === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setThemeOverride(value)}
+                        className={`min-h-[44px] px-2 rounded-xl font-friendly text-xs font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors duration-150 ${
+                          selected
+                            ? 'bg-cream-card text-meadow-green shadow-xs ring-1 ring-meadow-green/35'
+                            : 'text-on-surface-variant hover:text-ink-black'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="leading-none whitespace-nowrap">{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <button
                 type="submit"
                 disabled={submitting}
@@ -261,8 +314,18 @@ export const SignInScreen: React.FC = () => {
                     <span>Saving locally...</span>
                   </>
                 ) : (
-                  <span>{profile.hasCompletedProfileSetup ? 'Save & Open Quest Map' : 'Save & Open Quest Map'}</span>
+                  <span>Save &amp; Open Quest Map</span>
                 )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void loadSampleBook()}
+                style={{ animationDelay: '285ms' }}
+                className="animate-stagger-item min-h-[44px] w-full px-4 rounded-xl bg-sun-gold-light/85 border border-sun-gold/60 text-on-sun-gold font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 transition-opacity duration-150 cursor-pointer whitespace-nowrap"
+              >
+                <BookHeart className="w-4 h-4 shrink-0" />
+                <span>Try Sample Book (Raju, 10m)</span>
               </button>
             </form>
 

@@ -4,7 +4,7 @@ import { useLog } from '../context/LogContext';
 const SPLASH_DURATION_MS = 2400;
 
 export const SplashScreen: React.FC = () => {
-  const { setScreen, profile, theme, markIstGreetingSeen } = useLog();
+  const { setScreen, profile, theme, markIstGreetingSeen, loadSampleBook } = useLog();
 
   const handleEnterApp = () => {
     markIstGreetingSeen();
@@ -72,6 +72,13 @@ export const SplashScreen: React.FC = () => {
               <div className="h-full w-0 rounded-full bg-meadow-green loading-bar" />
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => void loadSampleBook()}
+            className="min-h-[44px] px-5 rounded-xl bg-cream-card/92 border border-outline-variant font-friendly text-xs font-bold text-ink-black shadow-sm cursor-pointer whitespace-nowrap"
+          >
+            Try Sample Book (Raju, 10m)
+          </button>
         </footer>
       </div>
 
@@ -105,13 +112,22 @@ export const SplashScreen: React.FC = () => {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleEnterApp}
-              className="min-h-[44px] px-6 py-2 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-sm font-bold inline-flex items-center gap-2 shadow-sm hover-lift hover:opacity-95 transition-opacity duration-150 cursor-pointer whitespace-nowrap"
-            >
-              <span>Open Quest Map</span>
-            </button>
+            <div className="flex flex-col items-center gap-2.5 w-full">
+              <button
+                type="button"
+                onClick={handleEnterApp}
+                className="min-h-[44px] w-full max-w-xs px-6 py-2 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-base font-bold inline-flex items-center justify-center gap-2 shadow-sm hover-lift hover:opacity-95 transition-opacity duration-150 cursor-pointer whitespace-nowrap"
+              >
+                <span>Open Quest Map</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadSampleBook()}
+                className="min-h-[44px] w-full max-w-xs px-5 py-2 rounded-xl bg-surface-lowest border border-outline-variant font-friendly text-sm font-bold text-ink-black hover:bg-surface-low transition-colors duration-150 cursor-pointer whitespace-nowrap"
+              >
+                Try Sample Book (Raju, 10m)
+              </button>
+            </div>
           </div>
         </div>
 

@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { evaluateMilestoneVerification, matchMilestoneFromText } from '../lib/guardrails';
 import { runJayaReasoning, speakWithJaya, stopJayaSpeaking, transcribeWithSarvam } from '../lib/sarvam';
-import { buildWakeGreeting, enforceMediaCap } from '../lib/storage';
+import {
+  buildWakeGreeting,
+  deleteChatSession,
+  enforceMediaCap,
+  loadChatSessions,
+  saveChatSession,
+} from '../lib/storage';
 import type {
+  ChatSession,
   DialogueTurn,
   DraftEntry,
   EntryFormat,
@@ -88,6 +95,8 @@ interface UseJayaVoiceEngineOptions {
   onNotice: (message: string, tone?: 'gold' | 'meadow' | 'coral') => void;
 }
 
+export type JayaVoiceEngineReturn = ReturnType<typeof useJayaVoiceEngine>;
+
 export function useJayaVoiceEngine({
   profile,
   progressMap,
@@ -97,15 +106,29 @@ export function useJayaVoiceEngine({
   onNotice,
 }: UseJayaVoiceEngineOptions) {
   const [voiceState, setVoiceState] = useState<VoiceState>('IDLE_WAKE_LISTENING');
-  const [handsFreeEnabled, setHandsFreeEnabled] = useState(false);
+  const [handsFreeEnabled, setHandsFreeEnabled] = useState(true);
   const [wakeSupported] = useState(() => Boolean(getSpeechRecognitionCtor()));
   const [caption, setCaption] = useState('');
-  const [turns, setTurns] = useState<DialogueTurn[]>([]);
+  const [chatHistory, setChatHistory] = useState<ChatSession[]>(() => loadChatSessions());
+  const [activeSessionId, setActiveSessionId] = useState<string>(() => {
+    const sessions = loadChatSessions();
+    const today = new Date().toDateString();
+    const todaySession = sessions.find((s) => new Date(s.createdAt).toDateString() === today);
+    return todaySession ? todaySession.id : `chat-${Date.now()}`;
+  });
+  const [turns, setTurns] = useState<DialogueTurn[]>(() => {
+    const sessions = loadChatSessions();
+    const today = new Date().toDateString();
+    const todaySession = sessions.find((s) => new Date(s.createdAt).toDateString() === today);
+    return todaySession ? todaySession.turns : [];
+  });
   const [draft, setDraft] = useState<DraftEntry | null>(null);
   const [voiceRecorderOpen, setVoiceRecorderOpen] = useState(false);
   const [isRecordingVoiceMemory, setIsRecordingVoiceMemory] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [usingFallback, setUsingFallback] = useState(false);
+  const [activeInputMode, setActiveInputMode] = useState<'voice' | 'text' | null>(null);
+  const [micLevel, setMicLevel] = useState(0);
 
   const wakeRecRef = useRef<SpeechRecognitionLike | null>(null);
   const cmdRecRef = useRef<SpeechRecognitionLike | null>(null);
@@ -118,6 +141,9 @@ export function useJayaVoiceEngine({
   const maxTimerRef = useRef<number | null>(null);
   const interimTextRef = useRef('');
   const busyRef = useRef(false);
+  const lastInputModeRef = useRef<'voice' | 'text'>('voice');
+  const sessionIdRef = useRef(activeSessionId);
+  const sessionCreatedAtRef = useRef(new Date().toISOString());
 
   const handsFreeRef = useRef(handsFreeEnabled);
   const stateRef = useRef(voiceState);
@@ -132,6 +158,21 @@ export function useJayaVoiceEngine({
   useEffect(() => { progressRef.current = progressMap; }, [progressMap]);
   useEffect(() => { draftRef.current = draft; }, [draft]);
   useEffect(() => { turnsRef.current = turns; }, [turns]);
+  useEffect(() => { sessionIdRef.current = activeSessionId; }, [activeSessionId]);
+
+  const persistSessionTurns = useCallback((nextTurns: DialogueTurn[]) => {
+    if (nextTurns.length === 0) return;
+    const firstUser = nextTurns.find((t) => t.role === 'user')?.text ?? nextTurns[0].text;
+    const title = firstUser.length > 52 ? `${firstUser.slice(0, 52)}…` : firstUser;
+    const updated = saveChatSession({
+      id: sessionIdRef.current,
+      title,
+      turns: nextTurns,
+      createdAt: sessionCreatedAtRef.current,
+      updatedAt: new Date().toISOString(),
+    });
+    setChatHistory(updated);
+  }, []);
 
   const stopSilenceMonitor = useCallback(() => {
     if (rafRef.current !== null) {
@@ -146,6 +187,7 @@ export function useJayaVoiceEngine({
       void audioCtxRef.current.close().catch(() => {});
       audioCtxRef.current = null;
     }
+    setMicLevel(0);
   }, []);
 
   const stopWakeListener = useCallback(() => {
@@ -179,12 +221,25 @@ export function useJayaVoiceEngine({
     }
   }, []);
 
-  const speakAndCaption = useCallback(async (text: string) => {
-    setCaption(text);
-    setIsSpeaking(true);
-    await speakWithJaya(text, profileRef.current.languageCode);
-    setIsSpeaking(false);
-  }, []);
+  const startUtteranceCaptureRef = useRef<(withGreeting: boolean) => Promise<void>>(() => Promise.resolve());
+
+  const speakAndCaption = useCallback(
+    async (text: string, autoContinueAfter: boolean = false) => {
+      setCaption(text);
+      setIsSpeaking(true);
+      await speakWithJaya(text, profileRef.current.languageCode);
+      setIsSpeaking(false);
+
+      if (handsFreeRef.current && autoContinueAfter && stateRef.current !== 'SAVED') {
+        window.setTimeout(() => {
+          if (handsFreeRef.current && stateRef.current !== 'SAVED' && !busyRef.current) {
+            void startUtteranceCaptureRef.current(false);
+          }
+        }, 350);
+      }
+    },
+    [],
+  );
 
   const startWakeListener = useCallback(() => {
     if (!handsFreeRef.current || busyRef.current || wakeRecRef.current) return;
@@ -219,7 +274,11 @@ export function useJayaVoiceEngine({
 
     rec.onend = () => {
       wakeRecRef.current = null;
-      if (handsFreeRef.current && !busyRef.current && stateRef.current === 'IDLE_WAKE_LISTENING') {
+      if (
+        handsFreeRef.current &&
+        !busyRef.current &&
+        (stateRef.current === 'IDLE_WAKE_LISTENING' || stateRef.current === 'AWAITING_CONFIRM_OR_MEDIA')
+      ) {
         window.setTimeout(() => startWakeListener(), 400);
       }
     };
@@ -252,7 +311,11 @@ export function useJayaVoiceEngine({
         if (issue) {
           setDraft((prev) => (prev ? { ...prev, verificationIssue: issue, milestoneId: issue.milestoneId ?? prev.milestoneId } : prev));
           setVoiceState('NEEDS_VERIFICATION');
-          await speakAndCaption(issue.question);
+          if (lastInputModeRef.current === 'text') {
+            setCaption(issue.question);
+          } else {
+            await speakAndCaption(issue.question);
+          }
           return;
         }
       }
@@ -273,21 +336,21 @@ export function useJayaVoiceEngine({
       });
 
       draftRef.current = null;
-      turnsRef.current = [];
       setDraft(null);
-      setTurns([]);
       setVoiceRecorderOpen(false);
       setVoiceState('SAVED');
       setCaption(
         finalStatus === 'unverified_note'
-          ? 'Saved privately as a special unverified note in your Yearly Passport.'
-          : 'Saved privately on this device!',
+          ? 'Saved privately as a Family Note in your Yearly Passport.'
+          : finalStatus === 'overridden'
+            ? 'Saved privately as an Early Bloomer in your Yearly Passport.'
+            : 'Saved privately on this device!',
       );
 
       window.setTimeout(() => {
         if (stateRef.current === 'SAVED') {
           setVoiceState('IDLE_WAKE_LISTENING');
-          if (handsFreeRef.current) startWakeListener();
+          if (handsFreeRef.current && lastInputModeRef.current === 'voice') startWakeListener();
         }
       }, 2200);
     },
@@ -316,12 +379,16 @@ export function useJayaVoiceEngine({
   }, []);
 
   const processUtterance = useCallback(
-    async (userText: string) => {
+    async (userText: string, mode: 'voice' | 'text' = 'voice') => {
       const trimmed = userText.trim();
+      lastInputModeRef.current = mode;
+      setActiveInputMode(mode);
+
       if (!trimmed) {
         setVoiceState(draftRef.current ? 'AWAITING_CONFIRM_OR_MEDIA' : 'IDLE_WAKE_LISTENING');
         busyRef.current = false;
-        if (handsFreeRef.current && !draftRef.current) startWakeListener();
+        setActiveInputMode(null);
+        if (mode === 'voice' && handsFreeRef.current) startWakeListener();
         return;
       }
 
@@ -336,6 +403,7 @@ export function useJayaVoiceEngine({
         const nextTurns = [...turnsRef.current, userTurn];
         turnsRef.current = nextTurns;
         setTurns(nextTurns);
+        persistSessionTurns(nextTurns);
 
         const reasoning = await runJayaReasoning(nextTurns, profileRef.current, draftRef.current);
         setUsingFallback(reasoning.usedFallback);
@@ -346,8 +414,10 @@ export function useJayaVoiceEngine({
           text: reasoning.reply,
           timestamp: new Date().toISOString(),
         };
-        turnsRef.current = [...turnsRef.current, assistantTurn];
-        setTurns(turnsRef.current);
+        const updatedTurns = [...turnsRef.current, assistantTurn];
+        turnsRef.current = updatedTurns;
+        setTurns(updatedTurns);
+        persistSessionTurns(updatedTurns);
 
         let nextDraft = draftRef.current;
 
@@ -382,7 +452,7 @@ export function useJayaVoiceEngine({
           } else if (tc.name === 'request_camera') {
             onRequestCamera(tc.args.media_type === 'video' ? 'video' : 'photo');
           } else if (tc.name === 'request_voice_recorder') {
-            setVoiceRecorderOpen(true);
+            if (mode === 'voice') setVoiceRecorderOpen(true);
           }
         }
 
@@ -405,29 +475,47 @@ export function useJayaVoiceEngine({
             draftRef.current = updated;
             setDraft(updated);
             setVoiceState('NEEDS_VERIFICATION');
-            await speakAndCaption(issue.question);
+            if (mode === 'text') {
+              setCaption('');
+            } else {
+              await speakAndCaption(issue.question, true);
+            }
             return;
           }
+        }
+
+        const wantsEnd = /\b(stop|bye|goodbye|that's all|thank you|thanks|done|exit)\b/i.test(trimmed);
+        if (wantsEnd && mode === 'voice') {
+          await speakAndCaption("You're very welcome! Say Hey Jaya whenever you want to chat again.", false);
+          setVoiceState('IDLE_WAKE_LISTENING');
+          if (handsFreeRef.current) startWakeListener();
+          return;
         }
 
         const wantsSaveNow = /\b(save\s+it\s+as\s+is|save\s+as\s+is|just\s+save|save\s+now)\b/i.test(trimmed);
         if (wantsSaveNow && nextDraft) {
           await commitDraftWithStatus('verified');
-          await speakAndCaption(reasoning.reply);
+          if (mode === 'voice') {
+            await speakAndCaption(reasoning.reply, false);
+          }
           return;
         }
 
         setVoiceState('AWAITING_CONFIRM_OR_MEDIA');
-        await speakAndCaption(reasoning.reply);
+        if (mode === 'text') {
+          setCaption('');
+        } else {
+          await speakAndCaption(reasoning.reply, true);
+        }
       } catch {
         onNotice('Jaya hit a snag processing that note. Please try again.', 'coral');
         setVoiceState(draftRef.current ? 'AWAITING_CONFIRM_OR_MEDIA' : 'IDLE_WAKE_LISTENING');
       } finally {
         busyRef.current = false;
-        if (handsFreeRef.current && !draftRef.current) startWakeListener();
+        setActiveInputMode(null);
       }
     },
-    [commitDraftWithStatus, onNotice, onRequestCamera, onRequestPhotoPicker, speakAndCaption, startWakeListener],
+    [commitDraftWithStatus, onNotice, onRequestCamera, onRequestPhotoPicker, persistSessionTurns, speakAndCaption, startWakeListener],
   );
 
   const finishUtteranceRecording = useCallback(() => {
@@ -443,6 +531,8 @@ export function useJayaVoiceEngine({
     async (withGreeting: boolean) => {
       if (busyRef.current) return;
       busyRef.current = true;
+      lastInputModeRef.current = 'voice';
+      setActiveInputMode('voice');
       stopWakeListener();
       stopJayaSpeaking();
 
@@ -459,6 +549,7 @@ export function useJayaVoiceEngine({
         onNotice('Microphone unavailable in this browser. Type your moment below.', 'coral');
         setVoiceState(draftRef.current ? 'AWAITING_CONFIRM_OR_MEDIA' : 'IDLE_WAKE_LISTENING');
         busyRef.current = false;
+        setActiveInputMode(null);
         return;
       }
 
@@ -547,12 +638,18 @@ export function useJayaVoiceEngine({
           let spokeOnce = false;
           let silentSince = Date.now();
 
+          let lastLevelUpdate = 0;
           const tick = () => {
             if (!mediaRecRef.current || mediaRecRef.current.state === 'inactive') return;
             analyser.getByteFrequencyData(buf);
             let sum = 0;
             for (let i = 0; i < buf.length; i++) sum += buf[i];
             const avg = sum / buf.length;
+            const now = performance.now();
+            if (now - lastLevelUpdate > 65) {
+              lastLevelUpdate = now;
+              setMicLevel(Math.min(1, avg / 55));
+            }
             if (avg > 18) {
               spokeOnce = true;
               silentSince = Date.now();
@@ -589,6 +686,26 @@ export function useJayaVoiceEngine({
       stopWakeListener,
     ],
   );
+
+  useEffect(() => {
+    startUtteranceCaptureRef.current = (withGreeting: boolean) => startUtteranceCapture(withGreeting);
+  }, [startUtteranceCapture]);
+
+  useEffect(() => {
+    if (wakeSupported) {
+      const tryStart = () => {
+        startWakeListener();
+        window.removeEventListener('click', tryStart);
+        window.removeEventListener('keydown', tryStart);
+      };
+      window.addEventListener('click', tryStart);
+      window.addEventListener('keydown', tryStart);
+      return () => {
+        window.removeEventListener('click', tryStart);
+        window.removeEventListener('keydown', tryStart);
+      };
+    }
+  }, [wakeSupported, startWakeListener]);
 
   useEffect(() => {
     const onWake = () => {
@@ -634,10 +751,54 @@ export function useJayaVoiceEngine({
       if (busyRef.current) return;
       busyRef.current = true;
       stopWakeListener();
-      await processUtterance(text);
+      stopJayaSpeaking();
+      setIsSpeaking(false);
+      setVoiceRecorderOpen(false);
+      await processUtterance(text, 'text');
     },
     [processUtterance, stopWakeListener],
   );
+
+  const loadChatSession = useCallback((session: ChatSession) => {
+    stopWakeListener();
+    stopJayaSpeaking();
+    setIsSpeaking(false);
+    sessionIdRef.current = session.id;
+    sessionCreatedAtRef.current = session.createdAt;
+    setActiveSessionId(session.id);
+    turnsRef.current = session.turns;
+    setTurns(session.turns);
+    draftRef.current = null;
+    setDraft(null);
+    setCaption('');
+    setVoiceState('IDLE_WAKE_LISTENING');
+  }, [stopWakeListener]);
+
+  const startNewChat = useCallback(() => {
+    const nextId = `chat-${Date.now()}`;
+    sessionIdRef.current = nextId;
+    sessionCreatedAtRef.current = new Date().toISOString();
+    setActiveSessionId(nextId);
+    turnsRef.current = [];
+    setTurns([]);
+    draftRef.current = null;
+    setDraft(null);
+    setCaption('');
+    setVoiceState('IDLE_WAKE_LISTENING');
+  }, []);
+
+  const removeChatSession = useCallback((sessionId: string) => {
+    const updated = deleteChatSession(sessionId);
+    setChatHistory(updated);
+    if (sessionIdRef.current === sessionId) {
+      const nextId = `chat-${Date.now()}`;
+      sessionIdRef.current = nextId;
+      sessionCreatedAtRef.current = new Date().toISOString();
+      setActiveSessionId(nextId);
+      turnsRef.current = [];
+      setTurns([]);
+    }
+  }, []);
 
   const primeDraftForMilestone = useCallback((milestoneId: string, title: string) => {
     const next: DraftEntry = {
@@ -736,13 +897,11 @@ export function useJayaVoiceEngine({
 
   const discardDraft = useCallback(() => {
     draftRef.current = null;
-    turnsRef.current = [];
     setDraft(null);
-    setTurns([]);
     setVoiceRecorderOpen(false);
     setCaption('');
     setVoiceState('IDLE_WAKE_LISTENING');
-    if (handsFreeRef.current) startWakeListener();
+    if (handsFreeRef.current && lastInputModeRef.current === 'voice') startWakeListener();
   }, [startWakeListener]);
 
   const startVoiceMemoryRecording = useCallback(async () => {
@@ -818,7 +977,14 @@ export function useJayaVoiceEngine({
     setVoiceRecorderOpen,
     isRecordingVoiceMemory,
     isSpeaking,
+    activeInputMode,
+    micLevel,
     usingFallback,
+    chatHistory,
+    activeSessionId,
+    loadChatSession,
+    startNewChat,
+    removeChatSession,
     toggleHandsFree,
     startUtteranceCapture,
     finishUtteranceRecording,

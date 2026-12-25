@@ -203,7 +203,7 @@ export const MILESTONE_CATALOG: MilestoneDefinition[] = [
       { id: 'sq-4-2-d', title: '2-Word Combos & Body Parts', avgTime: '21–24m', detail: 'Combines two words ("more milk") and points to 2+ body parts.' },
     ],
     upcomingTeaser: 'Try the 1972 Rouge Test soon: place a harmless dot of lipstick on their nose when they aren’t looking. Before 12m they touch the mirror; at 18–24m they touch their OWN nose!',
-    unlockedRewardFact: 'Boss Quest Cleared! Passing the Mirror Test marks visual self-awareness: "Me" now exists as a permanent, independent character in your child’s mind.',
+    unlockedRewardFact: 'Big Leap Unlocked! Passing the Mirror Moment marks visual self-awareness: "Me" now exists as a permanent, independent character in your child’s mind.',
     guardrailNote: 'Plausible window: 15–26m. Confirm/flag if Rouge Test is logged under 12m.',
     matchKeywords: ['rouge test', 'mirror test', 'self recognition', 'self-recognition', 'touched own nose', 'two words', '2-word', 'more milk', 'chore imitation'],
   },

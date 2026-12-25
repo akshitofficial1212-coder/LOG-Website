@@ -1,6 +1,10 @@
 {
-  "name": "FoxTale — Kids Adventure Journal",
-  "description": "A cozy storybook adventure journal for kids with an interactive village map, guided story missions, mood check-ins, drawing canvas, stickers, trophies, and a blooming memory garden.",
-  "requestFramePermissions": ["microphone"],
-  "majorCapabilities": []
+  "name": "LOG: Your Child's Book",
+  "description": "A private, hands-free child journal guided by Jaya, featuring a developmental Milestone Quest Map, baby teeth tracker, and a tactile Yearly Passport scrapbook stored strictly on your device.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

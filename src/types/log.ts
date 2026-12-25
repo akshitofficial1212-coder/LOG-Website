@@ -3,6 +3,7 @@ export type AppScreen = 'splash' | 'profile' | 'quests' | 'capture' | 'passport'
 export type EntryFormat = 'text' | 'voice';
 export type MediaKind = 'image' | 'video';
 export type VerificationStatus = 'verified' | 'overridden' | 'unverified_note';
+export type ThemeOverride = 'auto' | 'light' | 'dark' | 'starry';
 
 export interface JournalEntry {
   id: string;
@@ -120,6 +121,14 @@ export interface DialogueTurn {
   timestamp: string;
 }
 
+export interface ChatSession {
+  id: string;
+  title: string;
+  turns: DialogueTurn[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface JayaToolCall {
   name: 'create_entry' | 'request_photo_picker' | 'request_camera' | 'request_voice_recorder';
   args: {
@@ -162,6 +171,10 @@ export const SUPPORTED_LANGUAGES = [
 ] as const;
 
 export const WAKE_PHRASES = [
+  'hello jaya',
+  'hello jyā',
+  'hello jya',
+  'hello jiya',
   'hey jaya',
   'hey jyā',
   'hey jya',

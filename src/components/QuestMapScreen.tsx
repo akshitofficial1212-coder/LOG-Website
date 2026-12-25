@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCircle2, Lock, MapPin, Mic, X } from 'lucide-react';
+import { Check, CheckCircle2, Clock, MapPin, Mic, Star, X } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
 import { calculateAgeMonths, formatChildAge } from '../lib/guardrails';
@@ -28,7 +28,7 @@ const NODE_META: Record<string, ShortMeta> = {
     align: 'left',
     bannerBefore: 'Act 3: Teething, Babbling & First Steps (6–16m)',
   },
-  'q-3-2': { shortLabel: 'First Word Boss', ageChip: '9–12m', align: 'right', isBoss: true },
+  'q-3-2': { shortLabel: 'First Word Milestone', ageChip: '9–12m', align: 'right', isBoss: true },
   'q-3-3': { shortLabel: 'First Solo Steps', ageChip: '10–14m', align: 'left' },
   'q-4-1': {
     shortLabel: 'Molars, Canines & Words',
@@ -36,7 +36,7 @@ const NODE_META: Record<string, ShortMeta> = {
     align: 'right',
     bannerBefore: 'Acts 4 & 5: Sense of Self (13–36m)',
   },
-  'q-4-2': { shortLabel: 'Mirror Test Boss', ageChip: '18–24m', align: 'left', isBoss: true },
+  'q-4-2': { shortLabel: 'Mirror Moment', ageChip: '18–24m', align: 'left', isBoss: true },
   'q-5-1': { shortLabel: 'Full 20 Teeth & Identity', ageChip: '24–36m', align: 'center', isBoss: true },
 };
 
@@ -465,16 +465,16 @@ export const QuestMapScreen: React.FC = () => {
                               key={pill.label}
                               type="button"
                               onClick={() => setSelectedQuest(quest)}
-                              className={`chip-tactile px-3.5 py-2 rounded-2xl border-2 font-playful text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                              className={`chip-tactile px-3.5 py-2 rounded-2xl border-2 font-friendly text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
                                 unlocked
                                   ? 'bg-[#F4CE54] border-[#D99B26] text-[#1E325C] shadow-xs'
-                                  : 'bg-[#FFFDF8]/92 dark:bg-surface-low text-[#475569] dark:text-on-surface-variant border-[#CBD5E1]/90'
+                                  : 'bg-[#FFFDF8]/92 dark:bg-surface-low text-[#475569] dark:text-on-surface-variant border-dashed border-[#94A3B8]/80'
                               }`}
                             >
                               {unlocked ? (
                                 <CheckCircle2 className="w-3.5 h-3.5 text-[#14746F]" strokeWidth={2.5} />
                               ) : (
-                                <Lock className="w-3.5 h-3.5" />
+                                <Clock className="w-3.5 h-3.5 opacity-75" />
                               )}
                               <span>{pill.label}</span>
                             </button>
@@ -523,13 +523,18 @@ export const QuestMapScreen: React.FC = () => {
                             </span>
                           ) : !isCurrent ? (
                             <span
-                              className={`absolute -top-1.5 -right-1.5 w-7 h-7 rounded-xl border-2 border-[#FFFDF8] font-playful text-xs font-bold flex items-center justify-center shadow-xs ${
+                              className={`absolute -top-1.5 -right-1.5 w-7 h-7 rounded-xl border-2 border-[#FFFDF8] flex items-center justify-center shadow-xs ${
                                 isBoss
                                   ? 'bg-[#F4CE54] text-[#1E325C]'
-                                  : 'bg-[#FFFDF8] text-[#1E325C]'
+                                  : 'bg-[#FFFDF8] text-[#475569]'
                               }`}
+                              aria-label={isBoss ? 'Big leap milestone' : 'Upcoming milestone'}
                             >
-                              ?
+                              {isBoss ? (
+                                <Star className="w-3.5 h-3.5 fill-current" />
+                              ) : (
+                                <Clock className="w-3.5 h-3.5" strokeWidth={2.4} />
+                              )}
                             </span>
                           ) : null}
                         </div>
@@ -729,10 +734,6 @@ export const QuestMapScreen: React.FC = () => {
               />
             )}
 
-            <p className="font-friendly text-xs text-on-surface-variant bg-surface-low rounded-xl px-3.5 py-2.5">
-              <strong className="text-ink-black">Guardrail check:</strong> {selectedQuest.guardrailNote}
-            </p>
-
             {/* Primary Actions */}
             <div className="flex items-center gap-3 flex-wrap pt-2 border-t border-outline-variant">
               <button
@@ -751,7 +752,10 @@ export const QuestMapScreen: React.FC = () => {
               {!progressMap[selectedQuest.id] && (
                 <button
                   type="button"
-                  onClick={() => void markQuestAchieved(selectedQuest.id, 'verified')}
+                  onClick={() => {
+                    void markQuestAchieved(selectedQuest.id, 'verified');
+                    dismissSheet();
+                  }}
                   className="min-h-[48px] px-5 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-sm font-bold hover:opacity-95 cursor-pointer whitespace-nowrap"
                 >
                   Complete Milestone

@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React from 'react';
 
 export type MedallionVisualState = 'past' | 'current' | 'upcoming';
 
@@ -9,23 +9,14 @@ interface MilestoneMedallionIconProps {
 }
 
 /**
- * Hand-crafted paper-cut & risograph storybook SVG vignettes for all 9 milestones.
- * - Continuous squircle / hand-tuned organic silhouettes (no sterile geometric circles/rects)
- * - Limited warm palette: #FFFDF8 cream, #FFE5D1 peach, #F4CE54 butter, #FB7185 coral, #1E1E24 ink
- * - Generous rounded strokes (2.6px–3.4px on 64x64 viewBox), zero 1.5px hairlines or AI sparkles
- * - Subtle edge wobble (<feTurbulence> + <feDisplacementMap scale="1.25">) + 5% paper grain
- * - Crisp solid offset paper-cut shadow + flat top-left crayon crescent rim highlight
- * - Automatic simplified variant at <= 28px so 16x16 / 24x24 icons never turn into visual mud
+ * Hand-crafted paper-cut storybook SVG vignettes for all 9 milestones.
+ * Crisp single-pass vector rendering (no runtime feTurbulence filters) for smooth 60fps scrolling.
  */
 export const MilestoneMedallionIcon: React.FC<MilestoneMedallionIconProps> = ({
   questId,
   state,
   size = 54,
 }) => {
-  const uid = useId().replace(/:/g, '');
-  const wobbleId = `med-wobble-${uid}`;
-  const grainId = `med-grain-${uid}`;
-
   const isUpcoming = state === 'upcoming';
   const isCurrent = state === 'current';
   const isMini = size <= 28;
@@ -41,42 +32,6 @@ export const MilestoneMedallionIcon: React.FC<MilestoneMedallionIconProps> = ({
   const wrapperClass = `medallion-icon-wave shrink-0 select-none ${
     isUpcoming ? 'opacity-88' : 'opacity-100'
   }`;
-
-  const renderFilters = () =>
-    isMini ? null : (
-      <defs>
-        <filter id={wobbleId} x="-8%" y="-8%" width="116%" height="116%">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.045"
-            numOctaves="1"
-            seed="4"
-            result="noise"
-          />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="noise"
-            scale="1.25"
-            xChannelSelector="R"
-            yChannelSelector="G"
-          />
-        </filter>
-        <filter id={grainId} x="0%" y="0%" width="100%" height="100%">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.82"
-            numOctaves="2"
-            stitchTiles="stitch"
-            result="paper"
-          />
-          <feColorMatrix
-            type="matrix"
-            values="0 0 0 0 0.12  0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0.05 0"
-          />
-          <feComposite in2="SourceGraphic" operator="in" />
-        </filter>
-      </defs>
-    );
 
   const renderScene = () => {
     switch (questId) {
@@ -305,7 +260,7 @@ export const MilestoneMedallionIcon: React.FC<MilestoneMedallionIconProps> = ({
           </>
         );
 
-      // 3.2 Babbling & First Word (Boss) — chunky speech cloud + heart + stubby waving hand
+      // 3.2 Babbling & First Word — chunky speech cloud + heart + stubby waving hand
       case 'q-3-2':
         return (
           <>
@@ -430,7 +385,7 @@ export const MilestoneMedallionIcon: React.FC<MilestoneMedallionIconProps> = ({
           </>
         );
 
-      // 4.2 The Mirror Test (Boss) — squircle hand mirror with toddler self-recognition & rosy nose dot!
+      // 4.2 Mirror Moment — squircle hand mirror with toddler self-recognition & rosy nose dot!
       case 'q-4-2':
         return (
           <>
@@ -476,7 +431,7 @@ export const MilestoneMedallionIcon: React.FC<MilestoneMedallionIconProps> = ({
           </>
         );
 
-      // 5.1 Final Boss — Warm heart wearing a child's golden paper-cut crown
+      // 5.1 Milestone Finale — Warm heart wearing a child's golden paper-cut crown
       case 'q-5-1':
       default:
         return (
@@ -535,16 +490,7 @@ export const MilestoneMedallionIcon: React.FC<MilestoneMedallionIconProps> = ({
       className={wrapperClass}
       aria-hidden="true"
     >
-      {renderFilters()}
-      <g filter={isMini ? undefined : `url(#${wobbleId})`}>
-        {renderScene()}
-      </g>
-      {/* Subtle 5% paper/felt risograph grain masked over the artwork */}
-      {!isMini && (
-        <g filter={`url(#${grainId})`} pointerEvents="none">
-          {renderScene()}
-        </g>
-      )}
+      {renderScene()}
     </svg>
   );
 };
