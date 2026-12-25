@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  Download,
   Minus,
   Play,
   Plus,
@@ -570,17 +569,6 @@ export const PassportScreen: React.FC = () => {
                 <Plus className="w-3.5 h-3.5" />
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={handlePrintBooklet}
-              aria-label="Download Booklet PDF"
-              className="min-h-[44px] px-3.5 rounded-full bg-[#F4CE54] hover:bg-[#f7d872] text-[#17281e] flex items-center gap-1.5 shadow-sm bp-font-sans text-xs font-extrabold transition-colors cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              <span className="hidden sm:inline">Download Booklet (PDF)</span>
-              <span className="sm:hidden">PDF</span>
-            </button>
           </div>
         </header>
 
@@ -870,6 +858,7 @@ export const PassportScreen: React.FC = () => {
                     onClick={() => {
                       void (async () => {
                         pushToast({ title: 'Generating Postcard...', tone: 'gold' });
+                        const imageUrl = selectedCard.mediaKind === 'image' ? cardMediaUrl : undefined;
                         const blob = await generatePhotoPostcardBlob(
                           {
                             id: selectedCard.id,
@@ -877,36 +866,47 @@ export const PassportScreen: React.FC = () => {
                             transcript: selectedCard.caption,
                             mediaBlobs: selectedCard.mediaBlob ? [selectedCard.mediaBlob] : [],
                             mediaTypes: selectedCard.mediaBlob && selectedCard.mediaKind ? [selectedCard.mediaKind] : [],
-                            createdAt: selectedCard.dateLabel,
+                            createdAt: selectedCard.createdAt,
                             year: selectedYear,
                           },
                           profile,
-                          cardMediaUrl,
+                          imageUrl,
                         );
                         if (!blob) {
                           pushToast({ title: 'Postcard error', tone: 'coral' });
                           return;
                         }
-                        const file = new File([blob], `${profile.childName}-postcard.png`, { type: 'image/png' });
+                        const childLabel = profile.childName?.trim() || 'Little One';
+                        const slug =
+                          childLabel
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, '-')
+                            .replace(/^-|-$/g, '') || 'child';
+                        const file = new File([blob], `${slug}-postcard.png`, { type: 'image/png' });
                         if (navigator.canShare && navigator.canShare({ files: [file] })) {
                           try {
                             await navigator.share({
                               files: [file],
-                              title: `${profile.childName} - Postcard`,
+                              title: `${childLabel} - Postcard`,
                               text: selectedCard.caption,
                             });
                             pushToast({ title: 'Shared WhatsApp Postcard', tone: 'meadow' });
                             return;
-                          } catch {
-                            // fallback
+                          } catch (err) {
+                            if ((err as Error)?.name === 'AbortError') {
+                              return;
+                            }
+                            // Fall through to download
                           }
                         }
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement('a');
                         a.href = url;
-                        a.download = `${profile.childName}-keepsake-postcard.png`;
+                        a.download = `${slug}-keepsake-postcard.png`;
+                        document.body.appendChild(a);
                         a.click();
-                        URL.revokeObjectURL(url);
+                        document.body.removeChild(a);
+                        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
                         pushToast({ title: 'Postcard ready', subtitle: 'Saved for WhatsApp sharing!', tone: 'meadow' });
                       })();
                     }}

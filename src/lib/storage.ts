@@ -1,5 +1,6 @@
 import { MAX_MEDIA_ITEMS } from '../types/log';
 import type { ChatSession, FamilyProfile, JournalEntry, MediaKind, MilestoneProgress, ThemeOverride } from '../types/log';
+import { getWakeGreetings } from './languageCopy';
 
 const DB_NAME = 'log_journal_db';
 const DB_VERSION = 1;
@@ -9,6 +10,7 @@ const PROFILE_KEY = 'log_family_profile_v2';
 const LEGACY_PROFILE_KEY = 'foxtale_journal_state_v1';
 const CHAT_HISTORY_KEY = 'log_chat_history_v1';
 const THEME_OVERRIDE_KEY = 'log_theme_override_v1';
+const REC_CACHE_KEY = 'log_capture_recommendations_cache_v3';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -64,30 +66,52 @@ function openDB(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
+async function withDb<T>(
+  stores: string | string[],
+  mode: IDBTransactionMode,
+  executor: (tx: IDBTransaction) => Promise<T>,
+): Promise<T> {
+  try {
+    const db = await openDB();
+    const tx = db.transaction(stores, mode);
+    return await executor(tx);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'InvalidStateError') {
+      dbPromise = null;
+      const db = await openDB();
+      const tx = db.transaction(stores, mode);
+      return await executor(tx);
+    }
+    throw err;
+  }
+}
+
 export function enforceMediaCap(
   blobs: Blob[],
   types: MediaKind[],
 ): { mediaBlobs: Blob[]; mediaTypes: MediaKind[]; trimmed: boolean } {
-  const safeCount = Math.min(blobs.length, types.length, MAX_MEDIA_ITEMS);
+  const safeBlobs = Array.isArray(blobs) ? blobs : [];
+  const safeTypes = Array.isArray(types) ? types : [];
+  const safeCount = Math.min(safeBlobs.length, safeTypes.length, MAX_MEDIA_ITEMS);
   return {
-    mediaBlobs: blobs.slice(0, safeCount),
-    mediaTypes: types.slice(0, safeCount),
-    trimmed: blobs.length > MAX_MEDIA_ITEMS,
+    mediaBlobs: safeBlobs.slice(0, safeCount),
+    mediaTypes: safeTypes.slice(0, safeCount),
+    trimmed: safeBlobs.length > MAX_MEDIA_ITEMS,
   };
 }
 
 export async function getAllEntries(): Promise<JournalEntry[]> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(ENTRIES_STORE, 'readonly');
-    const req = tx.objectStore(ENTRIES_STORE).getAll();
-    req.onsuccess = () => {
-      const list = (Array.isArray(req.result) ? req.result : []) as JournalEntry[];
-      list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      resolve(list);
-    };
-    req.onerror = () => reject(req.error ?? new Error('Failed to read entries'));
-  });
+  return withDb(ENTRIES_STORE, 'readonly', (tx) =>
+    new Promise((resolve, reject) => {
+      const req = tx.objectStore(ENTRIES_STORE).getAll();
+      req.onsuccess = () => {
+        const list = (Array.isArray(req.result) ? req.result : []) as JournalEntry[];
+        list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        resolve(list);
+      };
+      req.onerror = () => reject(req.error ?? new Error('Failed to read entries'));
+    }),
+  );
 }
 
 export async function saveJournalEntry(raw: Omit<JournalEntry, 'year'> & { year?: number }): Promise<JournalEntry> {
@@ -98,9 +122,9 @@ export async function saveJournalEntry(raw: Omit<JournalEntry, 'year'> & { year?
   const year = Number.isNaN(parsedDate.getTime()) ? new Date().getFullYear() : parsedDate.getFullYear();
 
   const sanitized: JournalEntry = {
-    id: raw.id || `entry-${Date.now()}`,
+    id: raw.id || `entry-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     format: raw.format === 'voice' ? 'voice' : 'text',
-    transcript: raw.transcript.trim(),
+    transcript: (raw.transcript ?? '').trim(),
     // Strict format separation: discard command audio whenever format === 'text'
     ...(raw.format === 'voice' && raw.audioBlob ? { audioBlob: raw.audioBlob } : {}),
     mediaBlobs,
@@ -112,63 +136,64 @@ export async function saveJournalEntry(raw: Omit<JournalEntry, 'year'> & { year?
     ...(raw.verificationReason ? { verificationReason: raw.verificationReason } : {}),
   };
 
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(ENTRIES_STORE, 'readwrite');
-    const req = tx.objectStore(ENTRIES_STORE).put(sanitized);
-    req.onsuccess = () => resolve(sanitized);
-    req.onerror = () => reject(req.error ?? new Error('Failed to save entry'));
-  });
+  return withDb(ENTRIES_STORE, 'readwrite', (tx) =>
+    new Promise((resolve, reject) => {
+      const req = tx.objectStore(ENTRIES_STORE).put(sanitized);
+      req.onsuccess = () => resolve(sanitized);
+      req.onerror = () => reject(req.error ?? new Error('Failed to save entry'));
+    }),
+  );
 }
 
 export async function deleteJournalEntry(id: string): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(ENTRIES_STORE, 'readwrite');
-    const req = tx.objectStore(ENTRIES_STORE).delete(id);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error ?? new Error('Failed to delete entry'));
-  });
+  return withDb(ENTRIES_STORE, 'readwrite', (tx) =>
+    new Promise((resolve, reject) => {
+      const req = tx.objectStore(ENTRIES_STORE).delete(id);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error ?? new Error('Failed to delete entry'));
+    }),
+  );
 }
 
 export async function getAllMilestoneProgress(): Promise<Record<string, MilestoneProgress>> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(PROGRESS_STORE, 'readonly');
-    const req = tx.objectStore(PROGRESS_STORE).getAll();
-    req.onsuccess = () => {
-      const list = (Array.isArray(req.result) ? req.result : []) as MilestoneProgress[];
-      const map: Record<string, MilestoneProgress> = {};
-      for (const item of list) {
-        map[item.questId] = item;
-      }
-      resolve(map);
-    };
-    req.onerror = () => reject(req.error ?? new Error('Failed to read milestone progress'));
-  });
+  return withDb(PROGRESS_STORE, 'readonly', (tx) =>
+    new Promise((resolve, reject) => {
+      const req = tx.objectStore(PROGRESS_STORE).getAll();
+      req.onsuccess = () => {
+        const list = (Array.isArray(req.result) ? req.result : []) as MilestoneProgress[];
+        const map: Record<string, MilestoneProgress> = {};
+        for (const item of list) {
+          map[item.questId] = item;
+        }
+        resolve(map);
+      };
+      req.onerror = () => reject(req.error ?? new Error('Failed to read milestone progress'));
+    }),
+  );
 }
 
 export async function saveMilestoneProgress(progress: MilestoneProgress): Promise<MilestoneProgress> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(PROGRESS_STORE, 'readwrite');
-    const req = tx.objectStore(PROGRESS_STORE).put(progress);
-    req.onsuccess = () => resolve(progress);
-    req.onerror = () => reject(req.error ?? new Error('Failed to save milestone progress'));
-  });
+  return withDb(PROGRESS_STORE, 'readwrite', (tx) =>
+    new Promise((resolve, reject) => {
+      const req = tx.objectStore(PROGRESS_STORE).put(progress);
+      req.onsuccess = () => resolve(progress);
+      req.onerror = () => reject(req.error ?? new Error('Failed to save milestone progress'));
+    }),
+  );
 }
 
 export async function clearAllLogData(): Promise<void> {
-  const db = await openDB();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction([ENTRIES_STORE, PROGRESS_STORE], 'readwrite');
-    tx.objectStore(ENTRIES_STORE).clear();
-    tx.objectStore(PROGRESS_STORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error('Failed to clear database'));
-  });
+  await withDb([ENTRIES_STORE, PROGRESS_STORE], 'readwrite', (tx) =>
+    new Promise<void>((resolve, reject) => {
+      tx.objectStore(ENTRIES_STORE).clear();
+      tx.objectStore(PROGRESS_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('Failed to clear database'));
+    }),
+  );
   try {
     window.localStorage.removeItem(CHAT_HISTORY_KEY);
+    window.localStorage.removeItem(REC_CACHE_KEY);
   } catch {
     // ignore storage errors
   }
@@ -232,15 +257,9 @@ export function saveFamilyProfile(profile: FamilyProfile): void {
 export function buildWakeGreeting(profile: FamilyProfile): string {
   const parent = profile.primaryParentName.trim() || profile.motherName.trim() || profile.fatherName.trim() || 'there';
   const baby = profile.childName.trim() || 'your little one';
-  const greetings = [
-    `Hey ${parent}, what is ${baby} doing today?`,
-    `Hello ${parent}! What wonderful memory are we recording for ${baby} right now?`,
-    `Hi there ${parent}! Did ${baby} do anything exciting or learn a new trick?`,
-    `Hey ${parent}, how is ${baby} doing this fine day?`,
-    `Hello! Ready to log a special milestone for ${baby}?`,
-  ];
+  const greetings = getWakeGreetings(profile.languageCode, parent, baby);
   const idx = Math.floor(Math.random() * greetings.length);
-  return greetings[idx] ?? `Hey ${parent}, what is ${baby} doing?`;
+  return greetings[idx] ?? greetings[0] ?? `Hey ${parent}, what is ${baby} doing?`;
 }
 
 export function getAvailableYears(profile: FamilyProfile, entries: JournalEntry[]): number[] {

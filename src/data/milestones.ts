@@ -37,7 +37,7 @@ export const MILESTONE_CATALOG: MilestoneDefinition[] = [
     upcomingTeaser: 'Newborns are born "universal listeners" able to distinguish subtle phonetic sounds from every language on Earth before specializing in your home languages!',
     unlockedRewardFact: 'That first belly laugh proves your baby already understands conversational turn-taking and emotional timing, months before speaking a single word.',
     guardrailNote: 'Plausible window: 2.5–5.5m. Flag if real words ("Mama"/"Dada" with meaning) are claimed before 6m.',
-    matchKeywords: ['cooing', 'coo', 'belly laugh', 'first laugh', 'chuckle', 'giggle', 'found hands', 'head steady'],
+    matchKeywords: ['cooing', 'coo', 'belly laugh', 'first laugh', 'chuckle', 'giggle', 'found hands', 'head steady', 'हँसी', 'हँसा', 'हँसीआई'],
   },
   {
     id: 'q-2-2',
@@ -88,7 +88,7 @@ export const MILESTONE_CATALOG: MilestoneDefinition[] = [
     upcomingTeaser: 'Watch the bottom center gums first! Per the ADA, teeth almost always erupt in pairs, beginning with the lower central incisors around 6–10 months.',
     unlockedRewardFact: 'With 4+ incisors framing the mouth alongside stronger tongue control, your baby has built the physical soundstage for clearer consonants and early words!',
     guardrailNote: 'Plausible window: 4–14m for Tooth #1. Confirm if Tooth #1 <3m or if lateral teeth precede #1–#4.',
-    matchKeywords: ['first tooth', 'tooth 1', 'tooth #1', 'incisor', 'teething', 'lower tooth', 'upper tooth', 'teeth'],
+    matchKeywords: ['first tooth', 'tooth 1', 'tooth #1', 'incisor', 'teething', 'lower tooth', 'upper tooth', 'teeth', 'दाँत', 'दांत'],
   },
   {
     id: 'q-3-2',
@@ -112,7 +112,7 @@ export const MILESTONE_CATALOG: MilestoneDefinition[] = [
     upcomingTeaser: 'Newborn brain scans show left frontal lobes light up within 2–3 days of birth when hearing repeating syllables, explaining why "Mama" and "Dada" exist across cultures!',
     unlockedRewardFact: 'Symbolic thought unlocked! Searching for a hidden toy and mapping "Mama" to a specific person are powered by the same mental representation leap.',
     guardrailNote: 'Plausible window: 7–15m for first meaningful word. Flag if "fluent sentences" or "20+ words" <10m.',
-    matchKeywords: ['first word', 'amma', 'mama', 'dada', 'papa', 'babbled', 'babbling', 'peek-a-boo', 'peekaboo', 'waved bye', 'stranger anxiety', 'speaking', 'spoke'],
+    matchKeywords: ['first word', 'amma', 'mama', 'dada', 'papa', 'babbled', 'babbling', 'peek-a-boo', 'peekaboo', 'waved bye', 'stranger anxiety', 'speaking', 'spoke', 'अम्मा', 'पापा', 'माँ', 'पहला शब्द'],
   },
   {
     id: 'q-3-3',
@@ -135,7 +135,7 @@ export const MILESTONE_CATALOG: MilestoneDefinition[] = [
     upcomingTeaser: 'The newborn "stepping reflex" that vanished at 2 months was never lost. Your baby’s brain kept it tucked away until leg strength and balance caught up!',
     unlockedRewardFact: 'Walking frees both hands so toddlers can carry toys to you to share attention, and walking often triggers a noticeable jump in vocabulary!',
     guardrailNote: 'Plausible window: 8.5–17m. Flag if walking solo is logged before 7m.',
-    matchKeywords: ['first steps', 'walked', 'walking solo', 'solo steps', 'cruising', 'pull to stand', 'pulled up', 'sitting solo'],
+    matchKeywords: ['first steps', 'walked', 'walking solo', 'solo steps', 'cruising', 'pull to stand', 'pulled up', 'sitting solo', 'पहला कदम'],
   },
 
   // ACT IV — 13-24 Months
@@ -237,7 +237,7 @@ export const MILESTONE_CATALOG: MilestoneDefinition[] = [
     upcomingTeaser: 'Watch their jokes change: true white lies, surprises, and hide-and-seek strategy mean Theory of Mind has arrived!',
     unlockedRewardFact: 'Once a child knows others hold different thoughts, lifelong negotiation, humor, and deep friendship take root.',
     guardrailNote: 'Plausible window: 36–56m. Flag if 4-word storytelling is logged under 24m.',
-    matchKeywords: ['theory of mind', 'pretended', 'can i play', 'drew a person', 'storyteller', 'tripod grip', 'comforted friend'],
+    matchKeywords: ['theory of mind', 'pretended', 'can i play', 'drew a person', 'storyteller', 'tripod grip', 'comforted friend', 'कहानी'],
   },
   {
     id: 'q-6-2',

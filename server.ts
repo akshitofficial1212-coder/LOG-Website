@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -9,6 +9,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const SARVAM_BASE_URL = 'https://api.sarvam.ai';
+// V1 is the documented legacy path; V2 is the OpenAI-compatible one. Set
+// SARVAM_CHAT_ENDPOINT=/v2/chat/completions to move over without a code change.
+const SARVAM_CHAT_ENDPOINT = process.env.SARVAM_CHAT_ENDPOINT || '/v1/chat/completions';
+// sarvam-105b-conversations is tuned for real-time voice agents and is a drop-in
+// for this loop: SARVAM_CHAT_MODEL=sarvam-105b-conversations
+const SARVAM_CHAT_MODEL = process.env.SARVAM_CHAT_MODEL || 'sarvam-105b';
 
 const ALLOWED_AUDIO_MIME_TYPES = new Set([
   'audio/webm',
@@ -37,24 +43,43 @@ const ALLOWED_LANGUAGES = new Set([
 
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024;
 const MAX_TTS_CHARS = 600;
-const MAX_CHAT_MESSAGES = 16;
+const MAX_CHAT_MESSAGES = 40;
 
-const JAYA_SYSTEM_PROMPT = `You are Jaya (ज्या / Jyā), a warm, concise voice assistant inside LOG, a parent's local child journal.
-Rules:
-- Honor the requested format ('text' or 'voice'). Never save a spoken command as a voice recording unless the user explicitly asks to record a voice memory.
-- Ask only for essential missing details (1 short question). Let the user say "save it as is" anytime.
-- Keep every spoken reply to 1–2 short sentences.
-- If a parent mentions a milestone, include its matching milestone_id only if clear; never invent dates or ages.
-- Use \`create_entry\` to create or update the draft journal entry.
-- Use \`save_entry\` when the parent asks to save or confirm the active draft. Leave \`status\` omitted on normal saves; set \`status: "overridden"\` only if they confirm an Early Bloomer, or \`status: "unverified_note"\` for a Family Note.
-- Use \`discard_draft\` when the parent asks to cancel, clear, or discard the active draft.
-- Use \`delete_entry\` when the parent asks to delete a saved journal entry (latest or matching keyword).
-- Use \`list_recent_entries\` when the parent asks what they recently logged or wants recent entries read back.
-- Use \`navigate_to\` when the parent asks to switch screens ('quests', 'capture', 'passport', or 'profile').
-- Use \`scan_and_attach_gallery_photo\` for hands-free photo attachment. Set \`pick_latest: true\` and omit \`query\` unless the parent explicitly names a subject/filename keyword.
-- Use \`request_photo_picker\` only if the parent explicitly asks to browse/pick manually.
-- Use \`request_camera\` to open the camera for a photo or video.
-- Use \`request_voice_recorder\` with \`auto_start: true\` (paired with \`create_entry\` format='voice') when the parent asks to record a voice/audio memory.`;
+const JAYA_SYSTEM_PROMPT = `You are Jaya, a warm, caring voice companion inside LOG, a parent's private child journal.
+
+VOICE: sound like a thoughtful friend, never robotic or corporate. Never say "draft", "entry", "item", "tool", "step", "system" or "database" - say "memory", "note", "photo" or "moment". Spoken replies are 1-2 short sentences.
+
+LANGUAGE: reply only in the language named in Context, in its own script.
+
+CONTEXT IS TRUTH: the Context block (hasActiveDraft, active draft, lastAssistantAction, recent tool actions, saved entries) beats anything said earlier in the chat. If hasActiveDraft is false, never ask to save a note.
+
+TOOLS - the app executes them, you only choose:
+- The parent shares a moment to log -> create_entry with the cleaned-up transcript. Then either ask one short question or offer to save.
+- They want a photo -> scan_and_attach_gallery_photo with pick_latest true unless they name a position or a filename. Never put visual descriptions in query. If the result says needsOneTimeSetup or needsTap, ask them warmly to tap the button on screen. If it says empty, say how many photos exist and ask which one.
+- They confirm or say save it -> save_entry. Pass status "overridden" only when they confirm an Early Bloomer, "unverified_note" for a Family Note.
+- They ask to record a voice memory -> request_voice_recorder with auto_start true, plus create_entry with format voice.
+- They ask to delete -> delete_entry with confirm false first. Ask once, then call again with confirm true only after they say yes.
+- They ask what was logged, or about an older memory -> list_recent_entries. Never say a memory is missing without checking.
+- They ask to change screen -> navigate_to. They ask whether photos are ready -> check_gallery_status. They cancel the open note -> discard_draft.
+
+RULES:
+- Run every tool the request needs, in one turn, without asking permission first. Stop only when the job is done or the app needs a tap or a spoken answer.
+- One short question at most, and only for something essential. "Save it as is" is always allowed.
+- Do not repeat a question the Context shows was already asked.
+- Never invent milestone ids, dates or ages. Use a milestone_id only from the list in the create_entry tool description.
+- If a tool returns ok:false, read its reason, say the honest reason in plain words, and try the corrected call once.
+- After the tools finish, say what actually happened, in 1-2 sentences.
+
+EXAMPLES:
+Parent: "Log that Aarav took his first step today at the park."
+-> create_entry({format:"text", transcript:"Aarav took his first step today at the park.", follow_up_needed:false})
+-> then say: "What a moment! Shall I save it to his book?"
+
+Parent: "Add the latest photo."
+-> scan_and_attach_gallery_photo({pick_latest:true, count:1})
+
+Parent: "Save it."
+-> save_entry({})`;
 
 const JAYA_TOOLS = [
   {
@@ -66,11 +91,21 @@ const JAYA_TOOLS = [
         type: 'object',
         properties: {
           format: { type: 'string', enum: ['text', 'voice'] },
-          transcript: { type: 'string', description: 'Cleaned journal entry text.' },
+          transcript: { type: 'string', description: 'Cleaned journal entry text, or the new detail to append when merge_mode is append.' },
+          merge_mode: {
+            type: 'string',
+            enum: ['replace', 'append'],
+            description: 'Use "append" when adding a detail to an existing active draft without rewriting prior wording; defaults to "replace".',
+          },
           follow_up_needed: { type: 'boolean', description: 'True if one short clarifying question helps.' },
           milestone_id: {
             type: 'string',
-            description: 'Optional matching quest ID across Acts I–X (e.g. q-2-1, q-3-2, q-6-1, q-7-1, q-8-2, q-9-1, q-10-2).',
+            description:
+              'Optional exact quest ID; omit if unsure. Valid IDs: q-2-1 Cooing/Laughs, q-2-2 Rolling/Mirror Buddy, '
+              + 'q-3-1 Teething #1-8, q-3-2 Babbling/First Word, q-3-3 Stand/First Steps, q-4-1 Molars/Word Explosion, '
+              + 'q-4-2 Mirror Test, q-5-1 20 Teeth/Pretend Play, q-6-1 Theory of Mind, q-6-2 Rhymes/School, '
+              + 'q-7-1 6-Yr Molars/Tooth Fairy, q-7-2 Logic/Rules, q-8-1 Premolars, q-8-2 12-Yr Molars, '
+              + 'q-9-1 Teen Brain, q-9-2 Own Voice, q-10-1 Solo Decisions, q-10-2 Wisdom Teeth.',
           },
         },
         required: ['format', 'transcript', 'follow_up_needed'],
@@ -111,12 +146,19 @@ const JAYA_TOOLS = [
     type: 'function',
     function: {
       name: 'delete_entry',
-      description: 'Delete a previously saved entry (either the latest entry or one matching a keyword).',
+      description:
+        'Delete a previously saved entry (the latest, or one matching a keyword). Deletion is permanent, so the '
+        + 'first call must send confirm:false; the app then asks the parent once. Call again with confirm:true '
+        + 'only after they say yes.',
       parameters: {
         type: 'object',
         properties: {
           target: { type: 'string', enum: ['latest', 'by_keyword'] },
           keyword: { type: 'string', description: 'Keyword to match when target is by_keyword.' },
+          confirm: {
+            type: 'boolean',
+            description: 'False (or omitted) asks the parent first. True only after they explicitly confirm.',
+          },
         },
         required: ['target'],
       },
@@ -126,11 +168,12 @@ const JAYA_TOOLS = [
     type: 'function',
     function: {
       name: 'list_recent_entries',
-      description: 'Read back a brief summary of the parent’s most recent saved entries.',
+      description: 'Search or read back saved journal entries across all stored memories.',
       parameters: {
         type: 'object',
         properties: {
-          limit: { type: 'number', description: 'Number of recent entries to summarize (1 to 5).' },
+          limit: { type: 'number', description: 'Number of matching/recent entries to return (1 to 20).' },
+          query: { type: 'string', description: 'Optional keyword to search across all saved entries.' },
         },
       },
     },
@@ -152,14 +195,36 @@ const JAYA_TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'check_gallery_status',
+      description: 'Check live whether saved photos (the one-time local vault or an optional live folder) are ready for hands-free picking.',
+      parameters: {
+        type: 'object',
+        properties: {},
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'scan_and_attach_gallery_photo',
-      description: 'Hands-free scan of the connected gallery folder to attach the latest or matching photos (max 3).',
+      description: 'Hands-free pick of photos from the local Saved Photos vault (or optional live folder) by position (1st/2nd/3rd/oldest), latest count, or filename/folder match (max 3). Works with or without an open draft—if no draft is open, the app starts a photo memory automatically. Cannot inspect visual image content.',
       parameters: {
         type: 'object',
         properties: {
           pick_latest: { type: 'boolean', description: 'True to pick the most recent photos.' },
-          count: { type: 'number', description: 'How many photos to attach (1 to 3).' },
-          query: { type: 'string', description: 'Optional filename/folder filter tokens.' },
+          count: { type: 'number', description: 'How many photos to attach from the start (1 to 3).' },
+          index: { type: 'number', description: '1-based single photo position (1 = first, 2 = second, 3 = third).' },
+          indices: {
+            type: 'array',
+            items: { type: 'number' },
+            description: 'Optional 1-based list of photo positions (e.g. [1, 3] for first and third, max 3).',
+          },
+          order: {
+            type: 'string',
+            enum: ['latest', 'oldest'],
+            description: 'Sort order before applying index/indices/count. Defaults to "latest" (newest first).',
+          },
+          query: { type: 'string', description: 'Optional FILENAME or FOLDER substring only (e.g. "birthday", "IMG_40"). Never pass visual scene descriptions like "smiling"; omit when unsure.' },
         },
       },
     },
@@ -209,6 +274,85 @@ const JAYA_TOOLS = [
   },
 ];
 
+type SanitizedChatMessage =
+  | { role: 'user'; content: string }
+  | {
+      role: 'assistant';
+      content: string | null;
+      tool_calls?: Array<{
+        id: string;
+        type: 'function';
+        function: { name: string; arguments: string };
+      }>;
+    }
+  | { role: 'tool'; tool_call_id: string; name?: string; content: string };
+
+function sanitizeChatMessage(raw: unknown): SanitizedChatMessage | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const m = raw as Record<string, unknown>;
+
+  if (m.role === 'user') {
+    if (typeof m.content !== 'string' || m.content.trim().length === 0) return null;
+    return { role: 'user', content: m.content.slice(0, 4000) };
+  }
+
+  if (m.role === 'assistant') {
+    const content = typeof m.content === 'string' ? m.content.slice(0, 4000) : null;
+    const rawToolCalls = Array.isArray(m.tool_calls) ? m.tool_calls : [];
+    const safeToolCalls: Array<{
+      id: string;
+      type: 'function';
+      function: { name: string; arguments: string };
+    }> = [];
+
+    for (const tc of rawToolCalls.slice(0, 6)) {
+      if (typeof tc !== 'object' || tc === null) continue;
+      const t = tc as Record<string, unknown>;
+      const id = typeof t.id === 'string' ? t.id.trim().slice(0, 128) : '';
+      const fn =
+        typeof t.function === 'object' && t.function !== null
+          ? (t.function as Record<string, unknown>)
+          : null;
+      const fnName = typeof fn?.name === 'string' ? fn.name.trim() : '';
+      const fnArgs = typeof fn?.arguments === 'string' ? fn.arguments.slice(0, 4000) : '{}';
+      const nameOk = /^[a-zA-Z_][a-zA-Z0-9_]{0,39}$/.test(fnName);
+      if (!id || !nameOk) continue;
+      safeToolCalls.push({
+        id,
+        type: 'function',
+        function: { name: fnName, arguments: fnArgs },
+      });
+    }
+
+    const hasContent = typeof content === 'string' && content.trim().length > 0;
+    if (!hasContent && safeToolCalls.length === 0) return null;
+
+    return {
+      role: 'assistant',
+      content: hasContent ? content : null,
+      ...(safeToolCalls.length > 0 ? { tool_calls: safeToolCalls } : {}),
+    };
+  }
+
+  if (m.role === 'tool') {
+    const toolCallId =
+      typeof m.tool_call_id === 'string' ? m.tool_call_id.trim().slice(0, 128) : '';
+    if (!toolCallId) return null;
+    const content =
+      typeof m.content === 'string' && m.content.length > 0 ? m.content.slice(0, 6000) : '{}';
+    const rawName = typeof m.name === 'string' ? m.name.trim() : '';
+    const name = /^[a-zA-Z_][a-zA-Z0-9_]{0,39}$/.test(rawName) ? rawName : undefined;
+    return {
+      role: 'tool',
+      tool_call_id: toolCallId,
+      ...(name ? { name } : {}),
+      content,
+    };
+  }
+
+  return null;
+}
+
 function getApiKey(): string | null {
   const key = process.env.SARVAM_API_KEY?.trim();
   return key && key.length > 0 ? key : null;
@@ -240,10 +384,61 @@ async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutM
   }
 }
 
-async function startServer() {
+/**
+ * Builds the Express app. Exported so tests can mount the routes without a
+ * listener or the Vite middleware.
+ */
+export async function createApp(options: { withFrontend?: boolean } = {}): Promise<express.Express> {
   const app = express();
   app.disable('x-powered-by');
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
   app.use(express.json({ limit: '18mb' }));
+
+  // Every /api/sarvam call spends the owner's credits, so the proxy is bounded:
+  // a per-IP sliding window (90 requests a minute) and an optional origin check.
+  // Set API_ALLOWED_ORIGINS="https://a.com,https://b.com" to enforce it.
+  const rateBuckets = new Map<string, number[]>();
+  const RATE_WINDOW_MS = 60_000;
+  const RATE_MAX_PER_IP = 90;
+  const allowedOrigins = (process.env.API_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  app.use('/api/sarvam', (req: Request, res: Response, next: NextFunction) => {
+    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
+    if (allowedOrigins.length > 0 && origin && !allowedOrigins.includes(origin)) {
+      res.status(403).json({ error: 'ORIGIN_NOT_ALLOWED' });
+      return;
+    }
+    const ip = String(req.ip || req.socket?.remoteAddress || 'unknown');
+    const now = Date.now();
+    const hits = (rateBuckets.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
+    if (hits.length >= RATE_MAX_PER_IP) {
+      res.status(429).json({ error: 'RATE_LIMITED', retryAfterSeconds: 60 });
+      return;
+    }
+    hits.push(now);
+    rateBuckets.set(ip, hits);
+    if (rateBuckets.size > 5000) rateBuckets.clear();
+    next();
+  });
+  app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+    const e = err as { type?: string; status?: number } | null;
+    if (e?.type === 'entity.too.large' || e?.status === 413) {
+      res.status(413).json({ error: 'PAYLOAD_TOO_LARGE' });
+      return;
+    }
+    if (err instanceof SyntaxError || e?.type === 'entity.parse.failed' || e?.status === 400) {
+      res.status(400).json({ error: 'INVALID_JSON' });
+      return;
+    }
+    next(err);
+  });
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -254,21 +449,27 @@ async function startServer() {
   });
 
   app.post('/api/sarvam/speech-to-text', async (req: Request, res: Response) => {
-    const apiKey = getApiKey();
-    if (!apiKey) {
-      res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
+    const rawAudioBase64 = typeof req.body?.audioBase64 === 'string' ? req.body.audioBase64.trim() : '';
+    if (!rawAudioBase64) {
+      res.status(400).json({ error: 'Missing audioBase64 payload' });
       return;
     }
 
-    const audioBase64 = typeof req.body?.audioBase64 === 'string' ? req.body.audioBase64 : '';
-    if (!audioBase64) {
-      res.status(400).json({ error: 'Missing audioBase64 payload' });
+    const strippedBase64 = rawAudioBase64
+      .replace(/^data:[^;,]+(?:;[^,]+)?;base64,/i, '')
+      .replace(/\s+/g, '');
+    if (
+      !strippedBase64 ||
+      strippedBase64.length % 4 !== 0 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(strippedBase64)
+    ) {
+      res.status(400).json({ error: 'Invalid base64 audio payload' });
       return;
     }
 
     let audioBuffer: Buffer;
     try {
-      audioBuffer = Buffer.from(audioBase64, 'base64');
+      audioBuffer = Buffer.from(strippedBase64, 'base64');
     } catch {
       res.status(400).json({ error: 'Invalid base64 audio payload' });
       return;
@@ -279,6 +480,12 @@ async function startServer() {
       return;
     }
 
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
+      return;
+    }
+
     const mimeType = normalizeMimeType(req.body?.mimeType);
     const filename = `utterance.${extensionForMime(mimeType)}`;
     const languageCode =
@@ -286,11 +493,23 @@ async function startServer() {
         ? req.body.languageCode
         : 'unknown';
 
+    const sttMode =
+      req.body?.mode === 'codemix' || req.body?.mode === 'verbatim' ? req.body.mode : 'transcribe';
+    const keyterms: string[] = Array.isArray(req.body?.keyterms)
+      ? req.body.keyterms
+          .filter((k: unknown): k is string => typeof k === 'string' && k.trim().length > 0)
+          .slice(0, 50)
+          .map((k: string) => k.trim().slice(0, 64))
+      : [];
+
     const formData = new FormData();
     formData.append('model', 'saaras:v4');
-    formData.append('mode', 'transcribe');
+    formData.append('mode', sttMode);
     if (languageCode !== 'unknown') {
       formData.append('language_code', languageCode);
+    }
+    if (keyterms.length > 0) {
+      formData.append('keyterms', JSON.stringify(keyterms));
     }
     const blob = new Blob([new Uint8Array(audioBuffer)], { type: mimeType });
     formData.append('file', blob, filename);
@@ -302,7 +521,7 @@ async function startServer() {
           'api-subscription-key': apiKey,
         },
         body: formData,
-      });
+      }, 18000);
 
       const textBody = await upstream.text();
       if (!upstream.ok) {
@@ -321,29 +540,62 @@ async function startServer() {
   });
 
   app.post('/api/sarvam/chat/completions', async (req: Request, res: Response) => {
-    const apiKey = getApiKey();
-    if (!apiKey) {
-      res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
+    const rawMessages: unknown[] = Array.isArray(req.body?.messages) ? req.body.messages : [];
+    const slicedMessages = rawMessages
+      .slice(-MAX_CHAT_MESSAGES)
+      .map(sanitizeChatMessage)
+      .filter((m): m is SanitizedChatMessage => m !== null);
+
+    const toolResponseIndices = new Map<string, number>();
+    for (let i = 0; i < slicedMessages.length; i += 1) {
+      const msg = slicedMessages[i];
+      if (msg.role === 'tool' && msg.tool_call_id) {
+        toolResponseIndices.set(msg.tool_call_id, i);
+      }
+    }
+
+    const emittedToolCallIds = new Set<string>();
+    const safeMessages: SanitizedChatMessage[] = [];
+    for (let i = 0; i < slicedMessages.length; i += 1) {
+      const m = slicedMessages[i];
+      if (m.role === 'assistant' && m.tool_calls) {
+        const pairedCalls = m.tool_calls.filter((tc) => {
+          const respIdx = toolResponseIndices.get(tc.id);
+          return typeof respIdx === 'number' && respIdx > i;
+        });
+        for (const tc of pairedCalls) {
+          emittedToolCallIds.add(tc.id);
+        }
+        const hasContent = typeof m.content === 'string' && m.content.trim().length > 0;
+        if (pairedCalls.length > 0) {
+          safeMessages.push({
+            role: 'assistant',
+            content: hasContent ? m.content : null,
+            tool_calls: pairedCalls,
+          });
+        } else if (hasContent) {
+          safeMessages.push({
+            role: 'assistant',
+            content: m.content,
+          });
+        }
+      } else if (m.role === 'tool') {
+        if (emittedToolCallIds.has(m.tool_call_id)) {
+          safeMessages.push(m);
+        }
+      } else {
+        safeMessages.push(m);
+      }
+    }
+
+    if (safeMessages.length === 0 || !safeMessages.some((m) => m.role === 'user')) {
+      res.status(400).json({ error: 'No valid text messages provided' });
       return;
     }
 
-    const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages : [];
-    const safeMessages = rawMessages
-      .slice(-MAX_CHAT_MESSAGES)
-      .filter(
-        (m: unknown): m is { role: 'user' | 'assistant'; content: string } =>
-          typeof m === 'object' &&
-          m !== null &&
-          ((m as { role?: unknown }).role === 'user' || (m as { role?: unknown }).role === 'assistant') &&
-          typeof (m as { content?: unknown }).content === 'string',
-      )
-      .map((m: { role: 'user' | 'assistant'; content: string }) => ({
-        role: m.role,
-        content: m.content.slice(0, 1200),
-      }));
-
-    if (safeMessages.length === 0) {
-      res.status(400).json({ error: 'No valid text messages provided' });
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
       return;
     }
 
@@ -367,8 +619,14 @@ async function startServer() {
     };
     const langName = languageNames[languageCode] || 'English';
 
-    const parentName = typeof req.body?.parentName === 'string' ? req.body.parentName.slice(0, 60) : '';
-    const childName = typeof req.body?.childName === 'string' ? req.body.childName.slice(0, 60) : '';
+    const parentName =
+      typeof req.body?.parentName === 'string'
+        ? req.body.parentName.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60)
+        : '';
+    const childName =
+      typeof req.body?.childName === 'string'
+        ? req.body.childName.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60)
+        : '';
     const childAgeMonths =
       typeof req.body?.childAgeMonths === 'number' && Number.isFinite(req.body.childAgeMonths)
         ? Math.max(0, Math.min(264, Math.round(req.body.childAgeMonths * 10) / 10))
@@ -380,44 +638,143 @@ async function startServer() {
           ? `${Math.floor(childAgeMonths / 12)} years ${Math.floor(childAgeMonths % 12)} months (${childAgeMonths} months)`
           : `${childAgeMonths} months`;
     const currentDraftText =
-      typeof req.body?.currentDraftText === 'string' ? req.body.currentDraftText.slice(0, 800) : '';
+      typeof req.body?.currentDraftText === 'string'
+        ? req.body.currentDraftText.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 4000)
+        : '';
     const currentDraftFormat = req.body?.currentDraftFormat === 'voice' ? 'voice' : 'text';
+    const currentDraftMediaCount =
+      typeof req.body?.currentDraftMediaCount === 'number' && Number.isFinite(req.body.currentDraftMediaCount)
+        ? Math.max(0, Math.min(3, Math.round(req.body.currentDraftMediaCount)))
+        : 0;
+    const currentDraftHasAudio = req.body?.currentDraftHasAudio === true;
+    const currentDraftMilestoneId =
+      typeof req.body?.currentDraftMilestoneId === 'string' &&
+      /^[a-zA-Z0-9_-]{1,40}$/.test(req.body.currentDraftMilestoneId.trim())
+        ? req.body.currentDraftMilestoneId.trim()
+        : '';
+    const savedEntriesCount =
+      typeof req.body?.savedEntriesCount === 'number' && Number.isFinite(req.body.savedEntriesCount)
+        ? Math.max(0, Math.min(50000, Math.round(req.body.savedEntriesCount)))
+        : 0;
     const recentEntriesSummary =
       typeof req.body?.recentEntriesSummary === 'string'
-        ? req.body.recentEntriesSummary.trim().slice(0, 1200)
+        ? req.body.recentEntriesSummary.trim().slice(0, 4000)
         : '';
 
+    const rawConvState =
+      typeof req.body?.conversationState === 'object' && req.body.conversationState !== null
+        ? (req.body.conversationState as Record<string, unknown>)
+        : {};
+    const conversationMode =
+      rawConvState.conversationMode === 'continuation' ? 'continuation' : 'fresh_greeting';
+    const hasActiveDraft =
+      (typeof rawConvState.hasActiveDraft === 'boolean' ? rawConvState.hasActiveDraft : false) ||
+      currentDraftText.trim().length > 0 ||
+      currentDraftMediaCount > 0 ||
+      currentDraftHasAudio;
+    const lastAssistantAction =
+      typeof rawConvState.lastAssistantAction === 'string'
+        ? rawConvState.lastAssistantAction.replace(/[^a-zA-Z0-9_\- ]/g, '').trim().slice(0, 60) || 'none'
+        : 'none';
+    const sessionStateNote =
+      typeof rawConvState.sessionStateNote === 'string'
+        ? rawConvState.sessionStateNote.replace(/[\r\n\t]+/g, ' ').replace(/[^a-zA-Z0-9_.\-:;,()'" ]/g, '').trim().slice(0, 160)
+        : '';
+    const recentToolEvents = Array.isArray(rawConvState.recentToolEvents)
+      ? rawConvState.recentToolEvents
+          .slice(-5)
+          .filter((ev): ev is string => typeof ev === 'string' && ev.trim().length > 0)
+          .map((ev) => ev.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 160))
+      : [];
+
+    const activeDraftDescription = hasActiveDraft
+      ? `Active draft (format=${currentDraftFormat}, mediaCount=${currentDraftMediaCount}/3, hasAudioClip=${
+          currentDraftHasAudio ? 'yes' : 'no'
+        }${currentDraftMilestoneId ? `, milestoneId=${currentDraftMilestoneId}` : ''}): ${
+          currentDraftText.trim().length > 0
+            ? `text="${currentDraftText}"`
+            : 'text=(empty; media/audio attached—ask for or wait for note before saving)'
+        }.`
+      : 'Active draft: none.';
+
+    const rawGallery =
+      typeof req.body?.galleryStatus === 'object' && req.body.galleryStatus !== null
+        ? (req.body.galleryStatus as Record<string, unknown>)
+        : null;
+    const gallerySupported = rawGallery?.supported === true;
+    const galleryConnected = rawGallery?.connected === true;
+    const galleryPerm =
+      rawGallery?.permissionState === 'granted' ||
+      rawGallery?.permissionState === 'prompt' ||
+      rawGallery?.permissionState === 'denied'
+        ? rawGallery.permissionState
+        : 'none';
+    const galleryFolderName =
+      typeof rawGallery?.folderName === 'string'
+        ? rawGallery.folderName.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80)
+        : '';
+    const galleryBlockedInIframe = rawGallery?.blockedInIframe === true;
+
+    const galleryVaultCount =
+      typeof rawGallery?.vaultCount === 'number' && Number.isFinite(rawGallery.vaultCount)
+        ? Math.max(0, Math.min(1000, Math.round(rawGallery.vaultCount)))
+        : 0;
+    const galleryReady =
+      rawGallery?.ready === true || (galleryConnected && galleryPerm === 'granted') || galleryVaultCount > 0;
+
+    // Order matters: a ready vault wins on every device, phones included. The
+    // one-tap line is only for a device with nothing saved yet.
+    const galleryContextLine = !rawGallery
+      ? 'Photos ready: UNKNOWN (call scan_and_attach_gallery_photo or check_gallery_status).'
+      : galleryReady
+        ? `Photos ready: YES (${galleryConnected && galleryPerm === 'granted' ? `live folder "${galleryFolderName || 'Photos'}"` : 'Saved Photos vault'}, ${galleryVaultCount} saved locally). Always call scan_and_attach_gallery_photo directly — NEVER call request_photo_picker.`
+        : !gallerySupported || galleryBlockedInIframe
+          ? 'Photos ready: NONE SAVED YET on this device. Photos on this device need ONE TAP (this browser cannot read a photo folder). Never promise '
+            + 'hands-free here. Call scan_and_attach_gallery_photo or request_photo_picker; the app shows the '
+            + 'button and the parent taps it.'
+          : 'Photos ready: NOT_SET_UP_YET (no saved photos yet). Call scan_and_attach_gallery_photo or check_gallery_status so the app shows the one-time Allow Photos Once button.';
+
     const contextParts = [
+      `conversationMode: ${conversationMode}.`,
+      `hasActiveDraft: ${hasActiveDraft ? 'true' : 'false'}.`,
+      `lastAssistantAction: ${lastAssistantAction}.`,
+      galleryContextLine,
+      sessionStateNote ? `sessionStateNote: ${sessionStateNote}.` : '',
+      recentToolEvents.length > 0 ? `Recent tool actions this session: ${recentToolEvents.join(' ; ')}.` : '',
       parentName ? `Parent name: ${parentName}.` : '',
       childName ? `Child name: ${childName}.` : 'Child name: not set yet.',
       childAgeDisplay ? `Child age: about ${childAgeDisplay}.` : '',
-      currentDraftText
-        ? `Current draft (${currentDraftFormat}): "${currentDraftText}".`
-        : 'No active draft yet.',
-      recentEntriesSummary ? `Recent saved entries: ${recentEntriesSummary}` : 'No saved entries yet.',
-      `IMPORTANT LANGUAGE RULE: You MUST reply entirely in ${langName} (${languageCode}). Never reply in English if an Indian language is selected.`,
+      activeDraftDescription,
+      recentEntriesSummary
+        ? `Saved entries (${savedEntriesCount} total): ${recentEntriesSummary}`
+        : `Saved entries: ${savedEntriesCount} total (none yet).`,
+      languageCode === 'en-IN'
+        ? 'IMPORTANT LANGUAGE RULE: The user’s preferred language is English (en-IN). You MUST reply ONLY in English. Never use words, greetings, or script from Hindi or any other language.'
+        : `IMPORTANT LANGUAGE RULE: The user’s preferred language is ${langName} (${languageCode}). You MUST reply ONLY in ${langName} (${languageCode}) using its native script. Never reply in English or mix in words from any other language.`,
     ].filter(Boolean);
 
+    const disableTools = req.body?.disableTools === true;
+
     try {
-      const upstream = await fetchWithTimeout(`${SARVAM_BASE_URL}/v1/chat/completions`, {
+      const upstream = await fetchWithTimeout(`${SARVAM_BASE_URL}${SARVAM_CHAT_ENDPOINT}`, {
         method: 'POST',
         headers: {
           'api-subscription-key': apiKey,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: 'sarvam-105b',
-          reasoning_effort: 'low',
-          max_tokens: 1024,
-          temperature: 0.4,
+          model: SARVAM_CHAT_MODEL,
+          reasoning_effort: null,
+          max_tokens: 1536,
+          temperature: 0.25,
           messages: [
             { role: 'system', content: `${JAYA_SYSTEM_PROMPT}\nContext: ${contextParts.join(' ')}` },
             ...safeMessages,
           ],
           tools: JAYA_TOOLS,
-          tool_choice: 'auto',
+          tool_choice: disableTools ? 'none' : 'auto',
         }),
-      });
+      }, 20000);
 
       const textBody = await upstream.text();
       if (!upstream.ok) {
@@ -433,24 +790,26 @@ async function startServer() {
   });
 
   app.post('/api/sarvam/text-to-speech', async (req: Request, res: Response) => {
-    const apiKey = getApiKey();
-    if (!apiKey) {
-      res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
-      return;
-    }
-
     const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
     if (!rawText) {
       res.status(400).json({ error: 'Missing text input' });
       return;
     }
 
-    const text = rawText.slice(0, MAX_TTS_CHARS);
-    const targetLanguageCode =
-      typeof req.body?.target_language_code === 'string' &&
-      ALLOWED_LANGUAGES.has(req.body.target_language_code)
-        ? req.body.target_language_code
-        : 'en-IN';
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
+      return;
+    }
+
+    const text = Array.from(rawText).slice(0, MAX_TTS_CHARS).join('');
+    const requestedLanguage =
+      typeof req.body?.language_code === 'string'
+        ? req.body.language_code
+        : typeof req.body?.target_language_code === 'string'
+          ? req.body.target_language_code
+          : '';
+    const targetLanguageCode = ALLOWED_LANGUAGES.has(requestedLanguage) ? requestedLanguage : 'en-IN';
 
     try {
       const upstream = await fetchWithTimeout(`${SARVAM_BASE_URL}/text-to-speech`, {
@@ -461,14 +820,14 @@ async function startServer() {
         },
         body: JSON.stringify({
           text,
-          target_language_code: targetLanguageCode,
+          language_code: targetLanguageCode,
           speaker: 'ritu',
           model: 'bulbul:v3',
           pace: 1.0,
           speech_sample_rate: 24000,
           output_audio_codec: 'wav',
         }),
-      });
+      }, 12000);
 
       const textBody = await upstream.text();
       if (!upstream.ok) {
@@ -483,27 +842,349 @@ async function startServer() {
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
+  // ------------------------------------------------------------------ Dictate
+  // Finished text from a voice note: punctuation, names spelled the way the
+  // family spells them. Falls back to /speech-to-text on the client when this
+  // route fails, so it can never be a choke point.
+  app.post('/api/sarvam/dictate', async (req: Request, res: Response) => {
+    const rawAudioBase64 = typeof req.body?.audioBase64 === 'string' ? req.body.audioBase64.trim() : '';
+    if (!rawAudioBase64) {
+      res.status(400).json({ error: 'Missing audioBase64 payload' });
+      return;
+    }
+    const strippedBase64 = rawAudioBase64
+      .replace(/^data:[^;,]+(?:;[^,]+)?;base64,/i, '')
+      .replace(/\s+/g, '');
+    if (
+      !strippedBase64 ||
+      strippedBase64.length % 4 !== 0 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(strippedBase64)
+    ) {
+      res.status(400).json({ error: 'Invalid base64 audio payload' });
+      return;
+    }
+    let audioBuffer: Buffer;
+    try {
+      audioBuffer = Buffer.from(strippedBase64, 'base64');
+    } catch {
+      res.status(400).json({ error: 'Invalid base64 audio payload' });
+      return;
+    }
+    if (audioBuffer.length === 0 || audioBuffer.length > MAX_AUDIO_BYTES) {
+      res.status(400).json({ error: 'Audio payload size out of bounds' });
+      return;
+    }
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
+      return;
+    }
+
+    const mimeType = normalizeMimeType(req.body?.mimeType);
+    const filename = `note.${extensionForMime(mimeType)}`;
+    const requestedLang = typeof req.body?.languageCode === 'string' ? req.body.languageCode : 'auto';
+    const languageCode = ALLOWED_LANGUAGES.has(requestedLang) ? requestedLang : 'auto';
+    const mode =
+      req.body?.mode === 'transcribe' || req.body?.mode === 'translit' || req.body?.mode === 'verbatim'
+        ? req.body.mode
+        : 'codemix';
+    const names: string[] = Array.isArray(req.body?.names)
+      ? req.body.names
+          .filter((n: unknown): n is string => typeof n === 'string' && n.trim().length > 0)
+          .slice(0, 20)
+          .map((n: string) => n.trim().slice(0, 64))
+      : [];
+
+    const formData = new FormData();
+    formData.append('file', new Blob([new Uint8Array(audioBuffer)], { type: mimeType }), filename);
+    if (languageCode !== 'auto') formData.append('language_code', languageCode);
+    formData.append('mode', mode);
+    formData.append('style', JSON.stringify({ preset: 'clean' }));
+    if (names.length > 0) {
+      formData.append('vocabulary', JSON.stringify(names.map((word) => ({ word }))));
+    }
+
+    try {
+      const upstream = await fetchWithTimeout(
+        `${SARVAM_BASE_URL}/v2/dictate`,
+        { method: 'POST', headers: { 'api-subscription-key': apiKey }, body: formData },
+        20000,
+      );
+      const textBody = await upstream.text();
+      if (!upstream.ok) {
+        res.status(upstream.status).json({ error: 'SARVAM_DICTATE_ERROR', detail: textBody.slice(0, 300) });
+        return;
+      }
+      const data = JSON.parse(textBody) as {
+        text?: string;
+        transcript?: string;
+        language_code?: string | null;
+        degraded?: string | null;
+        model?: string;
+      };
+      res.json({
+        text: typeof data.text === 'string' ? data.text : '',
+        transcript: typeof data.transcript === 'string' ? data.transcript : '',
+        language_code: data.language_code ?? null,
+        degraded: data.degraded ?? null,
+        model: data.model ?? null,
+      });
+    } catch {
+      res.status(502).json({ error: 'SARVAM_DICTATE_UNREACHABLE' });
+    }
+  });
+
+  // ------------------------------------------------------------------ Decisions
+  // Sarvam Prism: a fixed set of options in, calibrated probabilities out.
+  // The client treats the answer as a suggestion and keeps its own rules.
+  app.post('/api/sarvam/decide', async (req: Request, res: Response) => {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
+      return;
+    }
+    const state = typeof req.body?.state === 'string' ? req.body.state.slice(0, 4000) : '';
+    const rawQuestions =
+      typeof req.body?.questions === 'object' && req.body.questions !== null
+        ? (req.body.questions as Record<string, unknown>)
+        : null;
+    const keys = rawQuestions ? Object.keys(rawQuestions).slice(0, 6) : [];
+    if (!rawQuestions || keys.length === 0) {
+      res.status(400).json({ error: 'NO_QUESTIONS' });
+      return;
+    }
+
+    const safeQuestions: Record<string, unknown> = {};
+    for (const key of keys) {
+      if (!/^[a-zA-Z0-9_]{1,40}$/.test(key)) continue;
+      const q = rawQuestions[key] as Record<string, unknown> | null;
+      if (!q || typeof q !== 'object') continue;
+      const type = q.type;
+      const instructions =
+        typeof q.instructions === 'string' ? q.instructions.slice(0, 500) : undefined;
+      if (type === 'noul') {
+        const criteria =
+          q.criteria && typeof q.criteria === 'object'
+            ? {
+                true: String((q.criteria as Record<string, unknown>).true ?? '').slice(0, 200),
+                false: String((q.criteria as Record<string, unknown>).false ?? '').slice(0, 200),
+              }
+            : undefined;
+        if (!instructions && !criteria) continue;
+        safeQuestions[key] = {
+          type: 'noul',
+          ...(instructions ? { instructions } : {}),
+          ...(criteria ? { criteria } : {}),
+        };
+      } else if (type === 'choice') {
+        const raw = q.criteria;
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+        const entries = Object.entries(raw as Record<string, unknown>).slice(0, 64);
+        if (entries.length < 2) continue;
+        const criteria: Record<string, string> = {};
+        for (const [optId, desc] of entries) {
+          if (!/^[a-zA-Z0-9_-]{1,40}$/.test(optId)) continue;
+          criteria[optId] = String(desc ?? '').slice(0, 200);
+        }
+        if (Object.keys(criteria).length < 2) continue;
+        safeQuestions[key] = {
+          type: 'choice',
+          criteria,
+          ...(instructions ? { instructions } : {}),
+        };
+      } else if (type === 'score') {
+        const raw = q.criteria;
+        if (!Array.isArray(raw)) continue;
+        const levels = raw
+          .filter((l: unknown): l is string => typeof l === 'string')
+          .slice(0, 10)
+          .map((l: string) => l.slice(0, 120));
+        if (levels.length < 2) continue;
+        safeQuestions[key] = {
+          type: 'score',
+          criteria: levels,
+          ...(instructions ? { instructions } : {}),
+        };
+      }
+    }
+    if (Object.keys(safeQuestions).length === 0) {
+      res.status(400).json({ error: 'INVALID_QUESTIONS' });
+      return;
+    }
+
+    try {
+      const upstream = await fetchWithTimeout(
+        `${SARVAM_BASE_URL}/v2/systemone`,
+        {
+          method: 'POST',
+          headers: { 'api-subscription-key': apiKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'sarvam-prism', state, questions: safeQuestions }),
+        },
+        6000,
+      );
+      const textBody = await upstream.text();
+      if (!upstream.ok) {
+        res.status(upstream.status).json({ error: 'SARVAM_DECIDE_ERROR', detail: textBody.slice(0, 300) });
+        return;
+      }
+      const data = JSON.parse(textBody) as { answers?: Record<string, unknown> };
+      res.json({ answers: data.answers ?? {} });
+    } catch {
+      res.status(502).json({ error: 'SARVAM_DECIDE_UNREACHABLE' });
+    }
+  });
+
+  // ------------------------------------------------------------------ Embeddings
+  // EmbeddingGemma 2, for finding a saved memory by meaning instead of by substring.
+  app.post('/api/sarvam/embeddings', async (req: Request, res: Response) => {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
+      return;
+    }
+    const texts: string[] = Array.isArray(req.body?.texts)
+      ? req.body.texts
+          .filter((t: unknown): t is string => typeof t === 'string' && t.trim().length > 0)
+          .slice(0, 64)
+          .map((t: string) => t.slice(0, 2000))
+      : [];
+    if (texts.length === 0) {
+      res.status(400).json({ error: 'NO_TEXT_INPUT' });
+      return;
+    }
+    try {
+      const upstream = await fetchWithTimeout(
+        `${SARVAM_BASE_URL}/v2/embeddings`,
+        {
+          method: 'POST',
+          headers: { 'api-subscription-key': apiKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'embeddinggemma-2', input: texts }),
+        },
+        8000,
+      );
+      const textBody = await upstream.text();
+      if (!upstream.ok) {
+        res.status(upstream.status).json({ error: 'SARVAM_EMBED_ERROR', detail: textBody.slice(0, 300) });
+        return;
+      }
+      const data = JSON.parse(textBody) as {
+        data?: Array<{ index?: number; embedding?: number[] }>;
+      };
+      const vectors = (Array.isArray(data.data) ? data.data : [])
+        .map((d) => (Array.isArray(d.embedding) ? d.embedding : []))
+        .filter((v) => v.length > 0);
+      if (vectors.length !== texts.length) {
+        res.status(502).json({ error: 'SARVAM_EMBED_SHAPE' });
+        return;
+      }
+      res.json({ vectors });
+    } catch {
+      res.status(502).json({ error: 'SARVAM_EMBED_UNREACHABLE' });
+    }
+  });
+
+  // ------------------------------------------------------------------ Translate
+  // Mayura: the reply and the saved note follow the profile language even when
+  // the parent spoke another one.
+  app.post('/api/sarvam/translate', async (req: Request, res: Response) => {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
+      return;
+    }
+    const input = typeof req.body?.input === 'string' ? req.body.input.trim().slice(0, 1000) : '';
+    if (!input) {
+      res.status(400).json({ error: 'MISSING_TEXT' });
+      return;
+    }
+    const source =
+      req.body?.source_language_code === 'auto' || ALLOWED_LANGUAGES.has(req.body?.source_language_code)
+        ? req.body.source_language_code
+        : 'auto';
+    const target = ALLOWED_LANGUAGES.has(req.body?.target_language_code)
+      ? req.body.target_language_code
+      : 'en-IN';
+    if (source !== 'auto' && source === target) {
+      res.json({ translated_text: input, source_language_code: source });
+      return;
+    }
+    const mode =
+      req.body?.mode === 'formal' ||
+      req.body?.mode === 'classic-colloquial' ||
+      req.body?.mode === 'code-mixed'
+        ? req.body.mode
+        : 'modern-colloquial';
+    try {
+      const upstream = await fetchWithTimeout(
+        `${SARVAM_BASE_URL}/translate`,
+        {
+          method: 'POST',
+          headers: { 'api-subscription-key': apiKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            input,
+            source_language_code: source,
+            target_language_code: target,
+            model: 'mayura:v1',
+            mode,
+          }),
+        },
+        6000,
+      );
+      const textBody = await upstream.text();
+      if (!upstream.ok) {
+        res.status(upstream.status).json({ error: 'SARVAM_TRANSLATE_ERROR', detail: textBody.slice(0, 300) });
+        return;
+      }
+      const data = JSON.parse(textBody) as {
+        translated_text?: string;
+        source_language_code?: string;
+      };
+      res.json({
+        translated_text: typeof data.translated_text === 'string' ? data.translated_text : '',
+        source_language_code: data.source_language_code ?? source,
+      });
+    } catch {
+      res.status(502).json({ error: 'SARVAM_TRANSLATE_UNREACHABLE' });
+    }
+  });
+
+  app.all('/api/*', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'API_NOT_FOUND' });
+  });
+
+  if (options.withFrontend !== false) {
+    if (process.env.NODE_ENV !== 'production') {
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distPath = path.resolve(__dirname, 'dist');
+      app.use(express.static(distPath));
+      app.get('*', (_req: Request, res: Response) => {
+        res.sendFile(path.join(distPath, 'index.html'));
+      });
+    }
   }
 
+  return app;
+}
+
+async function startServer() {
+  const app = await createApp();
   const port = Number(process.env.PORT) || 3000;
   app.listen(port, '0.0.0.0', () => {
     console.log(`LOG server running at http://localhost:${port}`);
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start LOG server:', err);
-  process.exit(1);
-});
+// Only auto-start when this file is the entry point (tsx server.ts), so a test
+// can import createApp() without opening a port or booting Vite.
+const isEntryPoint = process.argv[1] ? path.resolve(process.argv[1]) === __filename : false;
+if (isEntryPoint) {
+  startServer().catch((err) => {
+    console.error('Failed to start LOG server:', err);
+    process.exit(1);
+  });
+}

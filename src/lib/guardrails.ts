@@ -22,11 +22,13 @@ export function getActiveQuestForChild(
 }
 
 export function calculateAgeMonths(dobIso: string, atIso = new Date().toISOString()): number | null {
-  if (!dobIso) return null;
-  const parts = dobIso.split('-').map(Number);
-  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
-  const [y, m, d] = parts;
+  if (!dobIso || !/^\d{4}-\d{2}-\d{2}$/.test(dobIso.trim())) return null;
+  const [y, m, d] = dobIso.trim().split('-').map(Number);
+  if (y < 1900 || m < 1 || m > 12 || d < 1 || d > 31) return null;
   const birth = new Date(y, m - 1, d);
+  if (birth.getFullYear() !== y || birth.getMonth() !== m - 1 || birth.getDate() !== d) {
+    return null;
+  }
   const at = new Date(atIso);
   if (Number.isNaN(birth.getTime()) || Number.isNaN(at.getTime()) || at < birth) return null;
   const diffDays = (at.getTime() - birth.getTime()) / (1000 * 60 * 60 * 24);
@@ -49,24 +51,77 @@ export function formatChildAge(dobIso: string, atIso = new Date().toISOString())
   return rem === 0 ? `${years} yrs old` : `${years} yr ${rem} mo old`;
 }
 
-export function matchMilestoneFromText(text: string): string | undefined {
-  const lower = text.toLowerCase();
-  if (!lower.trim()) return undefined;
+function escapeRegex(raw: string): string {
+  return raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
-  // Prefer more specific later quests first when keywords overlap
-  const ordered = [...MILESTONE_CATALOG].reverse();
-  for (const m of ordered) {
-    if (m.matchKeywords.some((kw) => lower.includes(kw))) {
-      return m.id;
+function matchesKeywordBoundary(text: string, keyword: string): boolean {
+  const escaped = escapeRegex(keyword.trim());
+  if (!escaped) return false;
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])${escaped}(?![\\p{L}\\p{N}\\p{M}])`, 'iu');
+  return pattern.test(text);
+}
+
+function ageWindowDistance(ageMonths: number, m: MilestoneDefinition): number {
+  const [minW, maxW] = m.plausibleWindowMonths;
+  if (ageMonths >= minW && ageMonths <= maxW) return 0;
+  return ageMonths < minW ? minW - ageMonths : ageMonths - maxW;
+}
+
+export function matchMilestoneFromText(
+  text: string,
+  ageMonths?: number | null,
+): string | undefined {
+  const trimmed = text.trim();
+  if (!trimmed) return undefined;
+
+  const detectedAge = detectExplicitAgeMonths(trimmed);
+  const referenceAge = detectedAge ?? (ageMonths !== undefined ? ageMonths : null);
+
+  let bestId: string | undefined;
+  let bestKeywordLen = -1;
+  let bestAgeDist = Infinity;
+  let bestCatalogIdx = -1;
+
+  MILESTONE_CATALOG.forEach((m, idx) => {
+    let longestMatch = -1;
+    for (const kw of m.matchKeywords) {
+      if (matchesKeywordBoundary(trimmed, kw) && kw.length > longestMatch) {
+        longestMatch = kw.length;
+      }
     }
-  }
-  return undefined;
+    if (longestMatch < 0) return;
+
+    const dist =
+      referenceAge !== null && Number.isFinite(referenceAge)
+        ? ageWindowDistance(referenceAge, m)
+        : 0;
+
+    // Prefer: 1) significantly closer age window when age is known (for shared keywords like 'canine' or 'teeth'),
+    //         2) longer / more specific keyword match,
+    //         3) later quest index as final tie-breaker
+    const isBetter =
+      bestId === undefined ||
+      (referenceAge !== null && dist !== bestAgeDist && longestMatch === bestKeywordLen && dist < bestAgeDist) ||
+      (longestMatch > bestKeywordLen && (referenceAge === null || dist <= bestAgeDist + 6)) ||
+      (longestMatch === bestKeywordLen && dist === bestAgeDist && idx > bestCatalogIdx) ||
+      (referenceAge !== null && dist < bestAgeDist && bestAgeDist > 12 && dist === 0);
+
+    if (isBetter) {
+      bestId = m.id;
+      bestKeywordLen = longestMatch;
+      bestAgeDist = dist;
+      bestCatalogIdx = idx;
+    }
+  });
+
+  return bestId;
 }
 
 function detectExplicitAgeMonths(text: string): number | null {
   const yMatch = text.match(/\b(\d{1,2}(?:\.\d+)?)\s*(?:years?|yrs?)\s*(?:old)?\b/i);
   if (yMatch) return Math.round(Number(yMatch[1]) * 12);
-  const mMatch = text.match(/\b(\d{1,2})\s*(?:months?|mos?|m)\s*(?:old)?\b/i);
+  const mMatch = text.match(/\b(\d{1,2})\s*(?:(?:months?|mos?)(?:\s*old)?|m\s*old)\b/i);
   if (mMatch) return Number(mMatch[1]);
   const wMatch = text.match(/\b(\d{1,2})\s*(?:weeks?|wks?)\s*(?:old)?\b/i);
   if (wMatch) return Math.round((Number(wMatch[1]) / 4.345) * 10) / 10;
@@ -89,15 +144,20 @@ export function evaluateMilestoneVerification({
   progressMap,
 }: VerificationInput): VerificationIssue | null {
   const lower = text.toLowerCase();
-  const resolvedId = milestoneId ?? matchMilestoneFromText(text);
-  const milestone = getMilestoneById(resolvedId);
-
   const explicitAge = detectExplicitAgeMonths(text);
   const computedAge = calculateAgeMonths(dob, atIso);
   const ageMonths = explicitAge ?? computedAge;
 
-  // 1. ASR / Typo Disambiguation checks
-  if (/\b2\s*months?\b/i.test(text) && /\b(first word|spoke|said|walk|walking|tooth|teeth|mirror)\b/i.test(lower)) {
+  const resolvedId = milestoneId ?? matchMilestoneFromText(text, ageMonths);
+  const milestone = getMilestoneById(resolvedId);
+
+  // 1. ASR / Typo Disambiguation checks (ignore duration phrases like "for 2 months" on older kids)
+  const isTwoMonthsDuration = /\b(for|past|last|over)\s+2\s*months?\b/i.test(text);
+  if (
+    /\b2\s*months?\b/i.test(text) &&
+    !isTwoMonthsDuration &&
+    /\b(first word|spoke|said|walk|walking|tooth|teeth|mirror)\b/i.test(lower)
+  ) {
     return {
       kind: 'asr_disambiguation',
       milestoneId: milestone?.id,

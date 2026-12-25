@@ -3,15 +3,34 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { lazy, Suspense } from 'react';
 import { CaptureScreen } from './components/CaptureScreen';
 import { NavShell } from './components/NavShell';
-import { PassportScreen } from './components/PassportScreen';
-import { QuestMapScreen } from './components/QuestMapScreen';
-import { SignInScreen } from './components/SignInScreen';
-import { SplashScreen } from './components/SplashScreen';
 import { StorybookBackdrop } from './components/StorybookBackdrop';
 import { ToastBanner } from './components/ToastBanner';
 import { LogProvider, useLog } from './context/LogContext';
+
+// Heavy views load on demand so the first paint stays small.
+const QuestMapScreen = lazy(() =>
+  import('./components/QuestMapScreen').then((m) => ({ default: m.QuestMapScreen })),
+);
+const PassportScreen = lazy(() =>
+  import('./components/PassportScreen').then((m) => ({ default: m.PassportScreen })),
+);
+const SignInScreen = lazy(() =>
+  import('./components/SignInScreen').then((m) => ({ default: m.SignInScreen })),
+);
+const SplashScreen = lazy(() =>
+  import('./components/SplashScreen').then((m) => ({ default: m.SplashScreen })),
+);
+
+function ScreenFallback() {
+  return (
+    <div className="min-h-[60dvh] flex items-center justify-center font-friendly text-sm text-meadow-green/80">
+      Opening your book…
+    </div>
+  );
+}
 
 function LogRouter() {
   const { screen, theme } = useLog();
@@ -19,14 +38,28 @@ function LogRouter() {
   if (screen === 'passport') {
     return (
       <div key={screen} className="animate-route-enter print:overflow-visible">
-        <PassportScreen />
+        <Suspense fallback={<ScreenFallback />}>
+          <PassportScreen />
+        </Suspense>
       </div>
     );
   }
 
   const page = (() => {
-    if (screen === 'splash') return <SplashScreen />;
-    if (screen === 'profile') return <SignInScreen />;
+    if (screen === 'splash') {
+      return (
+        <Suspense fallback={<ScreenFallback />}>
+          <SplashScreen />
+        </Suspense>
+      );
+    }
+    if (screen === 'profile') {
+      return (
+        <Suspense fallback={<ScreenFallback />}>
+          <SignInScreen />
+        </Suspense>
+      );
+    }
 
     const content = (() => {
       switch (screen) {
@@ -34,7 +67,11 @@ function LogRouter() {
           return <CaptureScreen />;
         case 'quests':
         default:
-          return <QuestMapScreen />;
+          return (
+            <Suspense fallback={<ScreenFallback />}>
+              <QuestMapScreen />
+            </Suspense>
+          );
       }
     })();
 

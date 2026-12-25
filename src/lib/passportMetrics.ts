@@ -1,5 +1,6 @@
 import { MILESTONE_CATALOG, getHumanizedAgeOneLiner, getMilestoneById } from '../data/milestones';
 import { calculateAgeMonths, formatChildAge, getStartingQuestIndex } from './guardrails';
+import { getPassportRecapText } from './languageCopy';
 import {
   isMilestoneCompleted,
   type FamilyProfile,
@@ -15,6 +16,7 @@ export interface PassportMediaCard {
   shortCode: string;
   caption: string;
   dateLabel: string;
+  createdAt: string;
   format: 'text' | 'voice';
   mediaBlob?: Blob;
   mediaKind?: MediaKind;
@@ -247,8 +249,10 @@ export function computePassportYearStats(
     if (entry.format === 'voice' || entry.audioBlob) voiceCount += 1;
     else textCount += 1;
 
-    entry.mediaTypes.forEach((kind, idx) => {
-      const blob = entry.mediaBlobs[idx];
+    const types = Array.isArray(entry.mediaTypes) ? entry.mediaTypes : [];
+    const blobs = Array.isArray(entry.mediaBlobs) ? entry.mediaBlobs : [];
+    types.forEach((kind, idx) => {
+      const blob = blobs[idx];
       if (!blob) return;
       if (kind === 'image') {
         photoCount += 1;
@@ -360,6 +364,7 @@ export function computePassportYearStats(
       shortCode,
       caption: entry.transcript || rawTitle,
       dateLabel: formatShortDate(entry.createdAt),
+      createdAt: entry.createdAt,
       format: entry.format,
       mediaBlob,
       mediaKind,
@@ -566,17 +571,15 @@ export function computePassportYearStats(
     label: getMilestoneById(e.milestoneId)?.title ?? 'FAMILY MEMORY',
   }));
 
-  // Spoken recap string for Jaya TTS
-  const recapSpokenSummary =
-    totalEntries > 0
-      ? `In ${selectedYear}, ${childName}'s family treasured ${totalEntries} ${
-          totalEntries === 1 ? 'memory' : 'memories'
-        } across ${distinctDaysCount} special ${
-          distinctDaysCount === 1 ? 'day' : 'days'
-        }, unlocked ${unlockedMilestonesCount} developmental ${
-          unlockedMilestonesCount === 1 ? 'quest' : 'quests'
-        }, and logged ${eruptedTeethCount} ${eruptedTeethCount === 1 ? 'tooth' : 'teeth'}.`
-      : `${childName}'s ${selectedYear} Passport is ready. Open Capture with Jaya to record your first story or voice keepsake.`;
+  // Spoken recap string for Jaya TTS (strictly in preferred language)
+  const recapSpokenSummary = getPassportRecapText(profile.languageCode, {
+    selectedYear,
+    childName,
+    totalEntries,
+    distinctDaysCount,
+    unlockedMilestonesCount,
+    eruptedTeethCount,
+  });
 
   // Next unachieved milestone starting from the child's current age stage
   const startIdx = getStartingQuestIndex(ageMonths);

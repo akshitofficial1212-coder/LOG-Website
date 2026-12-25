@@ -1,3 +1,4 @@
+import { BUILD_STAMP } from '../lib/buildInfo';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -20,11 +21,12 @@ import {
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
 import { calculateAgeMonths, getStartingQuestIndex } from '../lib/guardrails';
+import { getCaptureRecommendations, normalizeLanguageCode } from '../lib/languageCopy';
 import { shareMemoryWithFamily } from '../lib/shareMoment';
 import type { MediaKind, MilestoneProgress } from '../types/log';
 import { isMilestoneCompleted, MAX_MEDIA_ITEMS } from '../types/log';
 
-const REC_CACHE_KEY = 'log_capture_recommendations_cache_v2';
+const REC_CACHE_KEY = 'log_capture_recommendations_cache_v3';
 const REC_INTERVAL_MS = 2500;
 
 type AgeStage = 'infant' | 'toddler' | 'preschool' | 'school' | 'tween' | 'teen' | 'young_adult';
@@ -49,67 +51,15 @@ function buildDefaultRecommendations(
   childName: string,
   ageMonths: number | null,
   progressMap: Record<string, MilestoneProgress>,
+  languageCode: string,
 ): string[] {
+  const lang = normalizeLanguageCode(languageCode);
   const name = childName.trim() || 'Baby';
-  const childLabel = childName.trim() || 'your little one';
   const stage = getAgeStage(ageMonths);
+  const base = getCaptureRecommendations(lang, childName, stage);
 
-  let base: string[];
-  if (stage === 'tween') {
-    base = [
-      `Record in text format: ${name} finished a big school project today!`,
-      `अरे जया, ${name} ने आज दोस्तों के साथ कमाल की कहानी सुनाई!`,
-      `Save a voice memory of ${childLabel} talking about their day`,
-      `${name} had a wobbly premolar / tooth swap update today`,
-      `Log a proud team sport or music practice moment for ${childLabel}`,
-      `${name} showed real grit solving a tough puzzle solo`,
-    ];
-  } else if (stage === 'school') {
-    base = [
-      `Record in text format: ${name} lost a wobbly tooth for the Tooth Fairy!`,
-      `अरे जया, ${name} ने आज खुद से पूरी कहानी पढ़ी!`,
-      `Save a voice memory of ${childLabel} explaining how something works`,
-      `${name} rode a two-wheeler without training wheels today`,
-      `Log a board game or creative hobby moment with ${childLabel}`,
-    ];
-  } else if (stage === 'preschool') {
-    base = [
-      `Record in text format: ${name} asked a hilarious "why?" question today!`,
-      `अरे जया, ${name} ने आज एक मज़ेदार कहानी सुनाई!`,
-      `Save a voice memory of ${childLabel} singing a rhyme`,
-      `${name} invited a friend into pretend play today`,
-      `Log a proud drawing or name-writing moment for ${childLabel}`,
-    ];
-  } else if (stage === 'teen') {
-    base = [
-      `Record in text format: ${name} sparked a thoughtful dinner-table debate!`,
-      `Save a voice memory of ${childLabel} sharing their latest passion`,
-      `${name} stayed up late working on a personal project`,
-      `Log a milestone of ${childLabel} owning a tough decision`,
-    ];
-  } else if (stage === 'young_adult') {
-    base = [
-      `Record in text format: ${name} took a big solo step toward adulthood today!`,
-      `Save a voice memory of a heartfelt conversation with ${childLabel}`,
-      `${name} had a wisdom teeth or college milestone update`,
-    ];
-  } else if (stage === 'toddler') {
-    base = [
-      `Record in text format: ${name} combined two words together today!`,
-      `अरे जया, ${name} ने आज पहली बार "मेरा" कहा!`,
-      `Save a voice memory of ${childLabel} chatting away`,
-      `${name} fed a doll during pretend play today`,
-      `${name} got a new molar tooth this week`,
-    ];
-  } else {
-    base = [
-      `Record in text format: ${name} smiled at me today!`,
-      `अरे जया, ${name} ने आज पहली बार अम्मा बोला!`,
-      `Save a voice memory of ${childLabel} laughing`,
-      `${name} rolled over from tummy to back`,
-      `Log a peek-a-boo moment with ${childLabel}`,
-      `${name} took their first solo steps today`,
-    ];
+  if (lang !== 'en-IN') {
+    return base.slice(0, 10);
   }
 
   const startIdx = getStartingQuestIndex(ageMonths);
@@ -122,23 +72,16 @@ function buildDefaultRecommendations(
   return merged.slice(0, 10);
 }
 
-function buildQuickPromptsForStage(childName: string): string[] {
-  const name = childName.trim() || 'Baby';
-  return [
-    `${name} said a new word today`,
-    'Record a voice memory',
-    'Attach latest photo',
-  ];
-}
-
 function loadCachedRecommendations(
   childName: string,
   ageMonths: number | null,
   progressMap: Record<string, MilestoneProgress>,
+  languageCode: string,
 ): string[] {
+  const lang = normalizeLanguageCode(languageCode);
   const stage = getAgeStage(ageMonths);
-  const childKey = `${childName.trim().toLowerCase()}::${stage}`;
-  const defaults = buildDefaultRecommendations(childName, ageMonths, progressMap);
+  const childKey = `${childName.trim().toLowerCase()}::${stage}::${lang}`;
+  const defaults = buildDefaultRecommendations(childName, ageMonths, progressMap, lang);
   try {
     const raw = localStorage.getItem(REC_CACHE_KEY);
     if (raw) {
@@ -170,11 +113,13 @@ function cacheUsedRecommendation(
   ageMonths: number | null,
   prompt: string,
   current: string[],
+  languageCode: string,
 ): string[] {
   const trimmed = prompt.trim();
   if (!trimmed) return current;
+  const lang = normalizeLanguageCode(languageCode);
   const stage = getAgeStage(ageMonths);
-  const childKey = `${childName.trim().toLowerCase()}::${stage}`;
+  const childKey = `${childName.trim().toLowerCase()}::${stage}::${lang}`;
   const next = Array.from(new Set([trimmed, ...current])).slice(0, 12);
   try {
     const payload: CachedRecommendations = {
@@ -250,7 +195,11 @@ export const CaptureScreen: React.FC = () => {
     galleryConnected,
     galleryPermissionState,
     galleryFolderName,
+    galleryBlockedInIframe,
+    galleryVaultCount,
     connectGallery,
+    approvePhotosOnce,
+    clearVault,
     pushToast,
     jayaEngine: engine,
   } = useLog();
@@ -315,17 +264,14 @@ export const CaptureScreen: React.FC = () => {
   const childAgeMonths = useMemo(() => calculateAgeMonths(profile.dob), [profile.dob]);
 
   const [recommendations, setRecommendations] = useState<string[]>(() =>
-    loadCachedRecommendations(profile.childName, childAgeMonths, progressMap),
+    loadCachedRecommendations(profile.childName, childAgeMonths, progressMap, profile.languageCode),
   );
 
   useEffect(() => {
-    setRecommendations(loadCachedRecommendations(profile.childName, childAgeMonths, progressMap));
-  }, [profile.childName, childAgeMonths, progressMap]);
-
-  const quickPrompts = useMemo(
-    () => buildQuickPromptsForStage(profile.childName),
-    [profile.childName],
-  );
+    setRecommendations(
+      loadCachedRecommendations(profile.childName, childAgeMonths, progressMap, profile.languageCode),
+    );
+  }, [profile.childName, childAgeMonths, progressMap, profile.languageCode]);
 
   const [recTicker, setRecTicker] = useState<{ index: number; prevIndex: number; tick: number }>({
     index: 0,
@@ -360,10 +306,12 @@ export const CaptureScreen: React.FC = () => {
     (cmd: string) => {
       const cleaned = cmd.trim();
       if (!cleaned || isBusy) return;
-      setRecommendations((prev) => cacheUsedRecommendation(profile.childName, childAgeMonths, cleaned, prev));
+      setRecommendations((prev) =>
+        cacheUsedRecommendation(profile.childName, childAgeMonths, cleaned, prev, profile.languageCode),
+      );
       void engine.submitTextCommand(cleaned);
     },
-    [childAgeMonths, engine, isBusy, profile.childName],
+    [childAgeMonths, engine, isBusy, profile.childName, profile.languageCode],
   );
 
   const handleTextSubmit = (e: React.FormEvent) => {
@@ -397,60 +345,6 @@ export const CaptureScreen: React.FC = () => {
 
       <main className="flex-1 flex flex-col justify-end px-4 sm:px-8 py-4 pb-[calc(14.5rem+env(safe-area-inset-bottom))] lg:pb-10">
         <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col justify-end gap-4">
-
-          {/* Single Calm Empty-State Card */}
-          {engine.turns.length === 0 && !engine.draft && (
-            <section
-              aria-label="Hands-free memory capture"
-              className="animate-pop-in rounded-2xl bg-cream-card/88 surface-frosted border border-outline-variant/75 p-4 sm:p-5 flex flex-col gap-3.5 shadow-sm"
-            >
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="min-w-0">
-                  <h1 className="font-playful text-base font-bold text-ink-black leading-snug">
-                    Hands-free memory capture
-                  </h1>
-                  <p className="font-friendly text-xs text-on-surface-variant">
-                    No forms, no cloud — just speak naturally.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() =>
-                    isListening ? finishUtteranceRecording() : void startUtteranceCapture(true)
-                  }
-                  className="min-h-[38px] px-3.5 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-xs font-bold inline-flex items-center gap-1.5 shadow-xs hover:opacity-95 disabled:opacity-50 cursor-pointer shrink-0"
-                >
-                  <Mic className="w-3.5 h-3.5" />
-                  <span>{isListening ? 'Listening…' : 'Speak'}</span>
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl bg-surface-low/80 border border-outline-variant/60 px-3 py-2 font-friendly text-xs text-ink-black/85">
-                <span>
-                  <strong className="font-playful text-meadow-green">2. Speak:</strong> Note, voice, or photo
-                </span>
-                <span className="text-on-surface-variant/50" aria-hidden="true">→</span>
-                <span>
-                  <strong className="font-playful text-meadow-green">3. Save:</strong> Say &ldquo;Save it&rdquo;
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {quickPrompts.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => runCachedCommand(chip)}
-                    className="min-h-[34px] px-3 py-1.5 rounded-xl bg-surface-lowest border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black hover:bg-meadow-light/60 hover:border-meadow-green/45 transition-colors cursor-pointer text-left disabled:opacity-50"
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
 
           {/* Conversation Turns */}
           {engine.turns.length > 0 && (
@@ -622,37 +516,6 @@ export const CaptureScreen: React.FC = () => {
                 </div>
               )}
 
-              {/* Direct 1-tap photo picker bar if async gallery fallback was blocked by browser */}
-              {engine.photoPickerSuggested && engine.draft.mediaBlobs.length < MAX_MEDIA_ITEMS && (
-                <div className="rounded-xl bg-surface-low/85 border border-outline-variant/75 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-                  <span className="font-friendly text-xs text-on-surface-variant">
-                    Pick up to {MAX_MEDIA_ITEMS - engine.draft.mediaBlobs.length} photo
-                    {MAX_MEDIA_ITEMS - engine.draft.mediaBlobs.length === 1 ? '' : 's'} from your device:
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        engine.clearPhotoPickerSuggestion();
-                        triggerPhotoPicker();
-                      }}
-                      className="min-h-[32px] px-3 rounded-lg bg-meadow-green text-on-meadow-green font-playful text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <ImagePlus className="w-3.5 h-3.5" />
-                      <span>Choose Photos</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={engine.clearPhotoPickerSuggestion}
-                      aria-label="Dismiss photo picker hint"
-                      className="min-w-[32px] min-h-[32px] rounded-lg flex items-center justify-center text-on-surface-variant cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              )}
-
               {/* Attached Media Thumbnails (0–3 enforced) */}
               {engine.draft.mediaBlobs.length > 0 && (
                 <div className="flex items-center gap-2 overflow-x-auto touch-pan-y pb-1">
@@ -698,7 +561,10 @@ export const CaptureScreen: React.FC = () => {
 
                     <button
                       type="button"
-                      onClick={() => triggerCamera('photo')}
+                      onClick={() => {
+                        engine.notifyMediaPickerCancelled();
+                        triggerCamera('photo');
+                      }}
                       disabled={engine.draft.mediaBlobs.length >= MAX_MEDIA_ITEMS}
                       className="min-h-[32px] px-3 rounded-lg bg-cream-card border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 hover:bg-surface-container disabled:opacity-45 cursor-pointer"
                     >
@@ -731,7 +597,10 @@ export const CaptureScreen: React.FC = () => {
               <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-outline-variant/60">
                 <button
                   type="button"
-                  onClick={triggerPhotoPicker}
+                  onClick={() => {
+                    engine.notifyMediaPickerCancelled();
+                    triggerPhotoPicker();
+                  }}
                   disabled={engine.draft.mediaBlobs.length >= MAX_MEDIA_ITEMS}
                   className="min-h-[36px] px-3 rounded-lg bg-surface-low/90 border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 hover:bg-surface-container disabled:opacity-45 cursor-pointer"
                 >
@@ -761,6 +630,81 @@ export const CaptureScreen: React.FC = () => {
             </section>
           )}
 
+          {/* Direct 1-tap photo/camera picker bar (visible with or without an active draft) */}
+          {(engine.photoPickerSuggested || engine.cameraPickerSuggested) &&
+            (engine.draft?.mediaBlobs.length ?? 0) < MAX_MEDIA_ITEMS && (
+              <section
+                aria-label="Device media picker"
+                className="animate-pop-in rounded-2xl bg-cream-card/94 surface-frosted border border-meadow-green/40 px-3.5 py-2.5 flex items-center justify-between gap-2 flex-wrap shadow-sm"
+              >
+                <span className="font-friendly text-xs sm:text-sm font-medium text-ink-black">
+                  {engine.cameraPickerSuggested
+                    ? `Tap to open your camera for a ${engine.cameraPickerSuggested}:`
+                    : engine.galleryFallbackReason === 'manual'
+                      ? `Pick up to ${MAX_MEDIA_ITEMS - (engine.draft?.mediaBlobs.length ?? 0)} photo${
+                          MAX_MEDIA_ITEMS - (engine.draft?.mediaBlobs.length ?? 0) === 1 ? '' : 's'
+                        } from your device:`
+                      : 'Approve your photos once on PC or phone so Jaya can attach them hands-free with zero repeat prompts:'}
+                </span>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {engine.cameraPickerSuggested ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const kind = engine.cameraPickerSuggested ?? 'photo';
+                        engine.clearCameraPickerSuggestion();
+                        triggerCamera(kind);
+                      }}
+                      className="min-h-[36px] px-3.5 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>{engine.cameraPickerSuggested === 'video' ? 'Record Video' : 'Open Camera'}</span>
+                    </button>
+                  ) : (
+                    <>
+                      {engine.galleryFallbackReason !== 'manual' && (
+                        <button
+                          type="button"
+                          onClick={() => void approvePhotosOnce()}
+                          className="min-h-[36px] px-3.5 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Allow Photos Once</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          engine.clearPhotoPickerSuggestion();
+                          triggerPhotoPicker();
+                        }}
+                        className={`min-h-[36px] px-3.5 rounded-xl font-playful text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                          engine.galleryFallbackReason === 'manual'
+                            ? 'bg-meadow-green text-on-meadow-green'
+                            : 'bg-surface-low border border-outline-variant text-ink-black hover:bg-surface-container'
+                        }`}
+                      >
+                        <ImagePlus className="w-3.5 h-3.5" />
+                        <span>Choose Once</span>
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      engine.clearPhotoPickerSuggestion();
+                      engine.clearCameraPickerSuggestion();
+                      engine.notifyMediaPickerCancelled();
+                    }}
+                    aria-label="Dismiss media picker hint"
+                    className="min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center text-on-surface-variant hover:text-ink-black cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </section>
+            )}
+
           {/* Compact Chat Input Column */}
           <section className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 lg:static lg:z-auto rounded-t-2xl rounded-b-none lg:rounded-2xl bg-cream-card/92 surface-frosted border border-b-0 lg:border-b border-outline-variant/75 px-3.5 pt-3 pb-2.5 sm:px-4 sm:py-3.5 flex flex-col gap-2 shadow-[0_-8px_22px_rgba(28,27,25,0.09)] lg:shadow-md">
             {(engine.caption || isListening || (isBusy && engine.activeInputMode === 'voice')) && (
@@ -788,8 +732,47 @@ export const CaptureScreen: React.FC = () => {
                     </button>
                   </div>
                 )}
+                {engine.isSpeaking && !isListening && (
+                  <button
+                    type="button"
+                    onClick={engine.interruptSpeaking}
+                    className="px-2.5 py-1 rounded-lg bg-meadow-green text-[#FFFDF8] font-friendly text-[11px] font-bold cursor-pointer shrink-0"
+                  >
+                    Interrupt
+                  </button>
+                )}
               </div>
             )}
+
+            {/* Why the last call failed, which voice spoke, and which build this is. */}
+            <div className="flex items-center justify-between gap-2 text-[10.5px] leading-tight font-friendly text-ink-black/55 px-0.5">
+              <span className="min-w-0 truncate">
+                {engine.lastSarvamError ? (
+                  <span className="text-coral-joy font-semibold">{engine.lastSarvamError.message}</span>
+                ) : engine.voiceSource === 'sarvam' ? (
+                  'Sarvam voice'
+                ) : engine.voiceSource === 'device' ? (
+                  'Device voice (Sarvam voice unavailable)'
+                ) : (
+                  ''
+                )}
+              </span>
+              <span className="flex items-center gap-2 shrink-0">
+                {engine.lastSarvamError && (
+                  <button
+                    type="button"
+                    onClick={engine.clearLastSarvamError}
+                    className="underline cursor-pointer"
+                  >
+                    dismiss
+                  </button>
+                )}
+                <span aria-label="Saved photos">
+                  {galleryVaultCount > 0 ? `${galleryVaultCount} saved` : 'no saved photos'}
+                </span>
+                <span aria-label="Build">{BUILD_STAMP}</span>
+              </span>
+            </div>
 
             <form onSubmit={handleTextSubmit} className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
@@ -1030,29 +1013,65 @@ export const CaptureScreen: React.FC = () => {
                   </span>
                 </button>
 
-                {gallerySupported && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void approvePhotosOnce()}
+                    className={`flex-1 min-h-[42px] px-3.5 rounded-xl border flex items-center gap-2.5 font-playful text-xs font-bold cursor-pointer transition-colors ${
+                      galleryVaultCount > 0
+                        ? 'bg-cream-card border-meadow-green/50 text-meadow-green shadow-xs'
+                        : 'bg-sun-gold-light/85 border-sun-gold/60 text-on-sun-gold shadow-xs'
+                    }`}
+                    title="One-time photo approval for PC and phone—saves copies privately on this device with no repeat prompts"
+                  >
+                    {galleryVaultCount > 0 ? (
+                      <Check className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <ImagePlus className="w-4 h-4 shrink-0" />
+                    )}
+                    <span className="flex-1 text-left truncate">
+                      {galleryVaultCount > 0
+                        ? `Photos Approved (${galleryVaultCount})`
+                        : 'Allow Photos Once'}
+                    </span>
+                    <span className="font-friendly text-[11px] font-semibold opacity-75 shrink-0">
+                      {galleryVaultCount > 0 ? 'Add' : 'Approve'}
+                    </span>
+                  </button>
+                  {galleryVaultCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void clearVault()}
+                      aria-label="Clear saved photos vault"
+                      title="Clear saved photos vault (keeps your journal entries)"
+                      className="min-w-[42px] min-h-[42px] rounded-xl border border-outline-variant bg-cream-card text-on-surface-variant hover:text-coral-joy hover:bg-coral-light/60 flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                {gallerySupported && !galleryBlockedInIframe && galleryVaultCount > 0 && (
                   <button
                     type="button"
                     onClick={() => void connectGallery()}
-                    className={`w-full min-h-[42px] px-3.5 rounded-xl border flex items-center gap-2.5 font-playful text-xs font-bold cursor-pointer transition-colors ${
+                    className={`w-full min-h-[40px] px-3.5 rounded-xl border flex items-center gap-2.5 font-playful text-xs font-bold cursor-pointer transition-colors ${
                       galleryConnected
-                        ? 'bg-cream-card border-meadow-green/50 text-meadow-green shadow-xs'
-                        : galleryPermissionState === 'prompt'
-                          ? 'bg-sun-gold-light/85 border-sun-gold/60 text-on-sun-gold shadow-xs'
-                          : 'bg-cream-card border-outline-variant text-ink-black hover:bg-surface-lowest'
+                        ? 'bg-cream-card border-meadow-green/40 text-meadow-green'
+                        : 'bg-cream-card border-outline-variant text-ink-black hover:bg-surface-lowest'
                     }`}
-                    title="Connect a photos folder so Jaya can attach latest photos hands-free"
+                    title="Refresh newly added photos from a folder on this PC into your local vault"
                   >
                     <FolderOpen className="w-4 h-4 shrink-0" />
                     <span className="flex-1 text-left truncate">
                       {galleryConnected
-                        ? `Gallery: ${galleryFolderName || 'Photos'}`
+                        ? `Refresh PC Folder: ${galleryFolderName || 'Photos'}`
                         : galleryPermissionState === 'prompt'
-                          ? `Resume: ${galleryFolderName || 'Photos'}`
-                          : 'Connect Gallery'}
+                          ? `Refresh PC Folder: ${galleryFolderName || 'Photos'}`
+                          : 'Refresh from PC Folder'}
                     </span>
                     <span className="font-friendly text-[11px] font-semibold opacity-75 shrink-0">
-                      {galleryConnected ? 'Ready' : galleryPermissionState === 'prompt' ? 'Tap' : 'Setup'}
+                      Sync
                     </span>
                   </button>
                 )}

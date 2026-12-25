@@ -21,12 +21,17 @@ export async function generatePhotoPostcardBlob(
   ctx.strokeRect(32, 32, 1016, 1286);
 
   // Header banner / Brand
+  const childLabel = profile.childName?.trim() || 'Little One';
   ctx.fillStyle = '#1C1B19';
   ctx.font = 'bold 36px sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('LOG — ' + profile.childName, 80, 105);
+  ctx.fillText(`LOG — ${childLabel}`, 80, 105, 620);
 
-  const dateStr = new Date(entry.createdAt).toLocaleDateString(undefined, {
+  const parsedDate = new Date(entry.createdAt);
+  const displayDate = Number.isNaN(parsedDate.getTime())
+    ? new Date(entry.year || new Date().getFullYear(), 0, 1)
+    : parsedDate;
+  const dateStr = displayDate.toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -57,6 +62,12 @@ export async function generatePhotoPostcardBlob(
         img.src = photoUrl;
       });
 
+      const imgW = img.naturalWidth || img.width;
+      const imgH = img.naturalHeight || img.height;
+      if (imgW <= 0 || imgH <= 0) {
+        throw new Error('Zero-dimension image');
+      }
+
       // Draw photo container with rounded shadow effect
       const photoWidth = 920;
       const photoHeight = 720;
@@ -78,7 +89,7 @@ export async function generatePhotoPostcardBlob(
       ctx.rect(photoX, photoY, photoWidth, photoHeight);
       ctx.clip();
 
-      const imgAspect = img.width / img.height;
+      const imgAspect = imgW / imgH;
       const targetAspect = photoWidth / photoHeight;
       let drawW = photoWidth;
       let drawH = photoHeight;
@@ -107,33 +118,62 @@ export async function generatePhotoPostcardBlob(
     currentY += 40;
   }
 
-  // Quote / Transcript text box
+  // Quote / Transcript text box (strictly bounded above footer badge at y=1180)
   const textX = 80;
   const textWidth = 920;
+  const lineHeight = 48;
+  const maxTextBottom = 1145;
   ctx.fillStyle = '#1C1B19';
   ctx.font = '36px sans-serif';
   ctx.textAlign = 'left';
 
-  const words = entry.transcript.split(' ');
-  let line = '';
+  const paragraphs = (entry.transcript || '').trim().split(/\r?\n/);
   const lines: string[] = [];
-  for (let i = 0; i < words.length; i++) {
-    const testLine = line + words[i] + ' ';
-    const metrics = ctx.measureText(testLine);
-    if (metrics.width > textWidth && i > 0) {
-      lines.push(line);
-      line = words[i] + ' ';
-    } else {
-      line = testLine;
-    }
-  }
-  lines.push(line);
 
-  // Render text lines (max 5 lines to fit)
-  const displayLines = lines.slice(0, 5);
+  for (const para of paragraphs) {
+    const words = para.split(/\s+/).filter(Boolean);
+    if (words.length === 0) continue;
+    let line = '';
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (ctx.measureText(candidate).width <= textWidth) {
+        line = candidate;
+      } else {
+        if (line) lines.push(line);
+        if (ctx.measureText(word).width <= textWidth) {
+          line = word;
+        } else {
+          // Break oversized token safely so it never overflows horizontally
+          let chunk = '';
+          for (const ch of Array.from(word)) {
+            if (ctx.measureText(chunk + ch).width > textWidth && chunk) {
+              lines.push(chunk);
+              chunk = ch;
+            } else {
+              chunk += ch;
+            }
+          }
+          line = chunk;
+        }
+      }
+    }
+    if (line) lines.push(line);
+  }
+
+  const maxFittingLines = Math.max(1, Math.floor((maxTextBottom - currentY) / lineHeight));
+  const displayLines = lines.slice(0, maxFittingLines);
+  if (lines.length > displayLines.length && displayLines.length > 0) {
+    const lastIdx = displayLines.length - 1;
+    let last = displayLines[lastIdx];
+    while (last.length > 1 && ctx.measureText(`${last}…`).width > textWidth) {
+      last = last.slice(0, -1);
+    }
+    displayLines[lastIdx] = `${last.trimEnd()}…`;
+  }
+
   for (const l of displayLines) {
     ctx.fillText(l.trim(), textX, currentY);
-    currentY += 50;
+    currentY += lineHeight;
   }
 
   // Footer Badge

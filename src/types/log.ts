@@ -116,6 +116,7 @@ export interface DraftEntry {
   verificationStatus?: VerificationStatus;
   verificationReason?: string;
   verificationIssue?: VerificationIssue | null;
+  hasPlaceholderLabel?: boolean;
   createdAt?: string;
 }
 
@@ -141,16 +142,53 @@ export type JayaToolName =
   | 'delete_entry'
   | 'list_recent_entries'
   | 'navigate_to'
+  | 'check_gallery_status'
   | 'scan_and_attach_gallery_photo'
   | 'request_photo_picker'
   | 'request_camera'
   | 'request_voice_recorder';
 
+export interface GalleryStatusSnapshot {
+  supported: boolean;
+  connected: boolean;
+  permissionState: 'granted' | 'prompt' | 'denied' | 'none';
+  folderName: string | null;
+  blockedInIframe?: boolean;
+  vaultCount?: number;
+  ready?: boolean;
+}
+
+export type ConversationMode = 'fresh_greeting' | 'continuation';
+
+export interface JayaToolCallWire {
+  id: string;
+  type: 'function';
+  function: {
+    name: string;
+    arguments: string;
+  };
+}
+
+export type JayaChatMessage =
+  | { role: 'user'; content: string }
+  | { role: 'assistant'; content: string | null; tool_calls?: JayaToolCallWire[] }
+  | { role: 'tool'; tool_call_id: string; name: string; content: string };
+
+export interface JayaConversationState {
+  conversationMode: ConversationMode;
+  hasActiveDraft: boolean;
+  lastAssistantAction: string;
+  recentToolEvents?: string[];
+  sessionStateNote?: string;
+}
+
 export interface JayaToolCall {
+  id?: string;
   name: JayaToolName;
   args: {
     format?: EntryFormat;
     transcript?: string;
+    merge_mode?: 'replace' | 'append';
     follow_up_needed?: boolean;
     milestone_id?: string;
     reason?: string;
@@ -162,15 +200,112 @@ export interface JayaToolCall {
     screen?: AppScreen;
     pick_latest?: boolean;
     count?: number;
+    index?: number;
+    indices?: number[];
+    order?: 'latest' | 'oldest';
     query?: string;
     auto_start?: boolean;
+    confirm?: boolean;
   };
 }
+
+export type ToolExecutionResult =
+  | {
+      ok: true;
+      draft: {
+        format: EntryFormat;
+        transcript: string;
+        milestoneId?: string;
+        mediaCount: number;
+        hasAudioClip?: boolean;
+      };
+      rejectedMilestoneId?: string;
+      suggestedMilestoneId?: string;
+    }
+  | {
+      ok: true;
+      attachedCount: number;
+      filenames: string[];
+      source?: 'folder' | 'vault';
+      availableCount?: number;
+    }
+  | {
+      ok: true;
+      supported: boolean;
+      connected: boolean;
+      permissionState: 'granted' | 'prompt' | 'denied' | 'none';
+      folderName: string | null;
+      blockedInIframe: boolean;
+      vaultCount?: number;
+      ready?: boolean;
+    }
+  | {
+      ok: false;
+      reason:
+        | 'not_supported'
+        | 'blocked_in_iframe'
+        | 'not_connected'
+        | 'permission_prompt'
+        | 'permission_denied'
+        | 'empty';
+      fallbackOpened?: 'manual_picker';
+      needsTap?: boolean;
+      needsOneTimeSetup?: boolean;
+      vaultCount?: number;
+      folderName?: string;
+      availableCount?: number;
+    }
+  | { ok: false; reason: 'use_vault'; hint: string }
+  | { ok: false; reason: 'media_limit_reached'; maxItems: number }
+  | { ok: true; savedId: string; year: number }
+  | { ok: false; reason: 'verification_issue'; question: string }
+  | { ok: false; reason: 'no_draft' | 'save_failed' | 'deferred_waiting_for_hardware' }
+  | { ok: true; deletedTranscript: string }
+  | { ok: false; reason: 'not_found' }
+  | {
+      ok: false;
+      reason: 'needs_confirmation';
+      entryId: string;
+      preview: string;
+      question: string;
+    }
+  | {
+      ok: true;
+      totalSavedEntries: number;
+      entries: Array<{
+        id: string;
+        createdAt: string;
+        format: EntryFormat;
+        transcript: string;
+        milestoneId?: string;
+        mediaCount: number;
+      }>;
+    }
+  | { ok: true; status: 'recording_started_waiting_for_audio' }
+  | { ok: true; status: 'manual_picker_opened_waiting_for_media'; needsTap?: boolean }
+  | { ok: true; status: 'camera_opened_waiting_for_media'; mediaType: 'photo' | 'video'; needsTap?: boolean }
+  | { ok: true; discarded: true }
+  | { ok: true; screen: AppScreen }
+  | { ok: false; reason: 'invalid_screen' };
 
 export interface JayaReasoningResult {
   reply: string;
   toolCalls: JayaToolCall[];
+  /** Calls the model asked for that the app refused (unknown name, unparseable args). */
+  rejectedToolCalls?: JayaRejectedToolCall[];
   usedFallback: boolean;
+  error?: import('../lib/sarvamError').SarvamErrorEntry;
+  rawAssistantMessage?: {
+    role: 'assistant';
+    content: string | null;
+    tool_calls?: JayaToolCallWire[];
+  };
+}
+
+export interface JayaRejectedToolCall {
+  id: string;
+  name: string;
+  reason: 'unknown_tool' | 'bad_arguments';
 }
 
 export interface ToastMessage {

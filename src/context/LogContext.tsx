@@ -1,9 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { getMilestoneById } from '../data/milestones';
 import {
+  clearGalleryHandle,
+  clearGalleryVault,
   connectGalleryFolder,
   getConnectedGalleryStatus,
+  getGalleryVaultCount,
+  importFilesToGalleryVault,
   isGalleryFolderSupported,
+  PICKER_CANCEL_MIN_WAIT_MS,
+  shouldCancelPendingPicker,
   type GalleryPermissionState,
 } from '../lib/galleryScanner';
 import { calculateAgeMonths } from '../lib/guardrails';
@@ -80,18 +86,29 @@ interface LogContextValue {
   pendingVoiceTrigger: boolean;
   triggerJayaVoice: () => void;
   consumeVoiceTrigger: () => void;
-  triggerPhotoPicker: () => void;
-  triggerCamera: (mediaType?: 'photo' | 'video') => void;
+  triggerPhotoPicker: () => boolean;
+  triggerCamera: (mediaType?: 'photo' | 'video') => boolean;
   gallerySupported: boolean;
   galleryConnected: boolean;
   galleryPermissionState: GalleryPermissionState;
   galleryFolderName: string | null;
+  galleryBlockedInIframe: boolean;
+  galleryVaultCount: number;
   connectGallery: () => Promise<void>;
+  approvePhotosOnce: () => Promise<void>;
+  triggerVaultImport: () => void;
+  clearVault: () => Promise<void>;
   setExternalAudioPlaying: (playing: boolean) => void;
   jayaEngine: JayaVoiceEngineReturn;
 }
 
 const LogContext = createContext<LogContextValue | null>(null);
+
+let entryIdSeq = 0;
+function makeUniqueEntryId(): string {
+  entryIdSeq += 1;
+  return `entry-${Date.now()}-${entryIdSeq}-${Math.random().toString(36).slice(2, 6)}`;
+}
 
 export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [screen, setScreen] = useState<AppScreen>('splash');
@@ -99,6 +116,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [progressMap, setProgressMap] = useState<Record<string, MilestoneProgress>>({});
   const progressMapRef = useRef<Record<string, MilestoneProgress>>({});
+  const questWriteQueueRef = useRef<Record<string, Promise<void>>>({});
   const [sarvamConfigured, setSarvamConfigured] = useState(false);
   const [pendingQuestLog, setPendingQuestLog] = useState<{ questId: string; title: string } | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -111,6 +129,8 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [galleryConnected, setGalleryConnected] = useState(false);
   const [galleryPermissionState, setGalleryPermissionState] = useState<GalleryPermissionState>('none');
   const [galleryFolderName, setGalleryFolderName] = useState<string | null>(null);
+  const [galleryBlockedInIframe, setGalleryBlockedInIframe] = useState(false);
+  const [galleryVaultCount, setGalleryVaultCount] = useState(0);
   const theme: AppThemeMode = themeOverride === 'auto' ? istInfo.theme : themeOverride;
 
   const setThemeOverride = useCallback((mode: ThemeOverride) => {
@@ -121,18 +141,42 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const commitEntryRef = useRef<any>(null);
   const removeEntryRef = useRef<(id: string) => Promise<void>>(async () => {});
   const galleryRef = useRef<HTMLInputElement | null>(null);
+  const vaultImportRef = useRef<HTMLInputElement | null>(null);
   const cameraPhotoRef = useRef<HTMLInputElement | null>(null);
   const cameraVideoRef = useRef<HTMLInputElement | null>(null);
+  const pickerAwaitingRef = useRef(false);
+  const pickerFocusTimerRef = useRef<number | null>(null);
   const loadedRegionalFontsRef = useRef<Set<string>>(new Set());
 
-  const triggerPhotoPicker = useCallback(() => {
-    galleryRef.current?.click();
+  const canAutoOpenFilePicker = useCallback((): boolean => {
+    if (typeof navigator === 'undefined') return true;
+    const ua = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+    if (ua && typeof ua.isActive === 'boolean') {
+      return ua.isActive;
+    }
+    return true;
   }, []);
 
-  const triggerCamera = useCallback((mediaType: 'photo' | 'video' = 'photo') => {
+  const triggerPhotoPicker = useCallback((): boolean => {
+    if (!canAutoOpenFilePicker()) {
+      pickerAwaitingRef.current = false;
+      return false;
+    }
+    pickerAwaitingRef.current = true;
+    galleryRef.current?.click();
+    return true;
+  }, [canAutoOpenFilePicker]);
+
+  const triggerCamera = useCallback((mediaType: 'photo' | 'video' = 'photo'): boolean => {
+    if (!canAutoOpenFilePicker()) {
+      pickerAwaitingRef.current = false;
+      return false;
+    }
+    pickerAwaitingRef.current = true;
     if (mediaType === 'video') cameraVideoRef.current?.click();
     else cameraPhotoRef.current?.click();
-  }, []);
+    return true;
+  }, [canAutoOpenFilePicker]);
 
   const jayaEngine = useJayaVoiceEngine({
     profile,
@@ -144,6 +188,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     onRequestPhotoPicker: triggerPhotoPicker,
     onRequestCamera: (type) => triggerCamera(type),
     onNotice: (message, tone = 'meadow') => pushToast({ title: message, tone }),
+    onVaultImported: (total) => setGalleryVaultCount(total),
   });
 
   useEffect(() => {
@@ -223,13 +268,25 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // IndexedDB unavailable or empty
       });
     void checkSarvamStatus().then(setSarvamConfigured);
-    if (gallerySupported) {
+    const syncGallery = () => {
       void getConnectedGalleryStatus().then((status) => {
         setGalleryConnected(status.connected);
         setGalleryPermissionState(status.permissionState);
         setGalleryFolderName(status.folderName);
+        setGalleryBlockedInIframe(Boolean(status.blockedInIframe));
+        setGalleryVaultCount(status.vaultCount);
       });
-    }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncGallery();
+    };
+    syncGallery();
+    window.addEventListener('focus', syncGallery);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', syncGallery);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [gallerySupported]);
 
   const dismissToast = useCallback((id: string) => {
@@ -286,6 +343,17 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPendingQuestLog(null);
   }, []);
 
+  const enqueueQuestWrite = useCallback((questId: string, progress: MilestoneProgress): Promise<void> => {
+    const prev = questWriteQueueRef.current[questId] ?? Promise.resolve();
+    const next = prev
+      .catch(() => {})
+      .then(async () => {
+        await saveMilestoneProgress(progress);
+      });
+    questWriteQueueRef.current[questId] = next;
+    return next;
+  }, []);
+
   const markQuestAchieved = useCallback(
     async (
       questId: string,
@@ -310,9 +378,9 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loggedToothIds: existing?.loggedToothIds ?? [],
         isCompleted: true,
       };
-      await saveMilestoneProgress(updated);
       progressMapRef.current = { ...progressMapRef.current, [questId]: updated };
       setProgressMap(progressMapRef.current);
+      await enqueueQuestWrite(questId, updated);
 
       if (!wasCompleted) {
         triggerHaptic('success');
@@ -325,7 +393,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         triggerHaptic('commit');
       }
     },
-    [profile.dob, pushToast],
+    [enqueueQuestWrite, profile.dob, pushToast],
   );
 
   const commitEntry = useCallback(
@@ -341,7 +409,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt?: string;
     }) => {
       const saved = await saveJournalEntry({
-        id: `entry-${Date.now()}`,
+        id: makeUniqueEntryId(),
         format: input.format,
         transcript: input.transcript,
         audioBlob: input.format === 'voice' ? input.audioBlob : undefined,
@@ -398,32 +466,235 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     removeEntryRef.current = removeEntry;
   }, [removeEntry]);
 
+  const triggerVaultImport = useCallback(() => {
+    vaultImportRef.current?.click();
+  }, []);
+
+  const handleVaultImportChange = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = e.target.files;
+      if (!files || files.length === 0) {
+        e.target.value = '';
+        return;
+      }
+      const res = await importFilesToGalleryVault(files);
+      e.target.value = '';
+      setGalleryVaultCount(res.total);
+      if (res.total > 0) {
+        const attachedPending = await jayaEngine.resumePendingGalleryScan();
+        if (!attachedPending) {
+          pushToast({
+            title: `Saved ${res.total} ${res.total === 1 ? 'photo' : 'photos'} locally`,
+            subtitle:
+              res.quotaExceeded
+                ? 'Device storage is nearly full—some extra photos were skipped.'
+                : res.skippedOversize > 0
+                  ? `Skipped ${res.skippedOversize} photo${res.skippedOversize === 1 ? '' : 's'} larger than 12 MB.`
+                  : 'Jaya can now attach them hands-free anytime—no permission needed again.',
+            tone: res.quotaExceeded || res.skippedOversize > 0 ? 'gold' : 'meadow',
+          });
+        }
+      } else if (res.quotaExceeded) {
+        pushToast({
+          title: 'Device storage is full',
+          subtitle: 'Clear unused photos or memories to save new photos locally.',
+          tone: 'coral',
+        });
+      } else if (res.skippedOversize > 0) {
+        pushToast({
+          title: `${res.skippedOversize === 1 ? 'Photo is' : 'Photos are'} larger than 12 MB`,
+          subtitle: 'Choose smaller JPG, PNG, or WEBP copies for local saving.',
+          tone: 'gold',
+        });
+      } else {
+        pushToast({
+          title: 'Please select image files',
+          subtitle: 'JPG, PNG, WEBP, or HEIC photos work best.',
+          tone: 'coral',
+        });
+      }
+    },
+    [jayaEngine, pushToast],
+  );
+
+  const clearVault = useCallback(async () => {
+    await clearGalleryVault();
+    setGalleryVaultCount(0);
+    pushToast({
+      title: 'Saved photos cleared',
+      subtitle: 'Your journal entries and memories were not affected.',
+      tone: 'meadow',
+    });
+  }, [pushToast]);
+
   const connectGallery = useCallback(async () => {
     const res = await connectGalleryFolder();
     if (res.connected) {
       setGalleryConnected(true);
       setGalleryPermissionState('granted');
       setGalleryFolderName(res.folderName);
-      pushToast({
-        title: `Gallery connected: ${res.folderName || 'Photos'}`,
-        subtitle: 'You can now ask Jaya to attach photos hands-free.',
-        tone: 'meadow',
-      });
+      setGalleryBlockedInIframe(false);
+      if (typeof res.vaultCount === 'number') {
+        setGalleryVaultCount(res.vaultCount);
+      }
+      const attachedPending = await jayaEngine.resumePendingGalleryScan();
+      if (!attachedPending) {
+        pushToast({
+          title:
+            typeof res.vaultCount === 'number' && res.vaultCount > 0
+              ? `Photos approved: ${res.folderName || 'Saved Photos'}`
+              : `No images found in ${res.folderName || 'that folder'}`,
+          subtitle:
+            typeof res.vaultCount === 'number' && res.vaultCount > 0
+              ? `Synced ${res.vaultCount} photos locally so Jaya won't need to re-ask.`
+              : 'Pick a folder containing photos, or click Allow Photos Once to pick photos.',
+          tone: typeof res.vaultCount === 'number' && res.vaultCount > 0 ? 'meadow' : 'gold',
+        });
+      }
     } else if (res.blockedInIframe) {
+      setGalleryBlockedInIframe(true);
       pushToast({
-        title: 'Embedded preview restricts folder access',
-        subtitle: 'Opening the standard photo picker instead—or open LOG in its own tab to connect a folder.',
+        title: 'Preview restricts folder picker',
+        subtitle: 'Click Allow Photos Once to pick photos directly—works right here with zero re-prompts.',
         tone: 'gold',
       });
-      triggerPhotoPicker();
+    } else if (res.denied) {
+      setGalleryConnected(false);
+      setGalleryPermissionState('denied');
+      pushToast({
+        title: 'Folder permission was denied',
+        subtitle: 'Click Allow Photos Once anytime—no ongoing folder permission needed.',
+        tone: 'coral',
+      });
     } else if (!res.cancelled) {
+      void getConnectedGalleryStatus().then((status) => {
+        setGalleryConnected(status.connected);
+        setGalleryPermissionState(status.permissionState);
+        setGalleryFolderName(status.folderName);
+        setGalleryBlockedInIframe(Boolean(status.blockedInIframe));
+        setGalleryVaultCount(status.vaultCount);
+      });
       pushToast({
         title: 'Could not connect gallery folder',
-        subtitle: 'Try selecting a photos folder or use the Add Photo button.',
+        subtitle: 'Try Allow Photos Once for reliable hands-free picking.',
         tone: 'coral',
       });
     }
-  }, [pushToast, triggerPhotoPicker]);
+  }, [jayaEngine, pushToast]);
+
+  const approvePhotosOnce = useCallback(async () => {
+    const isDesktop =
+      typeof navigator !== 'undefined' &&
+      !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+
+    // Read the real vault count: the React value can lag one turn behind an import
+    let liveCount = galleryVaultCount;
+    try {
+      liveCount = await getGalleryVaultCount();
+    } catch {
+      // keep fallback state count
+    }
+    if (liveCount !== galleryVaultCount) {
+      setGalleryVaultCount(liveCount);
+    }
+
+    if (liveCount > 0) {
+      const attached = await jayaEngine.resumePendingGalleryScan({ pickLatest: true, count: 1 });
+      if (!attached) triggerVaultImport();
+      return;
+    }
+
+    // Even when IndexedDB reports 0, check if a pending request can be answered
+    // from the in-memory session cache before opening the OS picker.
+    const resumed = await jayaEngine.resumePendingGalleryScan();
+    if (resumed) return;
+
+    // On supported desktop/PC browsers outside an embedded iframe (and not previously denied),
+    // ask for one-time folder approval and auto-sync photos into the permanent local Vault.
+    if (isDesktop && gallerySupported && !galleryBlockedInIframe && galleryPermissionState !== 'denied') {
+      const res = await connectGalleryFolder();
+      if (res.connected) {
+        setGalleryConnected(true);
+        setGalleryPermissionState('granted');
+        setGalleryFolderName(res.folderName);
+        setGalleryBlockedInIframe(false);
+        if (typeof res.vaultCount === 'number') {
+          setGalleryVaultCount(res.vaultCount);
+        }
+        const attachedPending = await jayaEngine.resumePendingGalleryScan();
+        if (!attachedPending) {
+          pushToast({
+            title:
+              typeof res.vaultCount === 'number' && res.vaultCount > 0
+                ? `Photos approved: ${res.folderName || 'Saved Photos'}`
+                : `No images found in ${res.folderName || 'that folder'}`,
+            subtitle:
+              typeof res.vaultCount === 'number' && res.vaultCount > 0
+                ? `Synced ${res.vaultCount} photos locally for hands-free picking—no re-prompts on reload.`
+                : 'Select a folder with photos, or click Allow Photos Once again to pick photos.',
+            tone: typeof res.vaultCount === 'number' && res.vaultCount > 0 ? 'meadow' : 'gold',
+          });
+        }
+        return;
+      }
+
+      if (res.cancelled) {
+        return;
+      }
+
+      if (res.blockedInIframe) {
+        setGalleryBlockedInIframe(true);
+        if (canAutoOpenFilePicker()) {
+          triggerVaultImport();
+          return;
+        }
+        pushToast({
+          title: 'Use photo selection here',
+          subtitle: 'Click Allow Photos Once again to pick your photos once—works with zero re-prompts.',
+          tone: 'gold',
+        });
+        return;
+      }
+
+      if (res.denied) {
+        setGalleryConnected(false);
+        setGalleryPermissionState('denied');
+        if (canAutoOpenFilePicker()) {
+          triggerVaultImport();
+          return;
+        }
+        pushToast({
+          title: 'Folder access was blocked',
+          subtitle: 'Click Allow Photos Once again to pick photos directly with zero ongoing permission.',
+          tone: 'gold',
+        });
+        return;
+      }
+
+      if (canAutoOpenFilePicker()) {
+        triggerVaultImport();
+        return;
+      }
+      pushToast({
+        title: 'Pick photos directly instead',
+        subtitle: 'Click Allow Photos Once to save your photos privately on this PC.',
+        tone: 'gold',
+      });
+      return;
+    }
+
+    // Mobile, Safari/Firefox, preview iframe, or after folder denial: open one-time photo picker directly.
+    triggerVaultImport();
+  }, [
+    canAutoOpenFilePicker,
+    galleryBlockedInIframe,
+    galleryPermissionState,
+    gallerySupported,
+    galleryVaultCount,
+    jayaEngine,
+    pushToast,
+    triggerVaultImport,
+  ]);
 
   const toggleSideQuest = useCallback(
     async (questId: string, sideQuestId: string) => {
@@ -445,12 +716,12 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loggedToothIds: existing?.loggedToothIds ?? [],
         isCompleted: existing ? (existing.isCompleted ?? true) : false,
       };
-      await saveMilestoneProgress(updated);
-      triggerHaptic('tap');
       progressMapRef.current = { ...progressMapRef.current, [questId]: updated };
       setProgressMap(progressMapRef.current);
+      triggerHaptic('tap');
+      await enqueueQuestWrite(questId, updated);
     },
-    [profile.dob],
+    [enqueueQuestWrite, profile.dob],
   );
 
   const toggleTooth = useCallback(
@@ -473,12 +744,12 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loggedToothIds: nextTeeth,
         isCompleted: existing ? (existing.isCompleted ?? true) : false,
       };
-      await saveMilestoneProgress(updated);
-      triggerHaptic('commit');
       progressMapRef.current = { ...progressMapRef.current, [questId]: updated };
       setProgressMap(progressMapRef.current);
+      triggerHaptic('commit');
+      await enqueueQuestWrite(questId, updated);
     },
-    [profile.dob],
+    [enqueueQuestWrite, profile.dob],
   );
 
   const availableYears = useMemo(
@@ -493,14 +764,23 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const resetAllLocalData = useCallback(async () => {
     await clearAllLogData();
+    await clearGalleryVault();
+    await clearGalleryHandle();
+    setGalleryVaultCount(0);
+    setGalleryConnected(false);
+    setGalleryPermissionState('none');
+    setGalleryFolderName(null);
+    questWriteQueueRef.current = {};
+    progressMapRef.current = {};
     setEntries([]);
     setProgressMap({});
+    jayaEngine.startNewChat();
     pushToast({
       title: 'Local journal cleared',
       subtitle: 'All entries and milestone records were removed from this device.',
       tone: 'meadow',
     });
-  }, [pushToast]);
+  }, [jayaEngine, pushToast]);
 
   const triggerJayaVoice = useCallback(() => {
     setScreen('capture');
@@ -551,7 +831,12 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       galleryConnected,
       galleryPermissionState,
       galleryFolderName,
+      galleryBlockedInIframe,
+      galleryVaultCount,
       connectGallery,
+      approvePhotosOnce,
+      triggerVaultImport,
+      clearVault,
       setExternalAudioPlaying: jayaEngine.setExternalAudioPlaying,
       jayaEngine,
     }),
@@ -592,21 +877,95 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       galleryConnected,
       galleryPermissionState,
       galleryFolderName,
+      galleryBlockedInIframe,
+      galleryVaultCount,
       connectGallery,
+      approvePhotosOnce,
+      triggerVaultImport,
+      clearVault,
       jayaEngine,
     ],
   );
 
   const handleGlobalMediaChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
+      pickerAwaitingRef.current = false;
+      if (pickerFocusTimerRef.current !== null) {
+        window.clearTimeout(pickerFocusTimerRef.current);
+        pickerFocusTimerRef.current = null;
+      }
       if (e.target.files && e.target.files.length > 0) {
         jayaEngine.attachMediaFiles(e.target.files);
         setScreen('capture');
+      } else {
+        jayaEngine.notifyMediaPickerCancelled();
       }
       e.target.value = '';
     },
     [jayaEngine],
   );
+
+  useEffect(() => {
+    const getPendingFileCount = (): number => {
+      const inputs = [galleryRef.current, cameraPhotoRef.current, cameraVideoRef.current];
+      return inputs.reduce((sum, el) => sum + (el?.files?.length ?? 0), 0);
+    };
+
+    const onNativeCancel = () => {
+      if (getPendingFileCount() > 0) return;
+      pickerAwaitingRef.current = false;
+      if (pickerFocusTimerRef.current !== null) {
+        window.clearTimeout(pickerFocusTimerRef.current);
+        pickerFocusTimerRef.current = null;
+      }
+      jayaEngine.notifyMediaPickerCancelled();
+    };
+
+    const scheduleCancelCheck = () => {
+      if (!pickerAwaitingRef.current) return;
+      const focusSeenAt = Date.now();
+      if (pickerFocusTimerRef.current !== null) {
+        window.clearTimeout(pickerFocusTimerRef.current);
+      }
+      pickerFocusTimerRef.current = window.setTimeout(() => {
+        pickerFocusTimerRef.current = null;
+        if (!pickerAwaitingRef.current) return;
+        const shouldCancel = shouldCancelPendingPicker({
+          elapsedMs: Date.now() - focusSeenAt,
+          fileCount: getPendingFileCount(),
+          minWaitMs: PICKER_CANCEL_MIN_WAIT_MS,
+        });
+        if (shouldCancel) {
+          pickerAwaitingRef.current = false;
+          jayaEngine.notifyMediaPickerCancelled();
+        }
+      }, PICKER_CANCEL_MIN_WAIT_MS);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        scheduleCancelCheck();
+      }
+    };
+
+    const inputs = [galleryRef.current, cameraPhotoRef.current, cameraVideoRef.current].filter(
+      (el): el is HTMLInputElement => Boolean(el),
+    );
+    inputs.forEach((el) => el.addEventListener('cancel', onNativeCancel));
+    window.addEventListener('focus', scheduleCancelCheck);
+    window.addEventListener('pageshow', scheduleCancelCheck);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      inputs.forEach((el) => el.removeEventListener('cancel', onNativeCancel));
+      window.removeEventListener('focus', scheduleCancelCheck);
+      window.removeEventListener('pageshow', scheduleCancelCheck);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (pickerFocusTimerRef.current !== null) {
+        window.clearTimeout(pickerFocusTimerRef.current);
+        pickerFocusTimerRef.current = null;
+      }
+    };
+  }, [jayaEngine]);
 
   return (
     <LogContext.Provider value={value}>
@@ -617,6 +976,16 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         accept="image/*,video/*"
         multiple
         onChange={handleGlobalMediaChange}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+      <input
+        ref={vaultImportRef}
+        type="file"
+        accept="image/*"
+        multiple
+        onChange={(e) => void handleVaultImportChange(e)}
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"

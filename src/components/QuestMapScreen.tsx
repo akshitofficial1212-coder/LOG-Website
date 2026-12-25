@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, CheckCircle2, ChevronDown, ChevronUp, Clock, Heart, MapPin, Mic, Star, X } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG, PERMANENT_DENTAL_PHASES } from '../data/milestones';
@@ -7,7 +7,10 @@ import { triggerHaptic } from '../lib/haptics';
 import { isMilestoneCompleted, type JournalEntry, type MilestoneDefinition, type SideQuest } from '../types/log';
 import { CollapsibleMomentsList } from './CollapsibleMomentsList';
 import { MilestoneMedallionIcon } from './MilestoneMedallionIcon';
-import { TeethArchTracker } from './TeethArchTracker';
+
+const TeethArchTracker = lazy(() =>
+  import('./TeethArchTracker').then((m) => ({ default: m.TeethArchTracker })),
+);
 
 type QuestState = 'past' | 'current' | 'upcoming';
 
@@ -161,6 +164,7 @@ export const QuestMapScreen: React.FC = () => {
   const [isDraggingSheet, setIsDraggingSheet] = useState(false);
   const [isDismissingSheet, setIsDismissingSheet] = useState(false);
   const [sheetEntered, setSheetEntered] = useState(false);
+  const dismissTimerRef = useRef<number | null>(null);
 
   const [trackGeo, setTrackGeo] = useState<TrackGeometry>({
     width: 0,
@@ -170,6 +174,10 @@ export const QuestMapScreen: React.FC = () => {
   });
 
   useEffect(() => {
+    if (dismissTimerRef.current !== null) {
+      window.clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = null;
+    }
     setSheetEntered(false);
     setDragY(0);
     setIsDraggingSheet(false);
@@ -183,9 +191,22 @@ export const QuestMapScreen: React.FC = () => {
     }
   }, [selectedQuest]);
 
+  useEffect(() => {
+    return () => {
+      if (dismissTimerRef.current !== null) {
+        window.clearTimeout(dismissTimerRef.current);
+        dismissTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const dismissSheet = useCallback(() => {
+    if (dismissTimerRef.current !== null) {
+      window.clearTimeout(dismissTimerRef.current);
+    }
     setIsDismissingSheet(true);
-    window.setTimeout(() => {
+    dismissTimerRef.current = window.setTimeout(() => {
+      dismissTimerRef.current = null;
       setSelectedQuest(null);
       setDragY(0);
       setIsDraggingSheet(false);
@@ -1044,11 +1065,19 @@ export const QuestMapScreen: React.FC = () => {
 
             {/* ADA Teeth Progression Arch on Baby Dental Quests or Collapsible Permanent Dental Roadmap (20 -> 32) on Acts VII–X */}
             {selectedQuest.isDentalQuest && selectedQuest.actNumber <= 5 && (
-              <TeethArchTracker
-                dob={profile.dob}
-                loggedToothIds={allLoggedTeethIds}
-                onToggleTooth={(qId, toothId, status) => void toggleTooth(qId, toothId, status)}
-              />
+              <Suspense
+                fallback={
+                  <div className="rounded-2xl bg-surface-lowest/70 border border-outline-variant p-6 text-center font-friendly text-sm text-meadow-green/80">
+                    Loading the tooth arch…
+                  </div>
+                }
+              >
+                <TeethArchTracker
+                  dob={profile.dob}
+                  loggedToothIds={allLoggedTeethIds}
+                  onToggleTooth={(qId, toothId, status) => void toggleTooth(qId, toothId, status)}
+                />
+              </Suspense>
             )}
 
             {selectedQuest.isDentalQuest && selectedQuest.actNumber >= 7 && (
