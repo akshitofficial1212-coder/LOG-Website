@@ -3,11 +3,15 @@ import {
   AlertTriangle,
   Camera,
   Check,
+  ChevronDown,
+  ChevronUp,
+  FolderOpen,
   History,
   ImagePlus,
   Mic,
   Plus,
   Send,
+  Share2,
   Square,
   Trash2,
   Volume2,
@@ -16,6 +20,7 @@ import {
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
 import { calculateAgeMonths, getStartingQuestIndex } from '../lib/guardrails';
+import { shareMemoryWithFamily } from '../lib/shareMoment';
 import type { MediaKind, MilestoneProgress } from '../types/log';
 import { isMilestoneCompleted, MAX_MEDIA_ITEMS } from '../types/log';
 
@@ -117,58 +122,12 @@ function buildDefaultRecommendations(
   return merged.slice(0, 10);
 }
 
-function buildQuickPromptsForStage(childName: string, ageMonths: number | null): string[] {
+function buildQuickPromptsForStage(childName: string): string[] {
   const name = childName.trim() || 'Baby';
-  const hindiName = childName.trim() || 'बच्चे';
-  const label = childName.trim() || 'your child';
-  const stage = getAgeStage(ageMonths);
-
-  if (stage === 'tween') {
-    return [
-      `अरे जया, ${hindiName} ने आज टीम में बहुत अच्छा किया!`,
-      `Save a voice memory of ${label} talking about their day`,
-      `${name} lost a baby tooth / premolar swap update`,
-    ];
-  }
-  if (stage === 'school') {
-    return [
-      `अरे जया, ${hindiName} ने आज खुद से पूरी किताब पढ़ी!`,
-      `Save a voice memory of ${label} telling a story`,
-      'Wobbly tooth or 6-year molar update today',
-    ];
-  }
-  if (stage === 'preschool') {
-    return [
-      `अरे जया, ${hindiName} ने आज बड़ा मज़ेदार सवाल पूछा!`,
-      `Save a voice memory of ${label} reciting a rhyme`,
-      `${name} comforted a friend or shared pretend play`,
-    ];
-  }
-  if (stage === 'teen') {
-    return [
-      `Save a voice memory of ${label}'s thoughts today`,
-      `${name} defended their own perspective at dinner`,
-      '12-year molar / braces or growth spurt note',
-    ];
-  }
-  if (stage === 'young_adult') {
-    return [
-      `Save a voice memory from today with ${label}`,
-      `${name} hit an independent milestone today`,
-      'Wisdom teeth / adult-threshold update',
-    ];
-  }
-  if (stage === 'toddler') {
-    return [
-      `अरे जया, ${hindiName} ने आज दो शब्द जोड़कर बोला!`,
-      `Save a voice memory of ${label} laughing`,
-      'Molar tooth appeared or Mirror Moment today',
-    ];
-  }
   return [
-    `अरे जया, ${childName.trim() || 'बेबी'} ने आज पहली बार अम्मा बोला!`,
-    `Save a voice memory of ${childName.trim() || 'your little one'} laughing`,
-    'First tooth appeared this morning',
+    `${name} said a new word today`,
+    'Record a voice memory',
+    'Attach latest photo',
   ];
 }
 
@@ -287,10 +246,17 @@ export const CaptureScreen: React.FC = () => {
     consumeVoiceTrigger,
     triggerPhotoPicker,
     triggerCamera,
+    gallerySupported,
+    galleryConnected,
+    galleryPermissionState,
+    galleryFolderName,
+    connectGallery,
+    pushToast,
     jayaEngine: engine,
   } = useLog();
 
   const [textInput, setTextInput] = useState('');
+  const [draftDetailsOpen, setDraftDetailsOpen] = useState(false);
 
   const {
     primeDraftForMilestone,
@@ -357,8 +323,8 @@ export const CaptureScreen: React.FC = () => {
   }, [profile.childName, childAgeMonths, progressMap]);
 
   const quickPrompts = useMemo(
-    () => buildQuickPromptsForStage(profile.childName, childAgeMonths),
-    [profile.childName, childAgeMonths],
+    () => buildQuickPromptsForStage(profile.childName),
+    [profile.childName],
   );
 
   const [recTicker, setRecTicker] = useState<{ index: number; prevIndex: number; tick: number }>({
@@ -412,32 +378,12 @@ export const CaptureScreen: React.FC = () => {
 
       {/* Open space showcasing the full-screen animated cartoon scene + History trigger */}
       <header className="px-4 sm:px-8 pt-[max(1rem,env(safe-area-inset-top))] pb-1">
-        <div className="max-w-5xl mx-auto flex items-center justify-between min-h-[3.5rem] sm:min-h-[5rem]">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void engine.toggleHandsFree()}
-              className={`min-h-[44px] px-3.5 rounded-2xl border flex items-center gap-2 font-playful text-xs font-bold cursor-pointer transition-colors ${
-                engine.handsFreeEnabled
-                  ? 'bg-meadow-light border-meadow-green text-meadow-green shadow-xs'
-                  : 'bg-cream-card/86 surface-frosted border-outline-variant/80 text-ink-black/80 hover:text-ink-black'
-              }`}
-              title={
-                engine.handsFreeEnabled
-                  ? 'Hands-free wake-up ("Hey Jaya") is ON'
-                  : 'Turn on automatic voice wake-up ("Hey Jaya")'
-              }
-            >
-              <Mic className={`w-4 h-4 ${engine.handsFreeEnabled ? 'animate-pulse text-meadow-green' : ''}`} />
-              <span>{engine.handsFreeEnabled ? 'Jaya · Voice Ready' : 'Enable Voice Wake'}</span>
-            </button>
-          </div>
-
+        <div className="max-w-5xl mx-auto flex items-center justify-end gap-2 min-h-[3.5rem] sm:min-h-[4rem]">
           <button
             type="button"
             onClick={() => setHistoryOpen(true)}
             aria-label="Open chat history"
-            className="min-w-[44px] min-h-[44px] px-3 rounded-2xl bg-cream-card/86 surface-frosted border border-outline-variant/80 text-ink-black shadow-sm inline-flex items-center justify-center gap-1.5 hover:opacity-95 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] px-3 rounded-2xl bg-cream-card/86 surface-frosted border border-outline-variant/80 text-ink-black shadow-sm inline-flex items-center justify-center gap-1.5 hover:opacity-95 cursor-pointer shrink-0"
           >
             <History className="w-5 h-5" />
             {engine.chatHistory.length > 0 && (
@@ -449,26 +395,60 @@ export const CaptureScreen: React.FC = () => {
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col justify-end px-4 sm:px-8 py-4 pb-[calc(17.5rem+env(safe-area-inset-bottom))] lg:pb-10">
-        <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col justify-end gap-5">
+      <main className="flex-1 flex flex-col justify-end px-4 sm:px-8 py-4 pb-[calc(14.5rem+env(safe-area-inset-bottom))] lg:pb-10">
+        <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col justify-end gap-4">
 
-          {/* 1-Tap Quick Demo Prompts (Age-matched across Acts I–X) */}
+          {/* Single Calm Empty-State Card */}
           {engine.turns.length === 0 && !engine.draft && (
             <section
-              aria-label="Quick memory prompts"
-              className="animate-pop-in flex flex-wrap items-center gap-2"
+              aria-label="Hands-free memory capture"
+              className="animate-pop-in rounded-2xl bg-cream-card/88 surface-frosted border border-outline-variant/75 p-4 sm:p-5 flex flex-col gap-3.5 shadow-sm"
             >
-              {quickPrompts.map((chip) => (
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="min-w-0">
+                  <h1 className="font-playful text-base font-bold text-ink-black leading-snug">
+                    Hands-free memory capture
+                  </h1>
+                  <p className="font-friendly text-xs text-on-surface-variant">
+                    No forms, no cloud — just speak naturally.
+                  </p>
+                </div>
                 <button
-                  key={chip}
                   type="button"
                   disabled={isBusy}
-                  onClick={() => runCachedCommand(chip)}
-                  className="min-h-[40px] px-3.5 py-2 rounded-2xl bg-cream-card/88 surface-frosted border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black hover:bg-meadow-light/70 hover:border-meadow-green/50 transition-colors cursor-pointer text-left shadow-xs disabled:opacity-50"
+                  onClick={() =>
+                    isListening ? finishUtteranceRecording() : void startUtteranceCapture(true)
+                  }
+                  className="min-h-[38px] px-3.5 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-xs font-bold inline-flex items-center gap-1.5 shadow-xs hover:opacity-95 disabled:opacity-50 cursor-pointer shrink-0"
                 >
-                  {chip}
+                  <Mic className="w-3.5 h-3.5" />
+                  <span>{isListening ? 'Listening…' : 'Speak'}</span>
                 </button>
-              ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl bg-surface-low/80 border border-outline-variant/60 px-3 py-2 font-friendly text-xs text-ink-black/85">
+                <span>
+                  <strong className="font-playful text-meadow-green">2. Speak:</strong> Note, voice, or photo
+                </span>
+                <span className="text-on-surface-variant/50" aria-hidden="true">→</span>
+                <span>
+                  <strong className="font-playful text-meadow-green">3. Save:</strong> Say &ldquo;Save it&rdquo;
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {quickPrompts.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => runCachedCommand(chip)}
+                    className="min-h-[34px] px-3 py-1.5 rounded-xl bg-surface-lowest border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black hover:bg-meadow-light/60 hover:border-meadow-green/45 transition-colors cursor-pointer text-left disabled:opacity-50"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
             </section>
           )}
 
@@ -549,41 +529,33 @@ export const CaptureScreen: React.FC = () => {
             </section>
           )}
 
-          {/* Active Draft Card */}
+          {/* Progressive-Disclosure Draft Memory Card */}
           {engine.draft && (
             <section className="animate-pop-in rounded-2xl bg-cream-card/90 backdrop-blur-md border border-outline-variant/75 p-3.5 sm:p-4 flex flex-col gap-2.5 shadow-sm">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant">
-                  <span className="font-playful text-sm font-bold text-ink-black">Draft Entry</span>
+                  <span className="font-playful text-sm font-bold text-ink-black">Draft Memory</span>
+                  <span className="px-2 py-0.5 rounded-md bg-surface-low border border-outline-variant/70 font-friendly text-[11px] font-semibold text-ink-black">
+                    {engine.draft.format === 'voice' ? 'Voice' : 'Text'}
+                  </span>
                   <span className="tabular-nums text-[11px]">
                     ({engine.draft.mediaBlobs.length}/{MAX_MEDIA_ITEMS} media)
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1 p-0.5 rounded-xl bg-surface-low border border-outline-variant/60">
-                  <button
-                    type="button"
-                    onClick={() => engine.toggleDraftFormat('text')}
-                    className={`min-h-[32px] px-2.5 rounded-lg font-friendly text-xs font-semibold transition-colors duration-150 cursor-pointer ${
-                      engine.draft.format === 'text'
-                        ? 'bg-cream-card text-ink-black shadow-xs'
-                        : 'text-on-surface-variant hover:text-ink-black'
-                    }`}
-                  >
-                    Text entry
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => engine.toggleDraftFormat('voice')}
-                    className={`min-h-[32px] px-2.5 rounded-lg font-friendly text-xs font-semibold transition-colors duration-150 cursor-pointer ${
-                      engine.draft.format === 'voice'
-                        ? 'bg-cream-card text-ink-black shadow-xs'
-                        : 'text-on-surface-variant hover:text-ink-black'
-                    }`}
-                  >
-                    Voice memory
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setDraftDetailsOpen((prev) => !prev)}
+                  aria-expanded={draftDetailsOpen}
+                  className="min-h-[30px] px-2.5 rounded-lg bg-surface-low/90 border border-outline-variant/70 font-friendly text-xs font-semibold text-on-surface-variant hover:text-ink-black inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span>{draftDetailsOpen ? 'Less' : 'Details'}</span>
+                  {draftDetailsOpen ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
               </div>
 
               <textarea
@@ -594,26 +566,6 @@ export const CaptureScreen: React.FC = () => {
                 className="ruled-paper w-full rounded-xl border border-outline-variant/85 bg-surface-lowest px-3.5 py-2 font-friendly text-sm sm:text-base text-ink-black focus:outline-none focus:border-meadow-green resize-none"
               />
 
-              {/* Optional Milestone Link */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <label htmlFor="draft-milestone-select" className="font-playful text-xs font-semibold text-on-surface-variant">
-                  Quest:
-                </label>
-                <select
-                  id="draft-milestone-select"
-                  value={engine.draft.milestoneId ?? ''}
-                  onChange={(e) => engine.updateDraftMilestone(e.target.value || undefined)}
-                  className="flex-1 min-w-[180px] min-h-[36px] rounded-xl border border-outline-variant/85 bg-surface-lowest px-2.5 font-friendly text-sm sm:text-xs font-semibold text-ink-black focus:outline-none focus:border-meadow-green"
-                >
-                  <option value="">General daily moment (no quest)</option>
-                  {MILESTONE_CATALOG.map((q) => (
-                    <option key={q.id} value={q.id}>
-                      Quest {q.code}: {q.title} ({q.avgWindowLabel})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
               {/* Audio Clip Preview (ONLY when format === 'voice') */}
               {engine.draft.format === 'voice' && engine.draft.audioBlob && (
                 <VoiceClipPreview blob={engine.draft.audioBlob} />
@@ -621,13 +573,33 @@ export const CaptureScreen: React.FC = () => {
 
               {/* Dedicated Voice Memory Recorder */}
               {engine.voiceRecorderOpen && (
-                <div className="rounded-xl bg-meadow-light/55 border border-meadow-green/25 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-                  <span className="font-friendly text-xs font-semibold text-ink-black">
-                    {engine.isRecordingVoiceMemory
-                      ? 'Recording voice memory… tap Stop when finished.'
-                      : 'Capture a voice clip to keep with this moment.'}
-                  </span>
-                  <div className="flex items-center gap-1.5">
+                <div className="rounded-xl bg-meadow-light/55 border border-meadow-green/25 px-3 py-2.5 flex items-center justify-between gap-2.5 flex-wrap">
+                  <div className="min-w-0 flex-1 flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                      {engine.isRecordingVoiceMemory && (
+                        <span
+                          className="w-2 h-2 rounded-full bg-coral-joy animate-pulse shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="font-friendly text-xs font-semibold text-ink-black">
+                        {engine.isRecordingVoiceMemory
+                          ? `Recording (${Math.floor(engine.recordingElapsedSec / 60)}:${String(
+                              engine.recordingElapsedSec % 60,
+                            ).padStart(2, '0')} / 0:45)… pause or say "stop recording"`
+                          : 'Capture a voice clip to keep with this moment.'}
+                      </span>
+                    </div>
+                    {engine.isRecordingVoiceMemory && (
+                      <div className="w-full max-w-[180px] h-1.5 rounded-full bg-cream-card/80 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-meadow-green transition-[width] duration-75"
+                          style={{ width: `${Math.max(10, Math.round(engine.micLevel * 100))}%` }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={engine.isRecordingVoiceMemory ? engine.stopVoiceMemoryRecording : () => void engine.startVoiceMemoryRecording()}
@@ -650,6 +622,37 @@ export const CaptureScreen: React.FC = () => {
                 </div>
               )}
 
+              {/* Direct 1-tap photo picker bar if async gallery fallback was blocked by browser */}
+              {engine.photoPickerSuggested && engine.draft.mediaBlobs.length < MAX_MEDIA_ITEMS && (
+                <div className="rounded-xl bg-surface-low/85 border border-outline-variant/75 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+                  <span className="font-friendly text-xs text-on-surface-variant">
+                    Pick up to {MAX_MEDIA_ITEMS - engine.draft.mediaBlobs.length} photo
+                    {MAX_MEDIA_ITEMS - engine.draft.mediaBlobs.length === 1 ? '' : 's'} from your device:
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        engine.clearPhotoPickerSuggestion();
+                        triggerPhotoPicker();
+                      }}
+                      className="min-h-[32px] px-3 rounded-lg bg-meadow-green text-on-meadow-green font-playful text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      <span>Choose Photos</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={engine.clearPhotoPickerSuggestion}
+                      aria-label="Dismiss photo picker hint"
+                      className="min-w-[32px] min-h-[32px] rounded-lg flex items-center justify-center text-on-surface-variant cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Attached Media Thumbnails (0–3 enforced) */}
               {engine.draft.mediaBlobs.length > 0 && (
                 <div className="flex items-center gap-2 overflow-x-auto touch-pan-y pb-1">
@@ -664,27 +667,77 @@ export const CaptureScreen: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-outline-variant/60">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={triggerPhotoPicker}
-                    disabled={engine.draft.mediaBlobs.length >= MAX_MEDIA_ITEMS}
-                    className="min-h-[36px] px-3 rounded-lg bg-surface-low/90 border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 hover:bg-surface-container disabled:opacity-45 cursor-pointer"
-                  >
-                    <ImagePlus className="w-3.5 h-3.5" />
-                    <span>Photo</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => triggerCamera('photo')}
-                    disabled={engine.draft.mediaBlobs.length >= MAX_MEDIA_ITEMS}
-                    className="min-h-[36px] px-3 rounded-lg bg-surface-low/90 border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 hover:bg-surface-container disabled:opacity-45 cursor-pointer"
-                  >
-                    <Camera className="w-3.5 h-3.5" />
-                    <span>Camera</span>
-                  </button>
+              {/* Collapsible Secondary Controls (Format toggle, Camera, Quest selector) */}
+              {draftDetailsOpen && (
+                <div className="rounded-xl bg-surface-low/65 border border-outline-variant/60 p-2.5 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-1 p-0.5 rounded-lg bg-surface-low border border-outline-variant/60">
+                      <button
+                        type="button"
+                        onClick={() => engine.toggleDraftFormat('text')}
+                        className={`min-h-[30px] px-2.5 rounded-md font-friendly text-xs font-semibold transition-colors duration-150 cursor-pointer ${
+                          engine.draft.format === 'text'
+                            ? 'bg-cream-card text-ink-black shadow-xs'
+                            : 'text-on-surface-variant hover:text-ink-black'
+                        }`}
+                      >
+                        Text entry
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => engine.toggleDraftFormat('voice')}
+                        className={`min-h-[30px] px-2.5 rounded-md font-friendly text-xs font-semibold transition-colors duration-150 cursor-pointer ${
+                          engine.draft.format === 'voice'
+                            ? 'bg-cream-card text-ink-black shadow-xs'
+                            : 'text-on-surface-variant hover:text-ink-black'
+                        }`}
+                      >
+                        Voice memory
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => triggerCamera('photo')}
+                      disabled={engine.draft.mediaBlobs.length >= MAX_MEDIA_ITEMS}
+                      className="min-h-[32px] px-3 rounded-lg bg-cream-card border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 hover:bg-surface-container disabled:opacity-45 cursor-pointer"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>Camera</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <label htmlFor="draft-milestone-select" className="font-playful text-xs font-semibold text-on-surface-variant">
+                      Quest:
+                    </label>
+                    <select
+                      id="draft-milestone-select"
+                      value={engine.draft.milestoneId ?? ''}
+                      onChange={(e) => engine.updateDraftMilestone(e.target.value || undefined)}
+                      className="flex-1 min-w-[180px] min-h-[34px] rounded-lg border border-outline-variant/85 bg-surface-lowest px-2.5 font-friendly text-xs font-semibold text-ink-black focus:outline-none focus:border-meadow-green"
+                    >
+                      <option value="">General daily moment (no quest)</option>
+                      {MILESTONE_CATALOG.map((q) => (
+                        <option key={q.id} value={q.id}>
+                          Quest {q.code}: {q.title} ({q.avgWindowLabel})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-outline-variant/60">
+                <button
+                  type="button"
+                  onClick={triggerPhotoPicker}
+                  disabled={engine.draft.mediaBlobs.length >= MAX_MEDIA_ITEMS}
+                  className="min-h-[36px] px-3 rounded-lg bg-surface-low/90 border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 hover:bg-surface-container disabled:opacity-45 cursor-pointer"
+                >
+                  <ImagePlus className="w-3.5 h-3.5" />
+                  <span>Add Photo</span>
+                </button>
 
                 <div className="flex items-center gap-1.5">
                   <button
@@ -701,7 +754,7 @@ export const CaptureScreen: React.FC = () => {
                     className="min-h-[36px] px-4 rounded-lg bg-meadow-green text-on-meadow-green font-playful text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-95 cursor-pointer"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    <span>Save Entry</span>
+                    <span>Save</span>
                   </button>
                 </div>
               </div>
@@ -853,6 +906,32 @@ export const CaptureScreen: React.FC = () => {
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
+                {engine.lastSavedEntry && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!engine.lastSavedEntry) return;
+                      void shareMemoryWithFamily(engine.lastSavedEntry, profile).then((res) => {
+                        if (res.method === 'copied') {
+                          pushToast({
+                            title: 'Copied keepsake note',
+                            subtitle: 'Ready to paste in WhatsApp or Messages.',
+                            tone: 'meadow',
+                          });
+                        } else if (res.method === 'shared') {
+                          pushToast({
+                            title: 'Shared with family',
+                            tone: 'meadow',
+                          });
+                        }
+                      });
+                    }}
+                    className="min-h-[44px] px-4 rounded-xl bg-meadow-light border border-meadow-green/40 font-playful text-xs font-bold text-meadow-green inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Share with Family</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setScreen('passport')}
@@ -919,6 +998,64 @@ export const CaptureScreen: React.FC = () => {
                 >
                   <X className="w-4 h-4" />
                 </button>
+              </div>
+            </div>
+
+            {/* Hands-Free Controls (Voice Wake & Gallery Folder) */}
+            <div className="px-3 py-3 border-b border-outline-variant bg-surface-low/50 flex flex-col gap-2">
+              <p className="px-1 font-playful text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+                Hands-Free Controls
+              </p>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => void engine.toggleHandsFree()}
+                  className={`w-full min-h-[42px] px-3.5 rounded-xl border flex items-center gap-2.5 font-playful text-xs font-bold cursor-pointer transition-colors ${
+                    engine.handsFreeEnabled
+                      ? 'bg-meadow-light border-meadow-green text-meadow-green shadow-xs'
+                      : 'bg-cream-card border-outline-variant text-ink-black hover:bg-surface-lowest'
+                  }`}
+                  title={
+                    engine.handsFreeEnabled
+                      ? 'Hands-free wake-up ("Hey Jaya") is ON'
+                      : 'Turn on automatic voice wake-up ("Hey Jaya")'
+                  }
+                >
+                  <Mic className={`w-4 h-4 shrink-0 ${engine.handsFreeEnabled ? 'animate-pulse text-meadow-green' : ''}`} />
+                  <span className="flex-1 text-left">
+                    {engine.handsFreeEnabled ? 'Jaya · Listening' : 'Enable Voice Wake'}
+                  </span>
+                  <span className="font-friendly text-[11px] font-semibold opacity-75">
+                    {engine.handsFreeEnabled ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+
+                {gallerySupported && (
+                  <button
+                    type="button"
+                    onClick={() => void connectGallery()}
+                    className={`w-full min-h-[42px] px-3.5 rounded-xl border flex items-center gap-2.5 font-playful text-xs font-bold cursor-pointer transition-colors ${
+                      galleryConnected
+                        ? 'bg-cream-card border-meadow-green/50 text-meadow-green shadow-xs'
+                        : galleryPermissionState === 'prompt'
+                          ? 'bg-sun-gold-light/85 border-sun-gold/60 text-on-sun-gold shadow-xs'
+                          : 'bg-cream-card border-outline-variant text-ink-black hover:bg-surface-lowest'
+                    }`}
+                    title="Connect a photos folder so Jaya can attach latest photos hands-free"
+                  >
+                    <FolderOpen className="w-4 h-4 shrink-0" />
+                    <span className="flex-1 text-left truncate">
+                      {galleryConnected
+                        ? `Gallery: ${galleryFolderName || 'Photos'}`
+                        : galleryPermissionState === 'prompt'
+                          ? `Resume: ${galleryFolderName || 'Photos'}`
+                          : 'Connect Gallery'}
+                    </span>
+                    <span className="font-friendly text-[11px] font-semibold opacity-75 shrink-0">
+                      {galleryConnected ? 'Ready' : galleryPermissionState === 'prompt' ? 'Tap' : 'Setup'}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
 

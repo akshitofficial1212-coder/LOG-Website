@@ -12,6 +12,24 @@ A private, voice-guided child journal that stays on your device. Speak a moment 
 - **Yearly Passport:** A page-flipping year-in-review booklet displaying your saved photos, milestone stamps, age reflections, and voice memories.
 - **Private & Local-First:** Notes, photos (up to 3 per memory), voice clips, and daily chats live strictly in your browser's `IndexedDB` and `localStorage`.
 
+## Supported Languages (11)
+
+All 11 languages support speech recognition, voice playback, backend validation, and automatic script font loading:
+
+| # | Language | Native Name | Code |
+| - | -------- | ----------- | ---- |
+| 1 | English (India) | English (India) | `en-IN` |
+| 2 | Hindi | हिन्दी | `hi-IN` |
+| 3 | Bengali | বাংলা | `bn-IN` |
+| 4 | Tamil | தமிழ் | `ta-IN` |
+| 5 | Telugu | తెలుగు | `te-IN` |
+| 6 | Kannada | ಕನ್ನಡ | `kn-IN` |
+| 7 | Malayalam | മലയാളം | `ml-IN` |
+| 8 | Marathi | मराठी | `mr-IN` |
+| 9 | Gujarati | ગુજરાતી | `gu-IN` |
+| 10 | Punjabi | ਪੰਜਾਬੀ | `pa-IN` |
+| 11 | Odia | ଓଡ଼ିଆ | `od-IN` |
+
 ## How It's Built
 
 ```text

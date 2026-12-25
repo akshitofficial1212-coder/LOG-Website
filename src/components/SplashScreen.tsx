@@ -1,23 +1,23 @@
 import React, { useEffect } from 'react';
 import { useLog } from '../context/LogContext';
 
-const SPLASH_DURATION_MS = 2400;
+const SPLASH_DURATION_MS = 900;
 
 export const SplashScreen: React.FC = () => {
-  const { setScreen, profile, theme, markIstGreetingSeen } = useLog();
+  const { setScreen, theme, markIstGreetingSeen } = useLog();
 
   const handleEnterApp = () => {
     markIstGreetingSeen();
-    setScreen(profile.hasCompletedProfileSetup ? 'quests' : 'profile');
+    setScreen('capture');
   };
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       markIstGreetingSeen();
-      setScreen(profile.hasCompletedProfileSetup ? 'quests' : 'profile');
+      setScreen('capture');
     }, SPLASH_DURATION_MS);
     return () => window.clearTimeout(timer);
-  }, [markIstGreetingSeen, profile.hasCompletedProfileSetup, setScreen]);
+  }, [markIstGreetingSeen, setScreen]);
 
   const isDark = theme === 'dark' || theme === 'starry';
 
@@ -111,7 +111,7 @@ export const SplashScreen: React.FC = () => {
                 onClick={handleEnterApp}
                 className="min-h-[44px] w-full max-w-xs px-6 py-2 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-base font-bold inline-flex items-center justify-center gap-2 shadow-sm hover-lift hover:opacity-95 transition-opacity duration-150 cursor-pointer whitespace-nowrap"
               >
-                <span>Open Quest Map</span>
+                <span>Start Capturing</span>
               </button>
             </div>
           </div>

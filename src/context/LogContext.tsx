@@ -1,5 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { getMilestoneById } from '../data/milestones';
+import {
+  connectGalleryFolder,
+  getConnectedGalleryStatus,
+  isGalleryFolderSupported,
+  type GalleryPermissionState,
+} from '../lib/galleryScanner';
 import { calculateAgeMonths } from '../lib/guardrails';
 import { checkSarvamStatus } from '../lib/sarvam';
 import { getIstThemeInfo, type AppThemeMode, type IstThemeInfo } from '../lib/istTheme';
@@ -76,6 +82,11 @@ interface LogContextValue {
   consumeVoiceTrigger: () => void;
   triggerPhotoPicker: () => void;
   triggerCamera: (mediaType?: 'photo' | 'video') => void;
+  gallerySupported: boolean;
+  galleryConnected: boolean;
+  galleryPermissionState: GalleryPermissionState;
+  galleryFolderName: string | null;
+  connectGallery: () => Promise<void>;
   setExternalAudioPlaying: (playing: boolean) => void;
   jayaEngine: JayaVoiceEngineReturn;
 }
@@ -96,6 +107,10 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [hasSeenIstGreeting, setHasSeenIstGreeting] = useState(false);
   const [jayaListening, setJayaListening] = useState(false);
   const [pendingVoiceTrigger, setPendingVoiceTrigger] = useState(false);
+  const [gallerySupported] = useState(() => isGalleryFolderSupported());
+  const [galleryConnected, setGalleryConnected] = useState(false);
+  const [galleryPermissionState, setGalleryPermissionState] = useState<GalleryPermissionState>('none');
+  const [galleryFolderName, setGalleryFolderName] = useState<string | null>(null);
   const theme: AppThemeMode = themeOverride === 'auto' ? istInfo.theme : themeOverride;
 
   const setThemeOverride = useCallback((mode: ThemeOverride) => {
@@ -104,6 +119,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const commitEntryRef = useRef<any>(null);
+  const removeEntryRef = useRef<(id: string) => Promise<void>>(async () => {});
   const galleryRef = useRef<HTMLInputElement | null>(null);
   const cameraPhotoRef = useRef<HTMLInputElement | null>(null);
   const cameraVideoRef = useRef<HTMLInputElement | null>(null);
@@ -121,7 +137,10 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const jayaEngine = useJayaVoiceEngine({
     profile,
     progressMap,
+    entries,
     onCommitEntry: (input) => (commitEntryRef.current ? commitEntryRef.current(input) : Promise.reject(new Error('Not initialized'))),
+    onDeleteEntry: (id) => removeEntryRef.current(id),
+    onNavigate: setScreen,
     onRequestPhotoPicker: triggerPhotoPicker,
     onRequestCamera: (type) => triggerCamera(type),
     onNotice: (message, tone = 'meadow') => pushToast({ title: message, tone }),
@@ -204,7 +223,14 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // IndexedDB unavailable or empty
       });
     void checkSarvamStatus().then(setSarvamConfigured);
-  }, []);
+    if (gallerySupported) {
+      void getConnectedGalleryStatus().then((status) => {
+        setGalleryConnected(status.connected);
+        setGalleryPermissionState(status.permissionState);
+        setGalleryFolderName(status.folderName);
+      });
+    }
+  }, [gallerySupported]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -368,6 +394,37 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [pushToast],
   );
 
+  useEffect(() => {
+    removeEntryRef.current = removeEntry;
+  }, [removeEntry]);
+
+  const connectGallery = useCallback(async () => {
+    const res = await connectGalleryFolder();
+    if (res.connected) {
+      setGalleryConnected(true);
+      setGalleryPermissionState('granted');
+      setGalleryFolderName(res.folderName);
+      pushToast({
+        title: `Gallery connected: ${res.folderName || 'Photos'}`,
+        subtitle: 'You can now ask Jaya to attach photos hands-free.',
+        tone: 'meadow',
+      });
+    } else if (res.blockedInIframe) {
+      pushToast({
+        title: 'Embedded preview restricts folder access',
+        subtitle: 'Opening the standard photo picker instead—or open LOG in its own tab to connect a folder.',
+        tone: 'gold',
+      });
+      triggerPhotoPicker();
+    } else if (!res.cancelled) {
+      pushToast({
+        title: 'Could not connect gallery folder',
+        subtitle: 'Try selecting a photos folder or use the Add Photo button.',
+        tone: 'coral',
+      });
+    }
+  }, [pushToast, triggerPhotoPicker]);
+
   const toggleSideQuest = useCallback(
     async (questId: string, sideQuestId: string) => {
       const existing = progressMapRef.current[questId];
@@ -490,6 +547,11 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       consumeVoiceTrigger,
       triggerPhotoPicker,
       triggerCamera,
+      gallerySupported,
+      galleryConnected,
+      galleryPermissionState,
+      galleryFolderName,
+      connectGallery,
       setExternalAudioPlaying: jayaEngine.setExternalAudioPlaying,
       jayaEngine,
     }),
@@ -526,6 +588,11 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       consumeVoiceTrigger,
       triggerPhotoPicker,
       triggerCamera,
+      gallerySupported,
+      galleryConnected,
+      galleryPermissionState,
+      galleryFolderName,
+      connectGallery,
       jayaEngine,
     ],
   );

@@ -4,16 +4,17 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  ImageDown,
   Minus,
   Play,
   Plus,
   RotateCcw,
+  Share2,
   X,
 } from 'lucide-react';
 import { useLog } from '../context/LogContext';
-import { exportPassportKeepsakePng } from '../lib/passportCanvasExport';
 import { computePassportYearStats, type PassportMediaCard } from '../lib/passportMetrics';
+import { shareCardNoteWithFamily } from '../lib/shareMoment';
+import { generatePhotoPostcardBlob } from '../lib/postcardGenerator';
 import { CuttingMatBackdrop, LeafShadowOverlay } from './passport/CuttingMatBackdrop';
 import { BarcodeGraphic } from './passport/PassportArt';
 import {
@@ -71,7 +72,6 @@ export const PassportScreen: React.FC = () => {
   }));
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [isExportingPng, setIsExportingPng] = useState(false);
 
   // Gesture refs
   const touchStartRef = useRef<{ x: number; y: number; blocked: boolean } | null>(null);
@@ -273,28 +273,6 @@ export const PassportScreen: React.FC = () => {
     wallOpen,
     zoom,
   ]);
-
-  const handleExportPng = async () => {
-    if (isExportingPng) return;
-    setIsExportingPng(true);
-    try {
-      const outcome = await exportPassportKeepsakePng(stats, theme);
-      pushToast({
-        title:
-          outcome === 'shared'
-            ? 'Keepsake page shared!'
-            : `${stats.childName}'s ${stats.selectedYear} keepsake card downloaded!`,
-        tone: 'meadow',
-      });
-    } catch {
-      pushToast({
-        title: 'Could not save keepsake image on this device.',
-        tone: 'coral',
-      });
-    } finally {
-      setIsExportingPng(false);
-    }
-  };
 
   const handlePrintBooklet = () => {
     try {
@@ -542,7 +520,7 @@ export const PassportScreen: React.FC = () => {
 
         {/* Safe-area Top HUD: Back, Year Switcher, Zoom Pill & Export Actions */}
         <header className="safe-top-bar fixed top-0 left-0 right-0 z-50 px-3 sm:px-5 pb-2 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-          {/* Left: Back + Year Pills */}
+          {/* Left: Back */}
           <div className="flex items-center gap-2 pointer-events-auto">
             <button
               type="button"
@@ -553,34 +531,6 @@ export const PassportScreen: React.FC = () => {
               <ArrowLeft className="w-4 h-4" />
               <span className="hidden sm:inline bp-font-sans text-xs font-bold">Quest Map</span>
             </button>
-
-            {availableYears.length > 0 && (
-              <div
-                className="flex items-center gap-1 rounded-full bg-black/35 backdrop-blur-md border border-white/15 p-1"
-                role="tablist"
-                aria-label="Passport year"
-              >
-                {availableYears.map((yr) => {
-                  const active = yr === selectedYear;
-                  return (
-                    <button
-                      key={yr}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setSelectedYear(yr)}
-                      className={`min-h-[36px] px-3 rounded-full bp-font-mono text-xs font-medium tabular-nums transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#F4CE54] text-[#17281e]'
-                          : 'text-white/80 hover:text-white hover:bg-white/10'
-                      }`}
-                    >
-                      {yr}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </div>
 
           {/* Right: Floating Zoom Pill + PNG & PDF Exports */}
@@ -620,19 +570,6 @@ export const PassportScreen: React.FC = () => {
                 <Plus className="w-3.5 h-3.5" />
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={handleExportPng}
-              disabled={isExportingPng}
-              aria-label="Save Keepsake Card PNG"
-              className="min-h-[44px] px-3.5 rounded-full bg-black/35 hover:bg-black/50 text-[#FFFDF8] flex items-center gap-1.5 backdrop-blur-md border border-white/15 bp-font-sans text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
-            >
-              <ImageDown className="w-4 h-4 text-[#F4CE54]" />
-              <span className="hidden md:inline">
-                {isExportingPng ? 'Saving…' : 'Save Page'}
-              </span>
-            </button>
 
             <button
               type="button"
@@ -819,7 +756,7 @@ export const PassportScreen: React.FC = () => {
 
         <LeafShadowOverlay />
 
-        {/* Quiet edge flip chevrons + bottom page indicator */}
+        {/* Quiet edge flip chevrons */}
         {spreadIndex > 0 && (
           <button
             type="button"
@@ -840,16 +777,6 @@ export const PassportScreen: React.FC = () => {
             <ChevronRight className="w-5 h-5" />
           </button>
         )}
-
-        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
-          <div className="px-3.5 py-1.5 rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-[#FFFDF8]/90 bp-font-mono text-[11px] tabular-nums">
-            {isClosedFront
-              ? 'COVER'
-              : isClosedBack
-                ? 'BACK COVER'
-                : `SPREAD 0${spreadIndex} / 07`}
-          </div>
-        </div>
 
         {/* Lightbox Modal when clicking any Polaroid Memory Card on Spread 02 */}
         {selectedCard && (
@@ -912,13 +839,89 @@ export const PassportScreen: React.FC = () => {
                 <p className="bp-font-serif text-[16px] leading-snug text-[#403d37] mt-2">
                   {selectedCard.caption}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCard(null)}
-                  className="mt-4 w-full min-h-[44px] bg-[#1B6B42] hover:bg-[#145333] text-[#FFFDF8] bp-font-sans text-sm font-bold rounded-lg cursor-pointer transition-colors"
-                >
-                  Back to Passport
-                </button>
+                <div className="mt-4 flex flex-col sm:flex-row items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void shareCardNoteWithFamily(
+                        `${selectedCard.title} (${selectedCard.dateLabel})`,
+                        selectedCard.caption,
+                        selectedCard.mediaBlob,
+                        selectedCard.mediaKind,
+                      ).then((res) => {
+                        if (res.method === 'copied') {
+                          pushToast({
+                            title: 'Copied keepsake note',
+                            subtitle: 'Ready to share with family.',
+                            tone: 'meadow',
+                          });
+                        } else if (res.method === 'shared') {
+                          pushToast({ title: 'Shared with family', tone: 'meadow' });
+                        }
+                      });
+                    }}
+                    className="w-full sm:flex-1 min-h-[44px] px-3 bg-[#e6f0ea] hover:bg-[#d8e8df] text-[#1B6B42] bp-font-sans text-sm font-bold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    <span>Share</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void (async () => {
+                        pushToast({ title: 'Generating Postcard...', tone: 'gold' });
+                        const blob = await generatePhotoPostcardBlob(
+                          {
+                            id: selectedCard.id,
+                            format: selectedCard.format,
+                            transcript: selectedCard.caption,
+                            mediaBlobs: selectedCard.mediaBlob ? [selectedCard.mediaBlob] : [],
+                            mediaTypes: selectedCard.mediaBlob && selectedCard.mediaKind ? [selectedCard.mediaKind] : [],
+                            createdAt: selectedCard.dateLabel,
+                            year: selectedYear,
+                          },
+                          profile,
+                          cardMediaUrl,
+                        );
+                        if (!blob) {
+                          pushToast({ title: 'Postcard error', tone: 'coral' });
+                          return;
+                        }
+                        const file = new File([blob], `${profile.childName}-postcard.png`, { type: 'image/png' });
+                        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                          try {
+                            await navigator.share({
+                              files: [file],
+                              title: `${profile.childName} - Postcard`,
+                              text: selectedCard.caption,
+                            });
+                            pushToast({ title: 'Shared WhatsApp Postcard', tone: 'meadow' });
+                            return;
+                          } catch {
+                            // fallback
+                          }
+                        }
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `${profile.childName}-keepsake-postcard.png`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        pushToast({ title: 'Postcard ready', subtitle: 'Saved for WhatsApp sharing!', tone: 'meadow' });
+                      })();
+                    }}
+                    className="w-full sm:flex-1 min-h-[44px] px-3 bg-[#C9FD06] hover:bg-[#b8eb02] text-[#1C1B19] bp-font-sans text-sm font-bold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+                  >
+                    <span>💬 WhatsApp Postcard</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCard(null)}
+                    className="w-full sm:w-auto min-h-[44px] px-4 bg-[#1B6B42] hover:bg-[#145333] text-[#FFFDF8] bp-font-sans text-sm font-bold rounded-lg cursor-pointer transition-colors"
+                  >
+                    Back
+                  </button>
+                </div>
               </div>
             </div>
           </div>

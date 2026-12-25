@@ -336,6 +336,29 @@ export const Spread01Right: React.FC<SpreadCommonProps> = ({
           ))}
         </div>
 
+        {/* Dynamic Photo-Earned Travel Stamps */}
+        {stats.photoCount > 0 && (
+          <div className="mt-4 flex items-center gap-2 flex-wrap max-w-[385px]">
+            <div className="px-2.5 py-1 rounded-full bg-[#1B6B42]/10 border border-[#1B6B42]/30 bp-font-mono text-[9px] text-[#1B6B42] font-bold tracking-wider">
+              ✨ {stats.photoCount} PHOTO {stats.photoCount === 1 ? 'STAMP' : 'STAMPS'}
+            </div>
+            {Array.from({ length: Math.min(8, stats.photoCount) }).map((_, i) => (
+              <div
+                key={i}
+                className="w-6 h-6 rounded-full bg-[#F4CE54] border border-[#a87c1e] shadow-xs flex items-center justify-center text-[10px] font-bold text-[#3d2d07] animate-pop-in"
+                title={`Photo Merit Stamp #${i + 1}`}
+              >
+                ★
+              </div>
+            ))}
+            {stats.photoCount > 8 && (
+              <span className="bp-font-mono text-[9px] font-bold text-[#1B6B42]">
+                +{stats.photoCount - 8} more
+              </span>
+            )}
+          </div>
+        )}
+
         <VerticalDotLogStamp className="absolute right-[18px] top-[76px]" />
       </div>
 

@@ -1,12 +1,43 @@
 import { calculateAgeMonths, matchMilestoneFromText } from './guardrails';
 import type {
+  AppScreen,
   DialogueTurn,
   DraftEntry,
   EntryFormat,
   FamilyProfile,
   JayaReasoningResult,
   JayaToolCall,
+  JayaToolName,
+  JournalEntry,
 } from '../types/log';
+
+const ALLOWED_JAYA_TOOLS = new Set<JayaToolName>([
+  'create_entry',
+  'save_entry',
+  'discard_draft',
+  'delete_entry',
+  'list_recent_entries',
+  'navigate_to',
+  'scan_and_attach_gallery_photo',
+  'request_photo_picker',
+  'request_camera',
+  'request_voice_recorder',
+]);
+
+function buildRecentEntriesSummary(entries: JournalEntry[]): string {
+  if (!entries || entries.length === 0) return '';
+  return entries
+    .slice(0, 4)
+    .map((e, idx) => {
+      const dateStr = new Date(e.createdAt).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+      });
+      const snippet = e.transcript.replace(/\s+/g, ' ').trim().slice(0, 90);
+      return `${idx + 1}. [${dateStr}, ${e.format}] ${snippet}`;
+    })
+    .join(' | ');
+}
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -91,23 +122,98 @@ function runLocalDialogueFallback(
   userText: string,
   profile: FamilyProfile,
   currentDraft: DraftEntry | null,
+  recentEntries: JournalEntry[] = [],
 ): JayaReasoningResult {
   const lower = userText.toLowerCase().trim();
   const baby = profile.childName.trim() || 'your little one';
 
-  if (/\b(save\s+it\s+as\s+is|save\s+as\s+is|looks\s+good|just\s+save|save\s+now|that'?s\s+all)\b/.test(lower)) {
+  if (/\b(discard|cancel|clear|drop|forget)\b.*\b(draft|entry|note|memory|this)\b|\bnever\s*mind\b/.test(lower)) {
     if (currentDraft) {
+      return {
+        reply: 'Draft discarded. Say Hey Jaya whenever you want to capture another moment.',
+        toolCalls: [{ name: 'discard_draft', args: { reason: 'Parent discarded the draft.' } }],
+        usedFallback: true,
+      };
+    }
+    return {
+      reply: 'There is no active draft right now.',
+      toolCalls: [],
+      usedFallback: true,
+    };
+  }
+
+  if (
+    /\b(delete|remove|erase)\b.*\b(entry|memory|moment|recording|last|latest)\b|\bundo\b.*\b(last|latest|save|entry|memory)\b/.test(
+      lower,
+    )
+  ) {
+    const keywordMatch = lower.match(/\b(?:about|with|for)\s+(.+)$/i);
+    const keyword = keywordMatch?.[1]?.trim();
+    const isLatest = !keyword || /\b(last|latest|recent|most recent)\b/.test(lower);
+    return {
+      reply: isLatest
+        ? 'Removing your most recent saved entry from this device.'
+        : `Looking for the saved entry matching "${keyword}" to remove it.`,
+      toolCalls: [
+        {
+          name: 'delete_entry',
+          args: {
+            target: isLatest ? 'latest' : 'by_keyword',
+            keyword: isLatest ? undefined : keyword,
+          },
+        },
+      ],
+      usedFallback: true,
+    };
+  }
+
+  if (
+    /\b(list|show|read|what\s+did\s+i|tell\s+me)\b.*\b(recent|last|latest)\b.*\b(entries|memories|moments|logs|notes)\b|\brecent\s+(entries|memories|moments)\b/.test(
+      lower,
+    )
+  ) {
+    const countMatch = lower.match(/\b([1-5])\b/);
+    const limit = countMatch ? Number(countMatch[1]) : 3;
+    const reply =
+      recentEntries.length > 0
+        ? `Here are your latest ${Math.min(limit, recentEntries.length)} memories.`
+        : 'You have not saved any memories yet.';
+    return {
+      reply,
+      toolCalls: [{ name: 'list_recent_entries', args: { limit } }],
+      usedFallback: true,
+    };
+  }
+
+  if (
+    /\b(go\s+to|open|show|switch\s+to|view)\b.*\b(quest\s*map|quests|map|passport|yearly\s*passport|family\s*setup|family\s*profile|profile|setup|capture)\b/.test(
+      lower,
+    )
+  ) {
+    let targetScreen: AppScreen = 'quests';
+    if (/\bpassport\b/.test(lower)) targetScreen = 'passport';
+    else if (/\b(profile|setup)\b/.test(lower)) targetScreen = 'profile';
+    else if (/\bcapture\b/.test(lower)) targetScreen = 'capture';
+    return {
+      reply: `Opening ${targetScreen === 'quests' ? 'Quest Map' : targetScreen}.`,
+      toolCalls: [{ name: 'navigate_to', args: { screen: targetScreen } }],
+      usedFallback: true,
+    };
+  }
+
+  if (/\b(save\s+it\s+as\s+is|save\s+as\s+is|looks\s+good|just\s+save|save\s+now|save\s+it|save\s+draft|save\s+entry|save\s+anyway|that'?s\s+all)\b/.test(lower)) {
+    if (currentDraft) {
+      const explicitStatus = /\bearly\s+bloomer\b/.test(lower)
+        ? 'overridden'
+        : /\bfamily\s+note\b/.test(lower)
+          ? 'unverified_note'
+          : undefined;
       return {
         reply: `Got it, saving your ${currentDraft.format} memory into ${baby}'s passport now.`,
         toolCalls: [
           {
-            name: 'create_entry',
-            args: {
-              format: currentDraft.format,
-              transcript: currentDraft.transcript,
-              follow_up_needed: false,
-              milestone_id: currentDraft.milestoneId,
-            },
+            name: 'save_entry',
+            args: explicitStatus ? { status: explicitStatus } : {},
           },
         ],
         usedFallback: true,
@@ -120,10 +226,43 @@ function runLocalDialogueFallback(
     };
   }
 
-  if (/\b(open|pick|choose|attach|add)\b.*\b(photo|picture|image|gallery)\b/.test(lower)) {
+  if (/\b(open|pick|choose|attach|add|find|grab|scan)\b.*\b(photo|photos|picture|pictures|image|images|gallery)\b/.test(lower)) {
+    if (/\b(choose\s+manually|open\s+picker|browse\s+files)\b/.test(lower)) {
+      return {
+        reply: 'Opening your gallery. You can pick up to three photos or short videos.',
+        toolCalls: [{ name: 'request_photo_picker', args: { reason: 'Parent asked to pick photos.' } }],
+        usedFallback: true,
+      };
+    }
+    const countMatch = lower.match(/\b([1-3]|two|three)\b/);
+    const count =
+      countMatch?.[1] === 'two'
+        ? 2
+        : countMatch?.[1] === 'three'
+          ? 3
+          : countMatch
+            ? Number(countMatch[1])
+            : 1;
+    const pickLatest = /\b(latest|last|newest|recent)\b/.test(lower) || count >= 1;
+    const queryMatch = lower.match(/\b(?:of|named|called|about)\s+([a-z0-9\s-]{2,30})$/i);
+    const rawQuery = queryMatch?.[1]?.trim();
+    const query =
+      rawQuery && !/^(today|now|gallery|phone|device|latest|recent)$/i.test(rawQuery)
+        ? rawQuery
+        : undefined;
+
     return {
-      reply: 'Opening your gallery. You can pick up to three photos or short videos.',
-      toolCalls: [{ name: 'request_photo_picker', args: { reason: 'Parent asked to attach a photo.' } }],
+      reply: 'Scanning your connected gallery for that photo now.',
+      toolCalls: [
+        {
+          name: 'scan_and_attach_gallery_photo',
+          args: {
+            pick_latest: pickLatest,
+            count,
+            query,
+          },
+        },
+      ],
       usedFallback: true,
     };
   }
@@ -141,16 +280,19 @@ function runLocalDialogueFallback(
   const cleaned = cleanCommandPrefix(userText);
   const matchedMilestoneId = matchMilestoneFromText(cleaned || userText) ?? currentDraft?.milestoneId;
 
-  const asksVoiceOnly =
+  const asksVoiceRecord =
     format === 'voice' &&
-    cleaned.length < 18 &&
+    (/\brecord\b/.test(lower) || cleaned.length < 18) &&
     !currentDraft?.audioBlob;
 
-  if (asksVoiceOnly) {
+  if (asksVoiceRecord) {
     return {
-      reply: `Ready whenever you are. Record your voice memory for ${baby} below.`,
+      reply: `Starting your voice memory recording for ${baby} now. Say "stop recording" when you're done.`,
       toolCalls: [
-        { name: 'request_voice_recorder', args: { reason: 'Parent requested a saved voice memory.' } },
+        {
+          name: 'request_voice_recorder',
+          args: { reason: 'Parent requested a saved voice memory.', auto_start: true },
+        },
         {
           name: 'create_entry',
           args: {
@@ -224,6 +366,7 @@ export async function runJayaReasoning(
   turns: DialogueTurn[],
   profile: FamilyProfile,
   currentDraft: DraftEntry | null,
+  recentEntries: JournalEntry[] = [],
 ): Promise<JayaReasoningResult> {
   const latestUserText = [...turns].reverse().find((t) => t.role === 'user')?.text ?? '';
   if (!latestUserText.trim()) {
@@ -236,6 +379,7 @@ export async function runJayaReasoning(
 
   try {
     const ageMonths = calculateAgeMonths(profile.dob);
+    const recentEntriesSummary = buildRecentEntriesSummary(recentEntries);
     const res = await fetch('/api/sarvam/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -246,12 +390,13 @@ export async function runJayaReasoning(
         childAgeMonths: ageMonths,
         currentDraftText: currentDraft?.transcript ?? '',
         currentDraftFormat: currentDraft?.format ?? 'text',
+        recentEntriesSummary,
         languageCode: profile.languageCode || 'en-IN',
       }),
     });
 
     if (!res.ok) {
-      return runLocalDialogueFallback(latestUserText, profile, currentDraft);
+      return runLocalDialogueFallback(latestUserText, profile, currentDraft, recentEntries);
     }
 
     const data = (await res.json()) as {
@@ -270,13 +415,8 @@ export async function runJayaReasoning(
     const parsedToolCalls: JayaToolCall[] = [];
 
     for (const tc of rawToolCalls) {
-      const fnName = tc.function?.name;
-      if (
-        fnName !== 'create_entry' &&
-        fnName !== 'request_photo_picker' &&
-        fnName !== 'request_camera' &&
-        fnName !== 'request_voice_recorder'
-      ) {
+      const fnName = tc.function?.name as JayaToolName | undefined;
+      if (!fnName || !ALLOWED_JAYA_TOOLS.has(fnName)) {
         continue;
       }
       let args: JayaToolCall['args'] = {};
@@ -292,7 +432,7 @@ export async function runJayaReasoning(
 
     const rawContent = typeof message?.content === 'string' ? message.content.trim() : '';
     if (!rawContent && parsedToolCalls.length === 0) {
-      return runLocalDialogueFallback(latestUserText, profile, currentDraft);
+      return runLocalDialogueFallback(latestUserText, profile, currentDraft, recentEntries);
     }
 
     const replyText =
@@ -300,7 +440,9 @@ export async function runJayaReasoning(
         ? rawContent
         : parsedToolCalls.some((t) => t.name === 'create_entry')
           ? 'Got it, I updated your draft. Would you like to add a photo or save it?'
-          : 'Tell me one small detail about that moment.';
+          : parsedToolCalls.some((t) => t.name === 'request_voice_recorder')
+            ? 'Starting your voice memory recording now.'
+            : 'Done.';
 
     return {
       reply: replyText,
@@ -308,7 +450,7 @@ export async function runJayaReasoning(
       usedFallback: false,
     };
   } catch {
-    return runLocalDialogueFallback(latestUserText, profile, currentDraft);
+    return runLocalDialogueFallback(latestUserText, profile, currentDraft, recentEntries);
   }
 }
 

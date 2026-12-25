@@ -45,10 +45,16 @@ Rules:
 - Ask only for essential missing details (1 short question). Let the user say "save it as is" anytime.
 - Keep every spoken reply to 1–2 short sentences.
 - If a parent mentions a milestone, include its matching milestone_id only if clear; never invent dates or ages.
-- Use \`create_entry\` to create/update the draft journal entry.
-- Use \`request_photo_picker\` to open the device gallery (max 3 photos).
+- Use \`create_entry\` to create or update the draft journal entry.
+- Use \`save_entry\` when the parent asks to save or confirm the active draft. Leave \`status\` omitted on normal saves; set \`status: "overridden"\` only if they confirm an Early Bloomer, or \`status: "unverified_note"\` for a Family Note.
+- Use \`discard_draft\` when the parent asks to cancel, clear, or discard the active draft.
+- Use \`delete_entry\` when the parent asks to delete a saved journal entry (latest or matching keyword).
+- Use \`list_recent_entries\` when the parent asks what they recently logged or wants recent entries read back.
+- Use \`navigate_to\` when the parent asks to switch screens ('quests', 'capture', 'passport', or 'profile').
+- Use \`scan_and_attach_gallery_photo\` for hands-free photo attachment. Set \`pick_latest: true\` and omit \`query\` unless the parent explicitly names a subject/filename keyword.
+- Use \`request_photo_picker\` only if the parent explicitly asks to browse/pick manually.
 - Use \`request_camera\` to open the camera for a photo or video.
-- Use \`request_voice_recorder\` when the user wants to record an audio memory.`;
+- Use \`request_voice_recorder\` with \`auto_start: true\` (paired with \`create_entry\` format='voice') when the parent asks to record a voice/audio memory.`;
 
 const JAYA_TOOLS = [
   {
@@ -62,7 +68,10 @@ const JAYA_TOOLS = [
           format: { type: 'string', enum: ['text', 'voice'] },
           transcript: { type: 'string', description: 'Cleaned journal entry text.' },
           follow_up_needed: { type: 'boolean', description: 'True if one short clarifying question helps.' },
-          milestone_id: { type: 'string', description: 'Optional matching quest ID across Acts I–X (e.g. q-2-1, q-3-2, q-6-1, q-7-1, q-8-2, q-9-1, q-10-2).' },
+          milestone_id: {
+            type: 'string',
+            description: 'Optional matching quest ID across Acts I–X (e.g. q-2-1, q-3-2, q-6-1, q-7-1, q-8-2, q-9-1, q-10-2).',
+          },
         },
         required: ['format', 'transcript', 'follow_up_needed'],
       },
@@ -71,8 +80,95 @@ const JAYA_TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'save_entry',
+      description: 'Commit and save the current draft entry to the local journal.',
+      parameters: {
+        type: 'object',
+        properties: {
+          status: {
+            type: 'string',
+            enum: ['verified', 'overridden', 'unverified_note'],
+            description: 'Verification status override if parent explicitly confirms early bloomer or family note.',
+          },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'discard_draft',
+      description: 'Discard the current unsaved draft entry.',
+      parameters: {
+        type: 'object',
+        properties: {
+          reason: { type: 'string' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'delete_entry',
+      description: 'Delete a previously saved entry (either the latest entry or one matching a keyword).',
+      parameters: {
+        type: 'object',
+        properties: {
+          target: { type: 'string', enum: ['latest', 'by_keyword'] },
+          keyword: { type: 'string', description: 'Keyword to match when target is by_keyword.' },
+        },
+        required: ['target'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'list_recent_entries',
+      description: 'Read back a brief summary of the parent’s most recent saved entries.',
+      parameters: {
+        type: 'object',
+        properties: {
+          limit: { type: 'number', description: 'Number of recent entries to summarize (1 to 5).' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'navigate_to',
+      description: 'Navigate to another screen in LOG.',
+      parameters: {
+        type: 'object',
+        properties: {
+          screen: { type: 'string', enum: ['quests', 'capture', 'passport', 'profile'] },
+        },
+        required: ['screen'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'scan_and_attach_gallery_photo',
+      description: 'Hands-free scan of the connected gallery folder to attach the latest or matching photos (max 3).',
+      parameters: {
+        type: 'object',
+        properties: {
+          pick_latest: { type: 'boolean', description: 'True to pick the most recent photos.' },
+          count: { type: 'number', description: 'How many photos to attach (1 to 3).' },
+          query: { type: 'string', description: 'Optional filename/folder filter tokens.' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'request_photo_picker',
-      description: 'Open the parent device gallery to attach photos or short videos (max 3 enforced by app).',
+      description: 'Open the parent device gallery picker manually (max 3 photos/videos enforced by app).',
       parameters: {
         type: 'object',
         properties: {
@@ -100,13 +196,14 @@ const JAYA_TOOLS = [
     type: 'function',
     function: {
       name: 'request_voice_recorder',
-      description: 'Open the voice recorder only when the parent explicitly asks to record an audio memory.',
+      description: 'Open and auto-start the voice memory recorder when the parent asks to record an audio memory.',
       parameters: {
         type: 'object',
         properties: {
           reason: { type: 'string' },
+          auto_start: { type: 'boolean', description: 'Always set true for hands-free voice recording.' },
         },
-        required: ['reason'],
+        required: ['reason', 'auto_start'],
       },
     },
   },
@@ -285,6 +382,10 @@ async function startServer() {
     const currentDraftText =
       typeof req.body?.currentDraftText === 'string' ? req.body.currentDraftText.slice(0, 800) : '';
     const currentDraftFormat = req.body?.currentDraftFormat === 'voice' ? 'voice' : 'text';
+    const recentEntriesSummary =
+      typeof req.body?.recentEntriesSummary === 'string'
+        ? req.body.recentEntriesSummary.trim().slice(0, 1200)
+        : '';
 
     const contextParts = [
       parentName ? `Parent name: ${parentName}.` : '',
@@ -293,6 +394,7 @@ async function startServer() {
       currentDraftText
         ? `Current draft (${currentDraftFormat}): "${currentDraftText}".`
         : 'No active draft yet.',
+      recentEntriesSummary ? `Recent saved entries: ${recentEntriesSummary}` : 'No saved entries yet.',
       `IMPORTANT LANGUAGE RULE: You MUST reply entirely in ${langName} (${languageCode}). Never reply in English if an Indian language is selected.`,
     ].filter(Boolean);
 

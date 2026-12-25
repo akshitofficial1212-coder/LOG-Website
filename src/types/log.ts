@@ -134,8 +134,20 @@ export interface ChatSession {
   updatedAt: string;
 }
 
+export type JayaToolName =
+  | 'create_entry'
+  | 'save_entry'
+  | 'discard_draft'
+  | 'delete_entry'
+  | 'list_recent_entries'
+  | 'navigate_to'
+  | 'scan_and_attach_gallery_photo'
+  | 'request_photo_picker'
+  | 'request_camera'
+  | 'request_voice_recorder';
+
 export interface JayaToolCall {
-  name: 'create_entry' | 'request_photo_picker' | 'request_camera' | 'request_voice_recorder';
+  name: JayaToolName;
   args: {
     format?: EntryFormat;
     transcript?: string;
@@ -143,6 +155,15 @@ export interface JayaToolCall {
     milestone_id?: string;
     reason?: string;
     media_type?: 'photo' | 'video';
+    status?: VerificationStatus;
+    target?: 'latest' | 'by_keyword';
+    keyword?: string;
+    limit?: number;
+    screen?: AppScreen;
+    pick_latest?: boolean;
+    count?: number;
+    query?: string;
+    auto_start?: boolean;
   };
 }
 
