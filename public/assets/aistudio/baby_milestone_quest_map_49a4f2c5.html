@@ -1,0 +1,507 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jyā (ज्या) — Baby Milestone Quest Map</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'neon-lime': '#B7E048',
+        'on-neon-lime': '#1C1B19',
+        'ink-black': '#1C1B19',
+        'on-ink-black': '#F6F2EA',
+        'cream-paper': '#F6F2EA',
+        'on-cream-paper': '#1C1B19',
+        'cutting-mat': '#2D5A43',
+        'on-cutting-mat': '#F6F2EA',
+        'light-primary': '#2D5A43',
+        'light-on-primary': '#F6F2EA',
+        'light-primary-container': '#DCE7E0',
+        'light-on-primary-container': '#162E22',
+        'light-secondary': '#1C1B19',
+        'light-on-secondary': '#F6F2EA',
+        'light-tertiary': '#2D5A43',
+        'light-on-tertiary': '#F6F2EA',
+        'light-surface': '#F6F2EA',
+        'light-surface-container-lowest': '#FAF7F2',
+        'light-surface-container-low': '#EFEAE0',
+        'light-surface-container': '#E7E1D5',
+        'light-surface-container-high': '#D8D1C4',
+        'light-on-surface': '#1C1B19',
+        'light-on-surface-variant': '#66625B',
+        'light-outline': '#66625B',
+        'light-outline-variant': '#D8D1C4',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'sky-pastel': '#E6F4FF',
+        'meadow-green': '#1B6B42',
+        'meadow-light': '#D9F2E4',
+        'on-meadow-green': '#FFFFFF',
+        'sun-gold': '#F59E0B',
+        'sun-gold-light': '#FEF3C7',
+        'on-sun-gold': '#451A03',
+        'coral-joy': '#C2410C',
+        'coral-light': '#FFEDD5',
+        'night-indigo': '#1E1B4B',
+        'night-surface': '#2E2A68',
+        'on-night': '#F8FAFC',
+        'lavender-soft': '#EDE9FE',
+        'lavender-ink': '#4C1D95',
+        'cream-card': '#FFFDF8',
+        'quest-white': '#FFFFFF',
+        'quest-cream': '#FAF7F0',
+        'quest-gold': '#F4CE54',
+        'quest-amber': '#D99B26',
+        'quest-teal': '#14746F',
+        'quest-mint': '#2DD4BF',
+        'quest-navy': '#1E325C',
+        'quest-slate': '#334155',
+        'quest-locked': '#CBD5E1',
+        'quest-locked-ink': '#64748B',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Yrsa"', 'sans-serif'],
+        'headline': ['"Yrsa"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+        'playful': ['"Fredoka"', 'sans-serif'],
+        'friendly': ['"Nunito"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'page-flip': '280ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'page-flip': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'page-flip': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .medallion-gold {
+      box-shadow: 0 6px 0 #D99B26, 0 12px 20px -4px rgba(30, 50, 92, 0.16);
+    }
+    .medallion-teal {
+      box-shadow: 0 6px 0 #0F5652, 0 0 0 8px rgba(45, 212, 191, 0.25), 0 14px 24px -4px rgba(20, 116, 111, 0.28);
+    }
+    .medallion-locked {
+      box-shadow: 0 5px 0 #94A3B8, 0 8px 16px -4px rgba(30, 50, 92, 0.1);
+    }
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.16); opacity: 0.2; }
+    }
+    .active-pulse {
+      animation: pulseRing 2.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-quest-white text-quest-navy antialiased">
+  <div class="min-h-[1024px] flex flex-col justify-between bg-quest-white" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 1. Top Floating Header Bar -->
+    
+
+    <!-- 2. Center Canvas: Blank #FFFFFF with S-Curved Em-Dash Track & Tactile Medallions -->
+    <main class="flex-1 px-gutter-xl py-gutter-lg bg-quest-white">
+      <div class="max-w-4xl mx-auto relative pb-section">
+
+        <!-- S-Curved Em-Dash Track SVG (Strictly Thick Rounded Dashed Lines — No Road, No Grass, No Sky) -->
+        <svg class="hidden md:block absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 800 1850" preserveAspectRatio="none" aria-hidden="true">
+          <!-- Upcoming Grey Em-Dash Track -->
+          <path d="M 400 70
+               C 590 120, 620 220, 400 290
+               C 180 360, 180 480, 400 550
+               C 620 620, 620 750, 400 830
+               C 180 910, 180 1050, 400 1130
+               C 620 1210, 620 1350, 400 1440
+               C 180 1530, 180 1660, 400 1760" fill="none" stroke="#CBD5E1" stroke-width="7" stroke-linecap="round" stroke-dasharray="22 18"></path>
+          <!-- Completed Gold Em-Dash Track (0 to 9 Months) -->
+          <path d="M 400 70
+               C 590 120, 620 220, 400 290
+               C 180 360, 180 480, 400 550
+               C 620 620, 620 750, 400 830" fill="none" stroke="#D99B26" stroke-width="7" stroke-linecap="round" stroke-dasharray="22 18"></path>
+        </svg>
+
+        <!-- Vertical Quest Stack -->
+        <div class="relative z-10 flex flex-col gap-section">
+
+          <!-- ACT I BANNER -->
+          <div class="flex justify-center">
+            
+          </div>
+
+          <!-- QUEST 1.1 (Completed · Right) -->
+          <div class="quest-node flex justify-end md:pr-24" data-domain="motor">
+            <button type="button" onclick="openQuestModal('q11')" class="group flex flex-col items-center gap-gutter-sm text-center">
+              <div class="relative w-20 h-20 rounded-full bg-quest-gold border-4 border-quest-white medallion-gold flex items-center justify-center transition-transform duration-state-change group-hover:scale-105">
+                <span class="material-symbols-outlined text-headline-lg text-quest-navy" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">sentiment_very_satisfied</span>
+                <span class="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-quest-teal text-quest-white border-2 border-quest-white flex items-center justify-center">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">check</span>
+                </span>
+              </div>
+              <span class="px-gutter-md py-gutter-xs rounded-full bg-quest-cream border border-quest-amber font-playful text-label-lg text-quest-navy shadow-sm" data-design-text-token="label-lg">Social Smile • 2m</span>
+            </button>
+          </div>
+
+          <!-- QUEST 1.2 (Completed · Left) -->
+          <div class="quest-node flex justify-start md:pl-24" data-domain="language">
+            <button type="button" onclick="openQuestModal('q12')" class="group flex flex-col items-center gap-gutter-sm text-center">
+              <div class="relative w-20 h-20 rounded-full bg-quest-gold border-4 border-quest-white medallion-gold flex items-center justify-center transition-transform duration-state-change group-hover:scale-105">
+                <span class="material-symbols-outlined text-headline-lg text-quest-navy" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">graphic_eq</span>
+                <span class="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-quest-teal text-quest-white border-2 border-quest-white flex items-center justify-center">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">check</span>
+                </span>
+              </div>
+              <span class="px-gutter-md py-gutter-xs rounded-full bg-quest-cream border border-quest-amber font-playful text-label-lg text-quest-navy shadow-sm" data-design-text-token="label-lg">Cooing &amp; Belly Laughs • 4m</span>
+            </button>
+          </div>
+
+          <!-- ACT II BANNER -->
+          <div class="flex justify-center">
+            <span class="px-gutter-lg py-gutter-xs rounded-full bg-quest-cream border border-quest-teal text-quest-navy font-playful text-label-lg shadow-sm" data-design-text-token="label-lg">ACT II · SITTING, TEETHING &amp; FIRST WORD (5–15m)</span>
+          </div>
+
+          <!-- QUEST 2.1 (Completed · Right) -->
+          <div class="quest-node flex justify-end md:pr-24" data-domain="motor">
+            <button type="button" onclick="openQuestModal('q21')" class="group flex flex-col items-center gap-gutter-sm text-center">
+              <div class="relative w-20 h-20 rounded-full bg-quest-gold border-4 border-quest-white medallion-gold flex items-center justify-center transition-transform duration-state-change group-hover:scale-105">
+                <span class="material-symbols-outlined text-headline-lg text-quest-navy" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">accessibility_new</span>
+                <span class="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-quest-teal text-quest-white border-2 border-quest-white flex items-center justify-center">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">check</span>
+                </span>
+              </div>
+              <span class="px-gutter-md py-gutter-xs rounded-full bg-quest-cream border border-quest-amber font-playful text-label-lg text-quest-navy shadow-sm" data-design-text-token="label-lg">Sitting &amp; Mirror Buddy • 6m</span>
+            </button>
+          </div>
+
+          <!-- QUEST 2.2 + TEETHING SIDE-QUEST CHAIN (Left + Branching Side Pills) -->
+          <div class="quest-node flex flex-col md:flex-row items-center justify-start md:pl-16 gap-gutter-lg" data-domain="teeth">
+            <button type="button" onclick="openQuestModal('q22')" class="group flex flex-col items-center gap-gutter-sm text-center shrink-0">
+              <div class="relative w-20 h-20 rounded-full bg-quest-gold border-4 border-quest-white medallion-gold flex items-center justify-center transition-transform duration-state-change group-hover:scale-105">
+                <span class="material-symbols-outlined text-headline-lg text-quest-navy" aria-hidden="true">dentistry</span>
+                <span class="absolute -top-1 -right-1 px-gutter-xs py-gutter-xs rounded-full bg-quest-teal text-quest-white border-2 border-quest-white font-playful text-label-sm leading-none" data-design-text-token="label-sm">4/8</span>
+              </div>
+              <span class="px-gutter-md py-gutter-xs rounded-full bg-quest-cream border border-quest-amber font-playful text-label-lg text-quest-navy shadow-sm" data-design-text-token="label-lg">Teething Chain • 6–16m</span>
+            </button>
+
+            <!-- Branching Side-Quest Pills -->
+            <div class="flex flex-wrap items-center gap-gutter-sm bg-quest-cream border border-quest-locked rounded-xl p-gutter-sm shadow-sm">
+              <button type="button" onclick="openQuestModal('q22')" class="px-gutter-md py-gutter-xs rounded-full bg-quest-gold text-quest-navy font-playful text-label-sm flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-label-lg" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="label-sm">Tooth #1</span>
+              </button>
+              <button type="button" onclick="openQuestModal('q22')" class="px-gutter-md py-gutter-xs rounded-full bg-quest-gold text-quest-navy font-playful text-label-sm flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-label-lg" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="label-sm">Tooth #2</span>
+              </button>
+              <button type="button" onclick="openQuestModal('q22')" class="px-gutter-md py-gutter-xs rounded-full bg-quest-gold text-quest-navy font-playful text-label-sm flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-label-lg" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="label-sm">Teeth #3–4</span>
+              </button>
+              <button type="button" onclick="openQuestModal('q22')" class="px-gutter-md py-gutter-xs rounded-full bg-quest-white border border-quest-locked text-quest-locked-ink font-playful text-label-sm flex items-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-label-lg" aria-hidden="true">lock</span>
+                <span data-design-text-token="label-sm">Teeth #5–8</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- QUEST 2.3 (ACTIVE / CURRENT MILESTONE · Center-Right with Floating Baby Pin) -->
+          <div class="quest-node flex justify-center md:justify-end md:pr-20 pt-gutter-lg" data-domain="motor">
+            <button type="button" onclick="openQuestModal('q23')" class="group relative flex flex-col items-center gap-gutter-sm text-center">
+              <!-- Floating Baby Avatar Pin -->
+              <div class="px-gutter-md py-gutter-xs rounded-full bg-quest-navy text-quest-white font-playful text-label-sm shadow-md flex items-center gap-gutter-xs" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-label-lg text-quest-mint" aria-hidden="true">child_care</span>
+                <span>Raju • 9m</span>
+              </div>
+              <div class="relative w-24 h-24 rounded-full bg-quest-teal border-4 border-quest-white medallion-teal flex items-center justify-center transition-transform duration-state-change group-hover:scale-105">
+                <span class="absolute inset-0 rounded-full border-2 border-quest-mint active-pulse pointer-events-none" aria-hidden="true"></span>
+                <span class="material-symbols-outlined text-display-lg-mobile text-quest-white" aria-hidden="true">directions_walk</span>
+              </div>
+              <span class="px-gutter-md py-gutter-xs rounded-full bg-quest-teal text-quest-white font-playful text-label-lg shadow-sm" data-design-text-token="label-lg">Crawling &amp; Babbling • 8–9m</span>
+            </button>
+          </div>
+
+          <!-- QUEST 2.4 (NEXT UNLOCK + BOSS TREASURE CHEST · Left) -->
+          <div class="quest-node flex justify-start md:pl-24" data-domain="language">
+            <button type="button" onclick="openQuestModal('q24')" class="group flex flex-col items-center gap-gutter-sm text-center">
+              <div class="relative w-20 h-20 rounded-full bg-quest-cream border-4 border-quest-amber medallion-locked flex items-center justify-center transition-transform duration-state-change group-hover:scale-105">
+                <span class="material-symbols-outlined text-headline-lg text-quest-amber" aria-hidden="true">inventory_2</span>
+                <span class="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-quest-navy text-quest-white border-2 border-quest-white font-playful text-label-sm flex items-center justify-center" data-design-text-token="label-sm">?</span>
+              </div>
+              <span class="px-gutter-md py-gutter-xs rounded-full bg-quest-white border border-quest-amber font-playful text-label-lg text-quest-navy shadow-sm" data-design-text-token="label-lg">First Word Boss • 12m</span>
+            </button>
+          </div>
+
+          <!-- QUEST 2.5 (Locked · Right) -->
+          <div class="quest-node flex justify-end md:pr-24" data-domain="motor">
+            <button type="button" onclick="openQuestModal('q25')" class="group flex flex-col items-center gap-gutter-sm text-center">
+              <div class="relative w-20 h-20 rounded-full bg-quest-locked border-4 border-quest-white medallion-locked flex items-center justify-center transition-transform duration-state-change group-hover:scale-105">
+                <span class="material-symbols-outlined text-headline-lg text-quest-locked-ink" aria-hidden="true">lock</span>
+                <span class="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-quest-white text-quest-navy border border-quest-locked font-playful text-label-sm flex items-center justify-center" data-design-text-token="label-sm">?</span>
+              </div>
+              <span class="px-gutter-md py-gutter-xs rounded-full bg-quest-white border border-quest-locked font-playful text-label-lg text-quest-slate shadow-sm" data-design-text-token="label-lg">Independent Walking • 15m</span>
+            </button>
+          </div>
+
+          <!-- ACT III BANNER -->
+          <div class="flex justify-center">
+            <span class="px-gutter-lg py-gutter-xs rounded-full bg-quest-cream border border-quest-locked text-quest-navy font-playful text-label-lg shadow-sm" data-design-text-token="label-lg">ACT III · COMPLETE SENSE OF SELF (18–36m)</span>
+          </div>
+
+          <!-- QUEST 3.1 (BOSS MILESTONE: THE MIRROR TEST · Left) -->
+          <div class="quest-node flex justify-start md:pl-24" data-domain="self">
+            <button type="button" onclick="openQuestModal('q31')" class="group flex flex-col items-center gap-gutter-sm text-center">
+              <div class="relative w-20 h-20 rounded-full bg-quest-locked border-4 border-quest-gold medallion-locked flex items-center justify-center transition-transform duration-state-change group-hover:scale-105">
+                <span class="material-symbols-outlined text-headline-lg text-quest-navy" aria-hidden="true">auto_awesome</span>
+                <span class="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-quest-gold text-quest-navy border-2 border-quest-white font-playful text-label-sm flex items-center justify-center" data-design-text-token="label-sm">?</span>
+              </div>
+              <span class="px-gutter-md py-gutter-xs rounded-full bg-quest-white border border-quest-gold font-playful text-label-lg text-quest-navy shadow-sm" data-design-text-token="label-lg">Mirror Test Boss • 18m</span>
+            </button>
+          </div>
+
+          <!-- QUEST 3.2 (Locked · Right) -->
+          <div class="quest-node flex justify-end md:pr-24" data-domain="language">
+            <button type="button" onclick="openQuestModal('q32')" class="group flex flex-col items-center gap-gutter-sm text-center">
+              <div class="relative w-20 h-20 rounded-full bg-quest-locked border-4 border-quest-white medallion-locked flex items-center justify-center transition-transform duration-state-change group-hover:scale-105">
+                <span class="material-symbols-outlined text-headline-lg text-quest-locked-ink" aria-hidden="true">lock</span>
+                <span class="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-quest-white text-quest-navy border border-quest-locked font-playful text-label-sm flex items-center justify-center" data-design-text-token="label-sm">?</span>
+              </div>
+              <span class="px-gutter-md py-gutter-xs rounded-full bg-quest-white border border-quest-locked font-playful text-label-lg text-quest-slate shadow-sm" data-design-text-token="label-lg">50+ Words &amp; Phrases • 24m</span>
+            </button>
+          </div>
+
+          <!-- QUEST 3.3 (FINAL BOSS: ALL 20 TEETH & IDENTITY · Center) -->
+          <div class="quest-node flex justify-center" data-domain="self">
+            <button type="button" onclick="openQuestModal('q33')" class="group flex flex-col items-center gap-gutter-sm text-center">
+              <div class="relative w-20 h-20 rounded-full bg-quest-locked border-4 border-quest-amber medallion-locked flex items-center justify-center transition-transform duration-state-change group-hover:scale-105">
+                <span class="material-symbols-outlined text-headline-lg text-quest-navy" aria-hidden="true">emoji_events</span>
+                <span class="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-quest-amber text-quest-navy border-2 border-quest-white font-playful text-label-sm flex items-center justify-center" data-design-text-token="label-sm">?</span>
+              </div>
+              <span class="px-gutter-md py-gutter-xs rounded-full bg-quest-white border border-quest-amber font-playful text-label-lg text-quest-navy shadow-sm" data-design-text-token="label-lg">Full 20 Teeth &amp; Identity • 36m</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </main>
+
+    <!-- Node Inspection Popover / Modal -->
+    <div id="quest-modal" hidden="" class="fixed inset-0 z-50 bg-quest-navy/40 flex items-center justify-center p-gutter-lg" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="w-full max-w-lg bg-quest-white border border-quest-locked rounded-xl p-gutter-xl shadow-xl flex flex-col gap-gutter-md">
+        <div class="flex items-start justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span id="modal-badge" class="inline-flex self-start px-gutter-sm py-gutter-xs rounded-full bg-quest-cream border border-quest-amber font-playful text-label-sm text-quest-navy" data-design-text-token="label-sm">Unlocked Reward Fact</span>
+            <h2 id="modal-title" class="font-playful text-headline-md text-quest-navy" data-design-text-token="headline-md">Social Smile</h2>
+            <span id="modal-timeline" class="font-friendly text-label-lg text-quest-slate" data-design-text-token="label-lg">Average Timeline: 6–8 weeks</span>
+          </div>
+          <button type="button" onclick="closeQuestModal()" aria-label="Close details" class="w-9 h-9 rounded-full bg-quest-cream border border-quest-locked text-quest-navy flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <div class="bg-quest-cream border border-quest-locked rounded-lg p-gutter-md flex flex-col gap-gutter-xs">
+          <span id="modal-fact-label" class="font-playful text-label-lg text-quest-teal" data-design-text-token="label-lg">Unlocked Reward Fact</span>
+          <p id="modal-fact-body" class="font-friendly text-body-md text-quest-navy text-pretty" data-design-text-token="body-md"></p>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-playful text-label-sm text-quest-slate" data-design-text-token="label-sm">Side Quests</span>
+          <p id="modal-sidequests" class="font-friendly text-body-md text-quest-slate" data-design-text-token="body-md"></p>
+        </div>
+
+        <div class="flex items-center justify-between gap-gutter-md pt-gutter-sm border-t border-quest-locked">
+          <span id="modal-memory" class="font-friendly text-label-sm text-quest-teal" data-design-text-token="label-sm"></span>
+          <a href="../story-missions/StoryMissions.html" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full bg-quest-teal text-quest-white font-playful text-label-lg shadow-sm">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">mic</span>
+            <span data-design-text-token="label-lg">Log with Jyā</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Bottom Floating "Next Unlock Hint" Dock + Subtle Bottom Navigation Bar -->
+    
+
+    <script>
+      var QUEST_DATA = {
+        q11: {
+          badge: 'Completed · Act I',
+          title: 'The First Gaze & Social Smile',
+          timeline: 'Average Timeline: 6–8 weeks',
+          factLabel: 'Unlocked Reward Fact',
+          factBody: 'You unlocked social bonding! Their brain is wiring up to 1 million new neural connections every second.',
+          sidequests: 'High-contrast 8–12 in focus · Palmar & fencing reflexes · Tummy-time head lift',
+          memory: 'Linked memory: "First morning smile" (On-device)'
+        },
+        q12: {
+          badge: 'Completed · Act I',
+          title: 'Cooing, Rolling & Belly Laughs',
+          timeline: 'Average Timeline: 3–4 Months',
+          factLabel: 'Unlocked Reward Fact',
+          factBody: 'That belly laugh proves your baby already understands conversational turn-taking!',
+          sidequests: 'Discovers own hands · Steady head · Babbles/coos · Anticipates routines · First laugh',
+          memory: 'Linked memory: "Belly laugh at bath time" (On-device)'
+        },
+        q21: {
+          badge: 'Completed · Act II',
+          title: 'Sitting Unsupported & Mirror Buddy',
+          timeline: 'Average Timeline: 5–6 Months',
+          factLabel: 'Unlocked Reward Fact',
+          factBody: 'Passing a toy hand-to-hand proves both brain hemispheres are coordinating across the corpus callosum.',
+          sidequests: 'Rolls both ways · Transfers toy hand-to-hand · Blows raspberries · Smiles at mirror',
+          memory: 'Linked memory: "Sat up on the rug" (On-device)'
+        },
+        q22: {
+          badge: 'In Progress · Teething Chain',
+          title: 'The Teething Progression Chain (4/8)',
+          timeline: 'Average Timeline: 6–16 Months',
+          factLabel: 'Teaser Fun Fact',
+          factBody: '4+ front teeth + stronger tongue-tip control just built the physical soundstage for consonants and early words!',
+          sidequests: 'Tooth #1 (Cleared) · Tooth #2 (Cleared) · Teeth #3–4 (Cleared) · Teeth #5–8 (Next)',
+          memory: '4 teeth logged on-device'
+        },
+        q23: {
+          badge: 'Active Quest · Raju 9m',
+          title: 'Crawling, Object Permanence & Babbling',
+          timeline: 'Average Timeline: 8–9 Months',
+          factLabel: 'Upcoming Hint',
+          factBody: 'Hide a favorite toy under a cloth—if they pull it off, Object Permanence has arrived!',
+          sidequests: 'Crawls & pulls to stand · Early pincer grasp · "Mamamama/Babababa" · Uncovers hidden toys',
+          memory: 'Say "Hey Jyā" to log this milestone'
+        },
+        q24: {
+          badge: 'Upcoming Boss Quest',
+          title: 'Cruising & First Fumbling Word',
+          timeline: 'Average Timeline: 12 Months',
+          factLabel: 'Upcoming Hint & Teaser Fun Fact',
+          factBody: 'Watch for pointing at wanted toys and rolling cars—functional play arrives right alongside their first intentional word!',
+          sidequests: 'Cruises/walks with help · Precise pincer grasp · 1–2 words beyond Mama/Dada · Points',
+          memory: 'Unlocks after Teeth #1–4 + Babbling'
+        },
+        q25: {
+          badge: 'Upcoming · Act II',
+          title: 'Independent Walking & Spoons',
+          timeline: 'Average Timeline: 15 Months',
+          factLabel: 'Upcoming Hint',
+          factBody: 'The newborn "stepping reflex" that vanished at 2 months is about to return as real independent walking!',
+          sidequests: 'Walks solo · Stoops to pick up toys · 2-block tower · Uses spoon · 4–6 words',
+          memory: 'Locked until 12–18m'
+        },
+        q31: {
+          badge: 'Boss Milestone · Sense of Self',
+          title: 'First Molars & THE MIRROR TEST',
+          timeline: 'Average Timeline: 18 Months',
+          factLabel: 'Upcoming Hint & Teaser Fun Fact',
+          factBody: 'Try the 1972 Rouge Test: dab harmless lipstick on their nose out of sight—at 18–24m they touch THEIR OWN nose in the mirror!',
+          sidequests: 'Teeth #9–12 Molars · Teeth #13–16 Canines · Runs & climbs · 10–25 words · Rouge/Mirror Test',
+          memory: 'Unlocks Complete Sense of Self'
+        },
+        q32: {
+          badge: 'Upcoming · Act III',
+          title: '50+ Words, Phrases & Parallel Play',
+          timeline: 'Average Timeline: 24 Months',
+          factLabel: 'Upcoming Hint',
+          factBody: 'Tantrums aren’t bad behavior—your toddler just discovered "I want" before developing emotional brakes!',
+          sidequests: 'Kicks ball · 6-block stack · Copies line · 50+ words & 2–3 word phrases · Parallel play',
+          memory: 'Locked until 20–28m'
+        },
+        q33: {
+          badge: 'Final Boss · 36 Months',
+          title: 'Pronouns, Empathy & All 20 Teeth',
+          timeline: 'Average Timeline: 36 Months',
+          factLabel: 'Upcoming Hint & Teaser Fun Fact',
+          factBody: 'The final four "2-year molars" complete all 20 primary teeth right as "I, Me, Mine" and "Why?" questions explode!',
+          sidequests: 'Teeth #17–20 Second Molars · Pedals tricycle · 3–4 word sentences · Knows name & age · Shares',
+          memory: 'Unlocks Complete Autobiographical Self'
+        }
+      };
+
+      function openQuestModal(id) {
+        var q = QUEST_DATA[id];
+        if (!q) return;
+        document.getElementById('modal-badge').textContent = q.badge;
+        document.getElementById('modal-title').textContent = q.title;
+        document.getElementById('modal-timeline').textContent = q.timeline;
+        document.getElementById('modal-fact-label').textContent = q.factLabel;
+        document.getElementById('modal-fact-body').textContent = q.factBody;
+        document.getElementById('modal-sidequests').textContent = q.sidequests;
+        document.getElementById('modal-memory').textContent = q.memory;
+        document.getElementById('quest-modal').removeAttribute('hidden');
+      }
+
+      function closeQuestModal() {
+        document.getElementById('quest-modal').setAttribute('hidden', '');
+      }
+
+      function filterDomain(domain, btn) {
+        document.querySelectorAll('.domain-pill').forEach(function (el) {
+          el.className = 'domain-pill px-gutter-md py-gutter-xs rounded-full bg-quest-white border border-quest-locked text-quest-slate font-playful text-label-sm';
+        });
+        btn.className = 'domain-pill px-gutter-md py-gutter-xs rounded-full bg-quest-navy text-quest-white font-playful text-label-sm';
+        document.querySelectorAll('.quest-node').forEach(function (node) {
+          if (domain === 'all' || node.getAttribute('data-domain') === domain) {
+            node.classList.remove('opacity-25');
+          } else {
+            node.classList.add('opacity-25');
+          }
+        });
+      }
+    </script>
+
+  </div>
+
+
+<iframe data-snapdom-internal="" aria-hidden="true" style="position: absolute; left: -9999px; top: 0px; width: 0px; height: 0px; border: 0px; visibility: hidden; pointer-events: none;"></iframe></body></html>

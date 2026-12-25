@@ -1,0 +1,226 @@
+import React from 'react';
+import { BookOpen, Compass, Mic, UserRound } from 'lucide-react';
+import { useLog } from '../context/LogContext';
+import { MILESTONE_CATALOG } from '../data/milestones';
+import { formatChildAge } from '../lib/guardrails';
+import type { AppScreen } from '../types/log';
+
+interface NavItem {
+  id: AppScreen;
+  label: string;
+  icon: React.FC<{ className?: string; strokeWidth?: number }>;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { id: 'quests', label: 'Quest Map', icon: Compass },
+  { id: 'capture', label: 'Capture', icon: Mic },
+  { id: 'passport', label: 'Passport', icon: BookOpen },
+];
+
+export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { screen, setScreen, profile, entries, progressMap, theme } = useLog();
+  const ageLabel = formatChildAge(profile.dob);
+  const unlockedCount = Object.keys(progressMap).length;
+
+  return (
+    <div className="min-h-[100dvh] flex flex-col lg:flex-row">
+      {/* Desktop Left Rail */}
+      <aside
+        aria-label="Primary LOG navigation"
+        className={`hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-[100dvh] overflow-y-auto overscroll-contain border-r surface-frosted text-ink-black ${
+          theme === 'starry'
+            ? 'bg-night-indigo/72 border-white/12'
+            : theme === 'dark'
+              ? 'bg-cream-card/76 border-outline-variant/60'
+              : 'bg-cream-card/74 border-outline-variant/70'
+        }`}
+      >
+        <div className="px-5 pt-6 pb-5 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setScreen('quests')}
+            className="flex items-center gap-2 text-left hover:opacity-90 transition-opacity cursor-pointer"
+          >
+            <img
+              src="/src/assets/images/log_logo.png"
+              alt="LOG"
+              className="h-10 w-auto select-none pointer-events-none log-logo-mark"
+            />
+          </button>
+        </div>
+
+        <nav className="flex-1 px-3 py-2 flex flex-col gap-1.5">
+          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+            const active = screen === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setScreen(id)}
+                aria-current={active ? 'page' : undefined}
+                className={`w-full min-h-[48px] px-4 py-3 rounded-2xl flex items-center gap-3.5 font-playful text-base font-semibold transition-none whitespace-nowrap shrink-0 cursor-pointer ${
+                  active
+                    ? 'bg-meadow-light/95 text-meadow-green shadow-xs'
+                    : 'text-ink-black/80 hover:bg-cream-card/60 hover:text-ink-black'
+                }`}
+              >
+                <Icon className="w-5 h-5 shrink-0" strokeWidth={active ? 2.4 : 2} />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Bottom Cozy Cottage Family Summary */}
+        <div className="p-4 flex flex-col gap-2">
+          <div className="rounded-2xl overflow-hidden bg-surface-lowest/85 backdrop-blur-sm border border-outline-variant/80 flex flex-col shadow-xs">
+            <div className="h-20 w-full overflow-hidden relative">
+              <img
+                src="/src/assets/images/cottage_fox_room_1798099825840.jpg"
+                alt="Cozy LOG fox cottage"
+                className="w-full h-full object-cover object-center"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-surface-lowest via-transparent to-transparent" />
+            </div>
+            <div className="px-4 pb-3.5 pt-1 flex flex-col gap-1">
+              <p className="font-playful text-sm font-bold text-ink-black truncate">
+                {profile.childName || 'Little One'}
+              </p>
+              {ageLabel && (
+                <p className="font-friendly text-xs font-semibold text-meadow-green">{ageLabel}</p>
+              )}
+              <p className="font-friendly text-xs text-on-surface-variant tabular-nums pt-1 border-t border-outline-variant/70">
+                {unlockedCount}/{MILESTONE_CATALOG.length} quests, {entries.length} entries
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setScreen('profile')}
+            className="w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center justify-center gap-1.5 font-playful text-xs font-semibold text-ink-black/80 hover:bg-cream-card/60 hover:text-ink-black transition-colors cursor-pointer"
+          >
+            <UserRound className="w-3.5 h-3.5 shrink-0" />
+            <span>Family Profile</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Stage */}
+      <div className="flex-1 min-w-0 flex flex-col min-h-[100dvh] pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+        {/* Compact Mobile Top Bar blended with local sky / upper wall colors */}
+        <div
+          className={`lg:hidden sticky top-0 z-20 px-4 pb-2.5 safe-top-bar border-b surface-frosted flex items-center justify-between gap-3 transition-colors duration-300 ${
+            theme === 'starry'
+              ? 'bg-[linear-gradient(180deg,rgba(24,20,66,0.88)_0%,rgba(30,27,75,0.68)_72%,rgba(30,27,75,0.22)_100%)] border-[#FDE68A]/22 shadow-[0_6px_18px_rgba(12,10,36,0.32)]'
+              : theme === 'dark'
+                ? 'bg-[linear-gradient(180deg,rgba(20,18,28,0.88)_0%,rgba(24,22,34,0.68)_72%,rgba(24,22,34,0.22)_100%)] border-white/12 shadow-[0_6px_18px_rgba(0,0,0,0.28)]'
+                : screen === 'capture'
+                  ? 'bg-[linear-gradient(90deg,rgba(164,146,124,0.74)_0%,rgba(214,196,162,0.76)_55%,rgba(247,228,182,0.82)_100%)] border-[#8F7655]/35 shadow-[0_6px_18px_rgba(74,56,36,0.14)]'
+                  : screen === 'passport'
+                    ? 'bg-[linear-gradient(90deg,rgba(190,231,236,0.84)_0%,rgba(214,241,243,0.8)_60%,rgba(250,236,184,0.82)_100%)] border-[#78B5BC]/38 shadow-[0_6px_18px_rgba(40,104,116,0.12)]'
+                    : 'bg-[linear-gradient(180deg,rgba(247,236,204,0.88)_0%,rgba(245,232,194,0.7)_72%,rgba(245,232,194,0.26)_100%)] border-[#C9B37D]/40 shadow-[0_6px_18px_rgba(120,96,42,0.12)]'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setScreen('quests')}
+            className="flex items-center gap-2 cursor-pointer"
+            aria-label="Go to Quest Map"
+          >
+            <img
+              src="/src/assets/images/log_logo.png"
+              alt="LOG"
+              className="h-7 w-auto select-none pointer-events-none log-logo-mark"
+            />
+          </button>
+        </div>
+
+        {children}
+      </div>
+
+      {/* Mobile Bottom Navigation blended with local meadow / wood / garden ground colors */}
+      <nav
+        aria-label="LOG mobile navigation"
+        className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 safe-bottom-bar surface-frosted border-t px-2 flex items-center justify-around transition-colors duration-300 ${
+          theme === 'starry'
+            ? 'bg-[linear-gradient(180deg,rgba(30,27,75,0.78)_0%,rgba(18,16,52,0.94)_100%)] border-[#FDE68A]/24 shadow-[0_-10px_28px_rgba(10,8,32,0.45)]'
+            : theme === 'dark'
+              ? 'bg-[linear-gradient(180deg,rgba(28,30,38,0.8)_0%,rgba(17,18,24,0.94)_100%)] border-white/14 shadow-[0_-10px_28px_rgba(0,0,0,0.42)]'
+              : screen === 'capture'
+                ? 'bg-[linear-gradient(180deg,rgba(182,138,90,0.78)_0%,rgba(126,88,52,0.92)_100%)] border-[#6E4926]/45 shadow-[0_-10px_28px_rgba(52,32,14,0.24)]'
+                : screen === 'passport'
+                  ? 'bg-[linear-gradient(180deg,rgba(114,158,92,0.76)_0%,rgba(62,102,68,0.91)_100%)] border-[#345C3B]/45 shadow-[0_-10px_28px_rgba(26,52,30,0.22)]'
+                  : 'bg-[linear-gradient(180deg,rgba(138,162,78,0.74)_0%,rgba(92,126,56,0.9)_100%)] border-[#486B2F]/45 shadow-[0_-10px_28px_rgba(38,58,24,0.22)]'
+        }`}
+      >
+        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          const active = screen === id;
+          const activePillClass =
+            theme === 'starry'
+              ? 'bg-[#FDE68A]/20 text-[#FDE68A] ring-1 ring-[#FDE68A]/45'
+              : theme === 'dark'
+                ? 'bg-[#6EE7B7]/16 text-[#A7F3D0] ring-1 ring-[#6EE7B7]/35'
+                : screen === 'capture'
+                  ? 'bg-[#FFF3DE]/94 text-[#8C3712] shadow-xs'
+                  : screen === 'passport'
+                    ? 'bg-[#FBF3DA]/94 text-[#1D5434] shadow-xs'
+                    : 'bg-[#FAF1D4]/94 text-[#23471E] shadow-xs';
+          const inactiveClass =
+            theme === 'starry'
+              ? 'text-[#E2E8F0]/82 hover:text-[#FFFDF8]'
+              : theme === 'dark'
+                ? 'text-[#D6D3CB]/82 hover:text-[#FFFDF8]'
+                : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]';
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setScreen(id)}
+              aria-current={active ? 'page' : undefined}
+              className="flex-1 min-h-[48px] flex items-center justify-center transition-none cursor-pointer"
+            >
+              <span
+                className={`px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-none ${
+                  active ? activePillClass : inactiveClass
+                }`}
+              >
+                <Icon className="w-5 h-5" strokeWidth={active ? 2.5 : 2} />
+                <span className="font-playful text-xs font-semibold leading-none whitespace-nowrap">
+                  {label}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setScreen('profile')}
+          aria-label="Family profile"
+          className="flex-1 min-h-[48px] flex items-center justify-center transition-none cursor-pointer"
+        >
+          <span
+            className={`px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-none ${
+              screen === 'profile'
+                ? theme === 'starry'
+                  ? 'bg-[#FDE68A]/20 text-[#FDE68A] ring-1 ring-[#FDE68A]/45'
+                  : theme === 'dark'
+                    ? 'bg-[#6EE7B7]/16 text-[#A7F3D0] ring-1 ring-[#6EE7B7]/35'
+                    : 'bg-[#FAF1D4]/94 text-[#23471E] shadow-xs'
+                : theme === 'starry'
+                  ? 'text-[#E2E8F0]/82 hover:text-[#FFFDF8]'
+                  : theme === 'dark'
+                    ? 'text-[#D6D3CB]/82 hover:text-[#FFFDF8]'
+                    : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]'
+            }`}
+          >
+            <UserRound className="w-5 h-5" strokeWidth={screen === 'profile' ? 2.5 : 2} />
+            <span className="font-playful text-xs font-semibold leading-none whitespace-nowrap">
+              Profile
+            </span>
+          </span>
+        </button>
+      </nav>
+    </div>
+  );
+};

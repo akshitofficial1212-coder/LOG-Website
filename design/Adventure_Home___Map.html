@@ -1,0 +1,225 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Adventure Home / Map — Child Journal</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="8e24b2662dcae7ae===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'neon-lime': '#B7E048',
+        'on-neon-lime': '#1C1B19',
+        'ink-black': '#1C1B19',
+        'on-ink-black': '#F6F2EA',
+        'cream-paper': '#F6F2EA',
+        'on-cream-paper': '#1C1B19',
+        'cutting-mat': '#2D5A43',
+        'on-cutting-mat': '#F6F2EA',
+        'light-primary': '#2D5A43',
+        'light-on-primary': '#F6F2EA',
+        'light-primary-container': '#DCE7E0',
+        'light-on-primary-container': '#162E22',
+        'light-secondary': '#1C1B19',
+        'light-on-secondary': '#F6F2EA',
+        'light-tertiary': '#2D5A43',
+        'light-on-tertiary': '#F6F2EA',
+        'light-surface': '#F6F2EA',
+        'light-surface-container-lowest': '#FAF7F2',
+        'light-surface-container-low': '#EFEAE0',
+        'light-surface-container': '#E7E1D5',
+        'light-surface-container-high': '#D8D1C4',
+        'light-on-surface': '#1C1B19',
+        'light-on-surface-variant': '#66625B',
+        'light-outline': '#66625B',
+        'light-outline-variant': '#D8D1C4',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'sky-pastel': '#E6F4FF',
+        'meadow-green': '#1B6B42',
+        'meadow-light': '#D9F2E4',
+        'on-meadow-green': '#FFFFFF',
+        'sun-gold': '#F59E0B',
+        'sun-gold-light': '#FEF3C7',
+        'on-sun-gold': '#451A03',
+        'coral-joy': '#C2410C',
+        'coral-light': '#FFEDD5',
+        'night-indigo': '#1E1B4B',
+        'night-surface': '#2E2A68',
+        'on-night': '#F8FAFC',
+        'lavender-soft': '#EDE9FE',
+        'lavender-ink': '#4C1D95',
+        'cream-card': '#FFFDF8',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Yrsa"', 'sans-serif'],
+        'headline': ['"Yrsa"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+        'playful': ['"Fredoka"', 'sans-serif'],
+        'friendly': ['"Nunito"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'page-flip': '280ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'page-flip': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'page-flip': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-meadow-light text-light-on-surface antialiased">
+  <div class="relative min-h-screen flex flex-col justify-between pb-20 overflow-hidden">
+
+    <!-- 2D Flat-Vector Aerial Storybook Town Map -->
+    <img src="https://lh3.googleusercontent.com/aida/ALJJyrDvAsmXMRUuoCO-idXFttdsvGVxgjMvns6F5t7V84ithzSw3dHk5CspP8wymYEkqMF8g0n2VQSHdhkly0gwcDiBfrpeMPGYDUapNvYb4HSfImxXW0qoRmRYC-C4Pc1sDUESWyF6MggxYtEtzr0tXBwKG15TyoMAJT-HFolMHTvgb4FTQ9ABoUtDaKfBHRrfZ3IL_dzYfIPl7JJyRxh7WiLxJitezbzfMrY3FzHszP0SIBjstxGS65kklQ" alt="2D flat-vector storybook town map with river and meadows" class="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" data-stitch-original-src="8c73bf02744a63b7===../../images/uncurl_town_map.jpg">
+
+    <!-- Top Explorer HUD -->
+    <header class="relative z-20 px-gutter-lg pt-gutter-lg pb-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <a href="../achievements/AchievementsLevelUp.html" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-cream-card border border-light-outline-variant shadow-sm">
+        <span class="w-7 h-7 rounded-full bg-sun-gold-light text-on-sun-gold flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">pets</span>
+        </span>
+        <span class="font-playful text-label-lg text-light-on-surface" data-design-text-token="label-lg">Aarav · Lv 3</span>
+      </a>
+
+      <button type="button" onclick="collectFloatingStar()" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-cream-card border border-light-outline-variant shadow-sm">
+        <span class="material-symbols-outlined text-title-md text-sun-gold" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">stars</span>
+        <span id="coin-count" class="font-playful text-label-lg text-light-on-surface tabular-nums" data-design-text-token="label-lg">120</span>
+      </button>
+    </header>
+
+    <!-- Map Markers & Floating Chapter Card -->
+    <main class="relative z-10 flex-1 px-gutter-lg py-gutter-md flex flex-col justify-between">
+      <!-- Locked Chapter & Floating Coin -->
+      <div class="flex items-start justify-between pt-gutter-sm">
+        <button id="floating-star" type="button" onclick="collectFloatingStar()" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-sun-gold text-on-sun-gold border-2 border-cream-card shadow-md">
+          <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">auto_awesome</span>
+          <span id="star-label" class="font-playful text-label-sm" data-design-text-token="label-sm">+10 Coins</span>
+        </button>
+
+        <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-cream-card/95 border border-light-outline-variant shadow-sm">
+          <span class="material-symbols-outlined text-body-md text-light-on-surface-variant" aria-hidden="true">lock</span>
+          <span class="font-playful text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Treehouse</span>
+        </div>
+      </div>
+
+      <!-- You Are Here Marker -->
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <span class="px-gutter-md py-gutter-xs rounded-full bg-ink-black text-on-ink-black font-playful text-label-sm shadow-md" data-design-text-token="label-sm">You are here</span>
+        <span class="w-4 h-4 rounded-full bg-coral-joy border-2 border-cream-card shadow-sm" aria-hidden="true"></span>
+      </div>
+
+      <!-- Bottom Floating Storybook Chapter Card -->
+      <section class="bg-cream-card rounded-xl border border-light-outline-variant p-gutter-md shadow-lg flex items-center justify-between gap-gutter-md" aria-label="Current story chapter">
+        <div class="w-12 h-12 rounded-full bg-meadow-light text-meadow-green flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">menu_book</span>
+        </div>
+        <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+          <span class="font-friendly text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Join in · Step 3 of 5</span>
+          <h1 class="font-playful text-title-lg text-light-on-surface leading-tight" data-design-text-token="title-lg">The Cozy Cottage</h1>
+          <div class="flex items-center gap-gutter-xs">
+            <span class="w-5 h-1.5 rounded-full bg-coral-joy"></span>
+            <span class="w-5 h-1.5 rounded-full bg-coral-joy"></span>
+            <span class="w-5 h-1.5 rounded-full bg-coral-joy"></span>
+            <span class="w-5 h-1.5 rounded-full bg-light-surface-container"></span>
+            <span class="w-5 h-1.5 rounded-full bg-light-surface-container"></span>
+          </div>
+        </div>
+        <a href="../story-missions/StoryMissions.html" class="px-gutter-lg py-gutter-sm rounded-lg bg-coral-joy text-on-meadow-green font-playful text-label-lg shrink-0">
+          <span data-design-text-token="label-lg">Go</span>
+        </a>
+      </section>
+    </main>
+
+    <script>
+      var coins = 120;
+      function collectFloatingStar() {
+        coins += 10;
+        document.getElementById('coin-count').textContent = coins;
+        document.getElementById('star-label').textContent = 'Collected!';
+      }
+    </script>
+
+    <!-- Unified 5-Screen Bottom Navigation -->
+    <nav aria-label="Child journal navigation" class="fixed bottom-0 left-0 right-0 z-30 h-16 bg-cream-card border-t border-light-outline-variant px-gutter-sm flex items-center justify-around">
+      <a href="../adventure-map/AdventureHomeMap.html" aria-current="page" class="flex-1 flex flex-col items-center justify-center gap-gutter-xs text-meadow-green">
+        <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">explore</span>
+        <span class="font-playful text-label-sm leading-none" data-design-text-token="label-sm">Map</span>
+      </a>
+      <a href="../story-missions/StoryMissions.html" class="flex-1 flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">auto_stories</span>
+        <span class="font-playful text-label-sm leading-none" data-design-text-token="label-sm">Missions</span>
+      </a>
+      <a href="../journal-entry/JournalEntryCreation.html" class="flex-1 flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">edit_square</span>
+        <span class="font-playful text-label-sm leading-none" data-design-text-token="label-sm">Journal</span>
+      </a>
+      <a href="../achievements/AchievementsLevelUp.html" class="flex-1 flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">emoji_events</span>
+        <span class="font-playful text-label-sm leading-none" data-design-text-token="label-sm">Trophies</span>
+      </a>
+      <a href="../memory-garden/MemoryGardenLibrary.html" class="flex-1 flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">yard</span>
+        <span class="font-playful text-label-sm leading-none" data-design-text-token="label-sm">Garden</span>
+      </a>
+    </nav>
+
+  </div>
+
+
+</body></html>

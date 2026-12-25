@@ -1,0 +1,225 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Story Mode / Missions — Child Journal</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="8e24b2662dcae7ae===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'neon-lime': '#B7E048',
+        'on-neon-lime': '#1C1B19',
+        'ink-black': '#1C1B19',
+        'on-ink-black': '#F6F2EA',
+        'cream-paper': '#F6F2EA',
+        'on-cream-paper': '#1C1B19',
+        'cutting-mat': '#2D5A43',
+        'on-cutting-mat': '#F6F2EA',
+        'light-primary': '#2D5A43',
+        'light-on-primary': '#F6F2EA',
+        'light-primary-container': '#DCE7E0',
+        'light-on-primary-container': '#162E22',
+        'light-secondary': '#1C1B19',
+        'light-on-secondary': '#F6F2EA',
+        'light-tertiary': '#2D5A43',
+        'light-on-tertiary': '#F6F2EA',
+        'light-surface': '#F6F2EA',
+        'light-surface-container-lowest': '#FAF7F2',
+        'light-surface-container-low': '#EFEAE0',
+        'light-surface-container': '#E7E1D5',
+        'light-surface-container-high': '#D8D1C4',
+        'light-on-surface': '#1C1B19',
+        'light-on-surface-variant': '#66625B',
+        'light-outline': '#66625B',
+        'light-outline-variant': '#D8D1C4',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'sky-pastel': '#E6F4FF',
+        'meadow-green': '#1B6B42',
+        'meadow-light': '#D9F2E4',
+        'on-meadow-green': '#FFFFFF',
+        'sun-gold': '#F59E0B',
+        'sun-gold-light': '#FEF3C7',
+        'on-sun-gold': '#451A03',
+        'coral-joy': '#C2410C',
+        'coral-light': '#FFEDD5',
+        'night-indigo': '#1E1B4B',
+        'night-surface': '#2E2A68',
+        'on-night': '#F8FAFC',
+        'lavender-soft': '#EDE9FE',
+        'lavender-ink': '#4C1D95',
+        'cream-card': '#FFFDF8',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Yrsa"', 'sans-serif'],
+        'headline': ['"Yrsa"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+        'playful': ['"Fredoka"', 'sans-serif'],
+        'friendly': ['"Nunito"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'page-flip': '280ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'page-flip': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'page-flip': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-sun-gold-light text-light-on-surface antialiased">
+  <div class="min-h-screen flex flex-col justify-between pb-16">
+
+    <!-- Top 2D Flat-Vector Story Scene -->
+    <header class="relative h-56 overflow-hidden">
+      <img src="https://lh3.googleusercontent.com/aida/ALJJyrBdH4zhb-MQ7Lz1JdgYvrKRzg4fmkAcOfHB3fG7FIT8tIK7kNsApv8BzZa_XowQpI9JP7TpiJbMjyn2ck-6P9O90xptN67LKLVK5p8tMCCvtQwcUMEqeOfdEw8rPabyBJnzYlKKyCnpY1jxXue04v2iTlUYNwqjvoa_JOgPhI5ALVBVMFKwSp3cX60w17u48wWoHwiix6XaXr5mogMVZflpdkz19ITpVUjPCWs6zowy4zW9T-KSNr245EY5pg" alt="2D flat-vector fox at a cozy wooden table" class="w-full h-full object-cover" data-stitch-original-src="4afe3ce64bf7f70e===../../images/uncurl_story_scene.jpg">
+      <div class="absolute top-gutter-lg left-gutter-lg right-gutter-lg flex items-center justify-between gap-gutter-sm">
+        <a href="../adventure-map/AdventureHomeMap.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-cream-card border border-light-outline-variant font-playful text-label-lg text-light-on-surface shadow-sm">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+          <span data-design-text-token="label-lg">Map</span>
+        </a>
+        <span class="px-gutter-md py-gutter-xs rounded-full bg-cream-card border border-light-outline-variant font-playful text-label-lg text-light-on-surface shadow-sm tabular-nums" data-design-text-token="label-lg">Mission 3 of 5</span>
+      </div>
+    </header>
+
+    <!-- Overlapping Rounded-Top Cream Sheet -->
+    <main class="relative z-10 -mt-6 flex-1 bg-cream-card rounded-t-xl border-t border-light-outline-variant px-gutter-lg pt-gutter-lg pb-gutter-xl flex flex-col justify-between gap-gutter-md">
+      <!-- Mascot Prompt Header -->
+      <div class="flex items-center gap-gutter-sm">
+        <span class="w-9 h-9 rounded-full bg-sun-gold-light text-on-sun-gold flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">pets</span>
+        </span>
+        <div class="flex flex-col">
+          <h1 id="story-prompt" class="font-playful text-title-lg text-light-on-surface leading-tight" data-design-text-token="title-lg">Your turn! Tell today’s adventure.</h1>
+          <span class="font-friendly text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Tap one, or say it out loud</span>
+        </div>
+      </div>
+
+      <!-- Tappable Story Starter Chips -->
+      <div class="flex flex-col gap-gutter-sm">
+        <button type="button" onclick="pickPrompt(this)" class="prompt-chip w-full text-left px-gutter-md py-gutter-md rounded-xl bg-light-surface-container-lowest border border-light-outline-variant font-friendly text-body-lg text-light-on-surface shadow-sm">
+          <span data-design-text-token="body-lg">“I built something tall today!”</span>
+        </button>
+        <button type="button" onclick="pickPrompt(this)" class="prompt-chip w-full text-left px-gutter-md py-gutter-md rounded-xl bg-light-surface-container-lowest border border-light-outline-variant font-friendly text-body-lg text-light-on-surface shadow-sm">
+          <span data-design-text-token="body-lg">“I laughed with my friends.”</span>
+        </button>
+        <button type="button" onclick="pickPrompt(this)" class="prompt-chip w-full text-left px-gutter-md py-gutter-md rounded-xl bg-light-surface-container-lowest border border-light-outline-variant font-friendly text-body-lg text-light-on-surface shadow-sm">
+          <span data-design-text-token="body-lg">“I tried something brave.”</span>
+        </button>
+      </div>
+
+      <!-- Centered Big Terracotta Voice Mic + Write/Draw Flankers -->
+      <div class="flex flex-col items-center gap-gutter-sm pt-gutter-sm">
+        <div class="flex items-center justify-center gap-gutter-lg">
+          <a href="../journal-entry/JournalEntryCreation.html" aria-label="Write or type" class="w-12 h-12 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">edit_note</span>
+          </a>
+
+          <button type="button" onclick="toggleRecord()" aria-label="Say it out loud" class="w-16 h-16 rounded-full bg-coral-joy text-on-meadow-green flex items-center justify-center shadow-lg transition-transform duration-state-change ease-state-change active:scale-95">
+            <span class="material-symbols-outlined text-headline-lg-mobile" aria-hidden="true">mic</span>
+          </button>
+
+          <a href="../journal-entry/JournalEntryCreation.html" aria-label="Draw a picture" class="w-12 h-12 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">draw</span>
+          </a>
+        </div>
+        <span id="record-label" class="font-playful text-label-lg text-light-on-surface" data-design-text-token="label-lg">Say it out loud</span>
+      </div>
+    </main>
+
+    <script>
+      function pickPrompt(btn) {
+        document.querySelectorAll('.prompt-chip').forEach(function (el) {
+          el.className = 'prompt-chip w-full text-left px-gutter-md py-gutter-md rounded-xl bg-light-surface-container-lowest border border-light-outline-variant font-friendly text-body-lg text-light-on-surface shadow-sm';
+        });
+        btn.className = 'prompt-chip w-full text-left px-gutter-md py-gutter-md rounded-xl bg-sun-gold-light border-2 border-sun-gold font-friendly text-body-lg text-on-sun-gold shadow-sm';
+      }
+      function toggleRecord() {
+        var el = document.getElementById('record-label');
+        el.textContent = el.textContent === 'Say it out loud' ? 'Listening…' : 'Say it out loud';
+      }
+    </script>
+
+    <!-- Unified 5-Screen Bottom Navigation -->
+    <nav aria-label="Child journal navigation" class="fixed bottom-0 left-0 right-0 z-30 h-16 bg-cream-card border-t border-light-outline-variant px-gutter-sm flex items-center justify-around">
+      <a href="../adventure-map/AdventureHomeMap.html" class="flex-1 flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">explore</span>
+        <span class="font-playful text-label-sm leading-none" data-design-text-token="label-sm">Map</span>
+      </a>
+      <a href="../story-missions/StoryMissions.html" aria-current="page" class="flex-1 flex flex-col items-center justify-center gap-gutter-xs text-meadow-green">
+        <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">auto_stories</span>
+        <span class="font-playful text-label-sm leading-none" data-design-text-token="label-sm">Missions</span>
+      </a>
+      <a href="../journal-entry/JournalEntryCreation.html" class="flex-1 flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">edit_square</span>
+        <span class="font-playful text-label-sm leading-none" data-design-text-token="label-sm">Journal</span>
+      </a>
+      <a href="../achievements/AchievementsLevelUp.html" class="flex-1 flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">emoji_events</span>
+        <span class="font-playful text-label-sm leading-none" data-design-text-token="label-sm">Trophies</span>
+      </a>
+      <a href="../memory-garden/MemoryGardenLibrary.html" class="flex-1 flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">yard</span>
+        <span class="font-playful text-label-sm leading-none" data-design-text-token="label-sm">Garden</span>
+      </a>
+    </nav>
+
+  </div>
+
+
+</body></html>
