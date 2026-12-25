@@ -1,49 +1,51 @@
-# LOG: Your Child's Book
+# LOG — Your Child's Book
 
-A private, hands-free child journal guided by **Jaya**, built around a developmental **Milestone Quest Map (Acts I–V)**, a **Baby Teeth Tracker (#1–#20)**, and a tactile **Yearly Passport** keepsake stored strictly on the user's device.
+A private, voice-guided child journal that stays on your device. Speak a moment out loud to **Jaya**, follow your child's milestones, sub-milestones, and teeth along a storybook path from birth to age 18+, and revisit the year in a keepsake **Yearly Passport**.
 
-## Features
+## What It Does
 
-- **1-Click Sample Book (`Raju, 10m`)**: Try the full experience immediately from the Splash or Family Setup screen with 7 seeded memories (including a playable voice lullaby chime), Acts I–II unlocked, and 4 teeth logged.
-- **Hands-Free Voice Companion (`Jaya`)**: Global wake listening (`"Hey Jaya"` / `"ज्या"`), live microphone level meter, continuous multi-turn dialogue, same-day persisted chat history, and strict format separation between text notes and saved voice memories.
-- **Multilingual Indian Language Support**: Supports 11 Indian languages with dynamic `Noto Sans` script loading and regional voice/text pipelines.
-- **Gentle Milestone Age Tips**: Non-blocking developmental window checks (CDC/AAP/ADA) phrased warmly for parents — save as **Early Bloomer** or **Family Note** anytime.
-- **Appearance Modes**: Automatically follows IST time of day (`Day`, `Night`, `Starry`) or lets you pick any theme manually inside Family Setup.
-- **Tactile Yearly Passport**: 3D page-turning passport booklet on a cutting-mat desk with flip spreads and stamped milestones.
-- **Local-First Privacy**: All entries, voice clips, photos (up to 3 per memory), and chat sessions stay in IndexedDB and `localStorage` on the user's device. Export your summary as JSON or erase local data anytime.
+- **Hands-Free with Jaya:** Say *"Hey Jaya"* or *"ज्या"* from anywhere in the app to start a note while your hands are busy. Voice commands are transcribed and discarded unless you specifically choose to save an audio clip.
+- **11 Indian Languages:** Works across English and 10 Indian languages (`hi-IN`, `bn-IN`, `ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `gu-IN`, `pa-IN`, `od-IN`) with automatic script font loading and regional speech recognition and voice playback.
+- **Acts I–X Quest Map & Sub-Milestones:** Tracks major developmental leaps from infancy through age 18+ alongside stepping-stone sub-milestones between each milestone, plus both the `#1–#20` baby teeth arch and the `20 → 32` permanent teeth roadmap.
+- **Gentle Age Guidance:** Milestone and tooth checks follow CDC, AAP, NIMH, and ADA windows without blocking you—every child grows at their own pace, so you can always save a moment as an *Early Bloomer* or *Family Note*.
+- **IST Day, Night & Starry Themes:** Adapts automatically to Indian Standard Time (IST) as you journal morning, evening, or late at night.
+- **Yearly Passport:** A page-flipping year-in-review booklet displaying your saved photos, milestone stamps, age reflections, and voice memories.
+- **Private & Local-First:** Notes, photos (up to 3 per memory), voice clips, and daily chats live strictly in your browser's `IndexedDB` and `localStorage`.
 
-## Architecture
+## How It's Built
 
-```
+```text
 Browser (React 19 + Vite + IndexedDB / localStorage)
-  │
-  ├── SplashScreen / Family Setup (Theme Override + Sample Book Seeder)
-  ├── QuestMapScreen (Acts I–V S-Curve + Baby Teeth Tracker #1–#20)
-  ├── CaptureScreen (Global useJayaVoiceEngine + Live Mic Meter + Chat History)
-  └── PassportScreen (3D Flip Keepsake Booklet)
+  ├── Splash & Family Setup   (Child profile, DOB, caregivers & voice language)
+  ├── Quest Map               (Acts I–X milestones, sub-milestones & 20 → 32 teeth)
+  ├── Capture                 (Jaya voice companion + live mic meter + daily chat)
+  └── Yearly Passport         (Flip-book archive of your year)
          │
-         ▼ (Server-side proxy — SARVAM_API_KEY never exposed to browser)
-Express Backend (server.ts, 15s upstream timeout)
+         ▼  (API key stays on the server)
+Express Server (server.ts, 15s request timeout)
   ├── POST /api/sarvam/speech-to-text    → saaras:v4
-  ├── POST /api/sarvam/chat/completions  → sarvam-105b (tool calling)
-  └── POST /api/sarvam/text-to-speech    → bulbul:v3 (WAV, 24kHz)
+  ├── POST /api/sarvam/chat/completions  → sarvam-105b
+  └── POST /api/sarvam/text-to-speech    → bulbul:v3 (24kHz WAV)
 ```
 
 ## Run Locally
 
-**Prerequisites:** Node.js 20+
+**Requirements:** Node.js 20+
 
 1. Install dependencies:
    ```bash
    npm install
    ```
-2. Configure environment variables (copy `.env.example` to `.env`):
+2. Copy `.env.example` to `.env` and add your Sarvam API key:
    ```bash
+   cp .env.example .env
+   ```
+   ```env
    SARVAM_API_KEY=your_sarvam_api_key
    APP_URL=http://localhost:3000
    ```
-   *(If `SARVAM_API_KEY` is unset, Jaya gracefully falls back to local dialogue parsing and browser Web Speech APIs so the app remains demoable offline.)*
-3. Start the development server:
+   *No key yet? The app still runs using browser Web Speech APIs and local text parsing.*
+3. Start the dev server:
    ```bash
    npm run dev
    ```

@@ -9,7 +9,7 @@ interface MilestoneMedallionIconProps {
 }
 
 /**
- * Crisp single-pass duotone storybook emblems for all 9 milestones.
+ * Crisp single-pass duotone storybook emblems for all milestones (Acts I–X).
  * Zero <feTurbulence> filters or cartoon face anatomy for crisp 60fps legibility.
  */
 export const MilestoneMedallionIcon: React.FC<MilestoneMedallionIconProps> = ({
@@ -275,7 +275,6 @@ export const MilestoneMedallionIcon: React.FC<MilestoneMedallionIconProps> = ({
 
       // 5.1 Golden Crown — regal storybook crown & heart crest
       case 'q-5-1':
-      default:
         return (
           <>
             <path
@@ -305,6 +304,203 @@ export const MilestoneMedallionIcon: React.FC<MilestoneMedallionIconProps> = ({
               strokeWidth="2"
               strokeLinejoin="round"
             />
+          </>
+        );
+
+      // 6.1 Storyteller Book — open storybook with imagination star
+      case 'q-6-1':
+        return (
+          <>
+            <path
+              d="M12 21c7-3 14-2 20 2 6-4 13-5 20-2v25c-7-3-14-2-20 2-6-4-13-5-20-2V21z"
+              fill={secondary}
+              stroke={ink}
+              strokeWidth="2.8"
+              strokeLinejoin="round"
+            />
+            <path d="M32 23v25" stroke={ink} strokeWidth="2.6" strokeLinecap="round" />
+            <path d="M17 29h9M17 35h8M38 29h9M38 35h8" stroke={ink} strokeWidth="2.3" strokeLinecap="round" />
+            <path
+              d="M32 10l1.8 4.4 4.4 1.8-4.4 1.8L32 22.4 30.2 18l-4.4-1.8 4.4-1.8z"
+              fill={accent}
+              stroke={ink}
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+          </>
+        );
+
+      // 6.2 Time Traveler Hourglass — crisp storybook hourglass
+      case 'q-6-2':
+        return (
+          <>
+            <path d="M19 15h26M19 49h26" stroke={ink} strokeWidth="3" strokeLinecap="round" />
+            <path
+              d="M22 15h20c0 9-5 13-10 17 5 4 10 8 10 17H22c0-9 5-13 10-17-5-4-10-8-10-17z"
+              fill={secondary}
+              stroke={ink}
+              strokeWidth="2.7"
+              strokeLinejoin="round"
+            />
+            <path d="M25 46h14c-1.2-4-4-6-7-7.5-3 1.5-5.8 3.5-7 7.5z" fill={primary} />
+            <circle cx="32" cy="23" r="2.2" fill={accent} />
+          </>
+        );
+
+      // 7.1 Tooth Fairy & 6-Year Molars — enamel tooth with fairy star wand
+      case 'q-7-1':
+        return (
+          <>
+            <path
+              d="M21 20c3-3.5 7.5-2 11-.8 3.5-1.2 8-2.7 11 .8 3.3 4 1.8 14-.8 22-1.1 3.4-4.2 3.4-5.2 0l-1.4-4.2c-.6-1.7-2.2-1.7-2.8 0L31.4 42c-1 3.4-4.1 3.4-5.2 0-2.6-8-4.1-18-.2-22z"
+              fill={secondary}
+              stroke={ink}
+              strokeWidth="2.8"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M47 13l1.7 3.8 3.8 1.7-3.8 1.7L47 24l-1.7-3.8-3.8-1.7 3.8-1.7z"
+              fill={primary}
+              stroke={ink}
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            <circle cx="17" cy="18" r="2.5" fill={accent} stroke={ink} strokeWidth="2" />
+          </>
+        );
+
+      // 7.2 Logic & Two-Wheeler — compass wheel with crisp spokes
+      case 'q-7-2':
+        return (
+          <>
+            <circle cx="32" cy="32" r="18" fill={secondary} stroke={ink} strokeWidth="2.8" />
+            <circle cx="32" cy="32" r="11.5" fill={primary} stroke={ink} strokeWidth="2.4" />
+            <path
+              d="M32 14v36M14 32h36M19.5 19.5l25 25M44.5 19.5l-25 25"
+              stroke={ink}
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+            <circle cx="32" cy="32" r="4.5" fill={accent} stroke={ink} strokeWidth="2.4" />
+          </>
+        );
+
+      // 8.1 Peer Crew & Premolar Swap — twin mountain peaks & friendship pennant
+      case 'q-8-1':
+        return (
+          <>
+            <path
+              d="M12 46l13-22 8 13 6-9 13 18H12z"
+              fill={primary}
+              stroke={ink}
+              strokeWidth="2.8"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M20 33l5-9 5 9-5-2.5z"
+              fill={secondary}
+              stroke={ink}
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            <path d="M39 28V14l10 4-10 4" fill={accent} stroke={ink} strokeWidth="2.4" strokeLinejoin="round" />
+          </>
+        );
+
+      // 8.2 12-Year Molars & Growth Spurt — rising constellation & soaring kite
+      case 'q-8-2':
+        return (
+          <>
+            <path
+              d="M32 12l15 16-15 20-15-20 15-16z"
+              fill={primary}
+              stroke={ink}
+              strokeWidth="2.8"
+              strokeLinejoin="round"
+            />
+            <path d="M32 12v36M17 28h30" stroke={ink} strokeWidth="2.2" />
+            <circle cx="32" cy="28" r="4.5" fill={secondary} stroke={ink} strokeWidth="2.2" />
+            <circle cx="49" cy="15" r="2.5" fill={accent} stroke={ink} strokeWidth="2" />
+          </>
+        );
+
+      // 9.1 Midnight Clock & 11 PM Brain — crescent moon & midnight star
+      case 'q-9-1':
+        return (
+          <>
+            <path
+              d="M38 14a18 18 0 1 0 12 30.8A14.5 14.5 0 0 1 38 14z"
+              fill={primary}
+              stroke={ink}
+              strokeWidth="2.8"
+              strokeLinejoin="round"
+            />
+            <circle cx="44" cy="22" r="5" fill={secondary} stroke={ink} strokeWidth="2.4" />
+            <path d="M44 19v3l2 1.5" stroke={ink} strokeWidth="2" strokeLinecap="round" />
+            <circle cx="20" cy="20" r="2.3" fill={accent} stroke={ink} strokeWidth="1.8" />
+          </>
+        );
+
+      // 9.2 First Principles & Own Voice — crisp lantern torch flame
+      case 'q-9-2':
+        return (
+          <>
+            <path
+              d="M32 12c6 6 9 11.5 9 16.5a9 9 0 1 1-18 0c0-5 3-10.5 9-16.5z"
+              fill={accent}
+              stroke={ink}
+              strokeWidth="2.7"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M32 21c3 3.2 4.5 6 4.5 8.5a4.5 4.5 0 1 1-9 0c0-2.5 1.5-5.3 4.5-8.5z"
+              fill={primary}
+            />
+            <rect x="26" y="38" width="12" height="12" rx="3" fill={secondary} stroke={ink} strokeWidth="2.6" />
+            <path d="M24 50h16" stroke={ink} strokeWidth="2.8" strokeLinecap="round" />
+          </>
+        );
+
+      // 10.1 Executive Wings & Lighthouse — beacon tower with light rays
+      case 'q-10-1':
+        return (
+          <>
+            <path
+              d="M25 50l3-24h8l3 24H25z"
+              fill={secondary}
+              stroke={ink}
+              strokeWidth="2.7"
+              strokeLinejoin="round"
+            />
+            <rect x="26" y="18" width="12" height="8" rx="2" fill={primary} stroke={ink} strokeWidth="2.5" />
+            <path d="M24 18l8-6 8 6H24z" fill={accent} stroke={ink} strokeWidth="2.4" strokeLinejoin="round" />
+            <path d="M13 19l9 2M14 26l8-1M51 19l-9 2M50 26l-8-1" stroke={ink} strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M20 50h24" stroke={ink} strokeWidth="2.8" strokeLinecap="round" />
+          </>
+        );
+
+      // 10.2 Wisdom Teeth & Adult Threshold — horizon sun & graduation star crest
+      case 'q-10-2':
+      default:
+        return (
+          <>
+            <path d="M12 42h40" stroke={ink} strokeWidth="2.8" strokeLinecap="round" />
+            <path
+              d="M18 42a14 14 0 0 1 28 0H18z"
+              fill={primary}
+              stroke={ink}
+              strokeWidth="2.8"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M32 13l14 6.5-14 6.5-14-6.5L32 13z"
+              fill={secondary}
+              stroke={ink}
+              strokeWidth="2.6"
+              strokeLinejoin="round"
+            />
+            <path d="M46 19.5v7.5" stroke={ink} strokeWidth="2.4" strokeLinecap="round" />
+            <circle cx="46" cy="28.5" r="2.2" fill={accent} stroke={ink} strokeWidth="1.8" />
           </>
         );
     }

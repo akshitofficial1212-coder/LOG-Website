@@ -40,13 +40,13 @@ export interface SideQuest {
 
 export interface MilestoneDefinition {
   id: string;
-  actNumber: 1 | 2 | 3 | 4 | 5;
+  actNumber: number;
   actTitle: string;
   actRangeLabel: string;
-  code: string; // e.g. "1.1", "3.1"
+  code: string; // e.g. "2.1", "6.1", "10.2"
   title: string;
   summary: string;
-  yearBucket: 1 | 2 | 3; // 0-12m, 13-24m, 25-36m
+  yearBucket: number; // 1..18+ year bucket
   avgWindowLabel: string;
   avgWindowMonths: [number, number];
   plausibleWindowMonths: [number, number];
@@ -66,7 +66,7 @@ export interface ToothDefinition {
   label: string;
   groupLabel: string;
   avgMonths: [number, number];
-  questId: 'q-3-1' | 'q-4-1' | 'q-5-1';
+  questId: string;
   requiresAnyOf?: string[];
   slotIndex: number; // visual ordering left -> right across arch (0..9)
 }

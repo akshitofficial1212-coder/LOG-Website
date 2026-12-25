@@ -855,7 +855,7 @@ export const Spread07Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
 
 export const Spread07Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
   const borderClass = theme === 'starry' ? 'border-[#1E1B4B]/90' : 'border-[#1B6B42]/90';
-  const nextAct = stats.nextMilestone?.actNumber ?? 5;
+  const nextAct = stats.nextMilestone?.actNumber ?? 10;
 
   return (
     <div
@@ -887,7 +887,7 @@ export const Spread07Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
             </>
           ) : (
             <div className="bp-font-serif italic text-[18px] text-[#1B6B42] mt-2">
-              All Acts I–V milestones unlocked for {stats.childName}!
+              All Acts I–X milestones unlocked for {stats.childName}!
             </div>
           )}
         </div>

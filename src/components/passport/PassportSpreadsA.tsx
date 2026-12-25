@@ -770,7 +770,7 @@ export const Spread03Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
         <div className="mt-auto mb-[32px] relative -mr-7">
           <div className="h-[56px] rounded-l-full bg-[#7be8b3] flex items-center pl-6 pr-3">
             <span className="bp-font-serif text-[17px] text-[#17281e]">
-              Acts I–V developmental roadmap...
+              Acts I–X developmental roadmap...
             </span>
           </div>
           <div className="flex justify-between pr-12 pl-3 pt-2 bp-font-mono text-[9px] text-[#55524c] tabular-nums">
@@ -779,10 +779,10 @@ export const Spread03Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
               BIRTH
             </span>
             <span className="flex flex-col items-center">
-              <span className="w-px h-2 bg-[#1c1b18]/35 mb-1" />6M
+              <span className="w-px h-2 bg-[#1c1b18]/35 mb-1" />3Y
             </span>
             <span className="flex flex-col items-center">
-              <span className="w-px h-2 bg-[#1c1b18]/35 mb-1" />12M
+              <span className="w-px h-2 bg-[#1c1b18]/35 mb-1" />7Y
             </span>
           </div>
         </div>
@@ -811,7 +811,7 @@ export const Spread03Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
               {stats.actsExploredCount}
             </div>
             <div className="bp-font-mono text-[10px] tracking-[0.18em] text-[#55524c] mt-2 uppercase">
-              ACTS EXPLORED (OF 5)
+              ACTS EXPLORED (OF 10)
             </div>
           </div>
           <div className="border-t border-black/[0.08] px-6 py-4 text-left bg-[#faf9f6]">
@@ -860,14 +860,14 @@ export const Spread03Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
 
           <div className="flex justify-between pl-14 pr-2 pt-2 bp-font-mono text-[9px] text-[#55524c] tabular-nums">
             <span className="flex flex-col items-center">
-              <span className="w-px h-2 bg-[#1c1b18]/35 mb-1" />18M
+              <span className="w-px h-2 bg-[#1c1b18]/35 mb-1" />11Y
             </span>
             <span className="flex flex-col items-center">
-              <span className="w-px h-2 bg-[#1c1b18]/35 mb-1" />24M
+              <span className="w-px h-2 bg-[#1c1b18]/35 mb-1" />15Y
             </span>
             <span className="flex flex-col items-end">
               <span className="w-px h-2 bg-[#1c1b18]/35 mb-1" />
-              36M
+              18Y
             </span>
           </div>
         </div>

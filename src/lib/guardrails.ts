@@ -44,6 +44,8 @@ export function matchMilestoneFromText(text: string): string | undefined {
 }
 
 function detectExplicitAgeMonths(text: string): number | null {
+  const yMatch = text.match(/\b(\d{1,2}(?:\.\d+)?)\s*(?:years?|yrs?)\s*(?:old)?\b/i);
+  if (yMatch) return Math.round(Number(yMatch[1]) * 12);
   const mMatch = text.match(/\b(\d{1,2})\s*(?:months?|mos?|m)\s*(?:old)?\b/i);
   if (mMatch) return Number(mMatch[1]);
   const wMatch = text.match(/\b(\d{1,2})\s*(?:weeks?|wks?)\s*(?:old)?\b/i);
@@ -134,6 +136,26 @@ export function evaluateMilestoneVerification({
       headline: 'Early tooth check',
       question: `Tooth #1 usually arrives around 6–10 months (often from 4m). Was this a natal tooth or a date slip, or should I save it as an Early Bloomer?`,
       detail: 'Age tip: First lower tooth typically arrives after 3 months.',
+    };
+  }
+
+  if (/\b(wobbly tooth|lost tooth|tooth fairy|6-year molar|first permanent tooth)\b/i.test(lower) && ageMonths !== null && ageMonths < 48) {
+    return {
+      kind: 'age_window',
+      milestoneId: 'q-7-1',
+      headline: 'Permanent tooth window check',
+      question: `Baby teeth usually start shedding and 6-year molars erupt around ages 6–7. At ${ageMonths}m, would you like to save this as an Early Bloomer or Family Note?`,
+      detail: 'Typical window: 5–8 years (ADA mixed dentition).',
+    };
+  }
+
+  if (/\b(wisdom tooth|wisdom teeth)\b/i.test(lower) && ageMonths !== null && ageMonths < 144) {
+    return {
+      kind: 'age_window',
+      milestoneId: 'q-10-2',
+      headline: 'Wisdom teeth window check',
+      question: `Third molars (wisdom teeth) typically emerge around ages 17–21. Did you mean another molar, or save as a Family Note?`,
+      detail: 'Typical window: 17–21 years (ADA).',
     };
   }
 

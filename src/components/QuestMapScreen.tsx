@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, CheckCircle2, Clock, MapPin, Mic, Star, X } from 'lucide-react';
 import { useLog } from '../context/LogContext';
-import { MILESTONE_CATALOG } from '../data/milestones';
+import { MILESTONE_CATALOG, PERMANENT_DENTAL_PHASES } from '../data/milestones';
 import { calculateAgeMonths, formatChildAge } from '../lib/guardrails';
 import { triggerHaptic } from '../lib/haptics';
 import { isMilestoneCompleted, type MilestoneDefinition, type SideQuest } from '../types/log';
@@ -37,6 +37,44 @@ const NODE_META: Record<string, ShortMeta> = {
   },
   'q-4-2': { shortLabel: 'Mirror Moment', ageChip: '18–24m', align: 'left', isLandmark: true },
   'q-5-1': { shortLabel: 'Full 20 Teeth & Identity', ageChip: '24–36m', align: 'center', isLandmark: true },
+  'q-6-1': {
+    shortLabel: 'Theory of Mind & Stories',
+    ageChip: '3.5–4y',
+    align: 'left',
+    isLandmark: true,
+    bannerBefore: 'Act 6: The "Why?" Universe & Invisible Worlds (3–5 Yrs)',
+  },
+  'q-6-2': { shortLabel: 'Time Travelers & Rhymes', ageChip: '4.5–5y', align: 'right' },
+  'q-7-1': {
+    shortLabel: 'Wobbly Tooth & 6-Yr Molars',
+    ageChip: '6–7y',
+    align: 'left',
+    isLandmark: true,
+    bannerBefore: 'Act 7: The Tooth Fairy & Big-Kid Leap (6–8 Yrs)',
+  },
+  'q-7-2': { shortLabel: 'Logic, Rules & Two-Wheeler', ageChip: '7–8y', align: 'right' },
+  'q-8-1': {
+    shortLabel: 'Peer Shift & Premolars',
+    ageChip: '9–11y',
+    align: 'left',
+    bannerBefore: 'Act 8: The Crew, Grit & Great Tooth Swap (9–12 Yrs)',
+  },
+  'q-8-2': { shortLabel: '12-Yr Molars & Growth Spurt', ageChip: '11–13y', align: 'right', isLandmark: true },
+  'q-9-1': {
+    shortLabel: '11 PM Brain & Pruning',
+    ageChip: '13–15y',
+    align: 'left',
+    isLandmark: true,
+    bannerBefore: 'Act 9: The Midnight Clock & Identity Fire (13–15 Yrs)',
+  },
+  'q-9-2': { shortLabel: 'Own Voice & Principles', ageChip: '14–16y', align: 'right' },
+  'q-10-1': {
+    shortLabel: 'Executive Wings & Solo',
+    ageChip: '16–17y',
+    align: 'left',
+    bannerBefore: 'Act 10: The Horizon & Launching Solo (16–18 Yrs)',
+  },
+  'q-10-2': { shortLabel: 'Wisdom Teeth & Adult Leap', ageChip: '17–18+y', align: 'center', isLandmark: true },
 };
 
 const SUB_WAVE_POSITIONS: Array<{ rowClass: string; labelSide: 'right' | 'left' }> = [
@@ -732,13 +770,46 @@ export const QuestMapScreen: React.FC = () => {
               })}
             </div>
 
-            {/* ADA Teeth Progression Arch on Dental Quests */}
-            {selectedQuest.isDentalQuest && (
+            {/* ADA Teeth Progression Arch on Baby Dental Quests or Permanent Dental Roadmap (20 -> 32) on Acts VII–X */}
+            {selectedQuest.isDentalQuest && selectedQuest.actNumber <= 5 && (
               <TeethArchTracker
                 dob={profile.dob}
                 loggedToothIds={allLoggedTeethIds}
                 onToggleTooth={(qId, toothId, status) => void toggleTooth(qId, toothId, status)}
               />
+            )}
+
+            {selectedQuest.isDentalQuest && selectedQuest.actNumber >= 7 && (
+              <div className="rounded-2xl bg-surface-lowest border border-outline-variant p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="font-playful text-base font-bold text-ink-black">
+                    The Dental Story After 20 Baby Teeth (ADA)
+                  </span>
+                  <span className="font-friendly text-xs font-semibold text-meadow-green">
+                    20 primary → 32 adult
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2">
+                  {PERMANENT_DENTAL_PHASES.map((phase) => (
+                    <div
+                      key={phase.ageLabel}
+                      className="rounded-xl bg-cream-card border border-outline-variant/80 px-3.5 py-2.5 flex flex-col gap-0.5"
+                    >
+                      <div className="flex items-baseline justify-between gap-2 flex-wrap">
+                        <span className="font-playful text-xs font-bold text-ink-black">
+                          {phase.ageLabel} · {phase.title}
+                        </span>
+                        <span className="font-friendly text-[11px] font-semibold text-on-surface-variant tabular-nums">
+                          {phase.toothCountRange}
+                        </span>
+                      </div>
+                      <p className="font-friendly text-xs text-on-surface-variant leading-relaxed">
+                        {phase.detail}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
 
             {/* Primary Actions */}

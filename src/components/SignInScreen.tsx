@@ -172,7 +172,7 @@ export const SignInScreen: React.FC = () => {
                   <input
                     id="start-year"
                     type="number"
-                    min={2018}
+                    min={2000}
                     max={currentYear}
                     value={appStartYear}
                     onChange={(e) => setAppStartYear(Number(e.target.value))}

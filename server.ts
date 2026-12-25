@@ -62,7 +62,7 @@ const JAYA_TOOLS = [
           format: { type: 'string', enum: ['text', 'voice'] },
           transcript: { type: 'string', description: 'Cleaned journal entry text.' },
           follow_up_needed: { type: 'boolean', description: 'True if one short clarifying question helps.' },
-          milestone_id: { type: 'string', description: 'Optional matching quest ID such as q-1-1 or q-3-2.' },
+          milestone_id: { type: 'string', description: 'Optional matching quest ID across Acts I–X (e.g. q-2-1, q-3-2, q-6-1, q-7-1, q-8-2, q-9-1, q-10-2).' },
         },
         required: ['format', 'transcript', 'follow_up_needed'],
       },

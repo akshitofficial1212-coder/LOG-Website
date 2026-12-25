@@ -1,4 +1,4 @@
-import { MILESTONE_CATALOG, getMilestoneById } from '../data/milestones';
+import { MILESTONE_CATALOG, getHumanizedAgeOneLiner, getMilestoneById } from '../data/milestones';
 import { calculateAgeMonths, formatChildAge } from './guardrails';
 import {
   isMilestoneCompleted,
@@ -405,8 +405,10 @@ export function computePassportYearStats(
       return bScore - aScore;
     })[0] ?? null;
 
+  const ageOneLiner = getHumanizedAgeOneLiner(calculateAgeMonths(profile.dob));
   const featuredStory =
     featuredEntry?.transcript ||
+    ageOneLiner ||
     `Every giggle, sleepy curl, and first discovery with ${childName} belongs on these pages.`;
   const featuredStoryDate = featuredEntry ? formatShortDate(featuredEntry.createdAt) : `${selectedYear}`;
 
