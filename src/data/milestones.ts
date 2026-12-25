@@ -9,31 +9,6 @@ export const MILESTONE_ACTS = [
 ];
 
 export const MILESTONE_CATALOG: MilestoneDefinition[] = [
-  // ACT I — 0-3 Months
-  {
-    id: 'q-1-1',
-    actNumber: 1,
-    actTitle: 'Sensory Awakening & Survival Ninjas',
-    actRangeLabel: '0–3 Months',
-    code: '1.1',
-    title: 'The First Gaze & Social Smile',
-    summary: 'Your baby shifts from reflexive crying to purposefully locking eyes and giving their first true social smile.',
-    yearBucket: 1,
-    avgWindowLabel: '6–8 weeks (0–2 Months)',
-    avgWindowMonths: [1.4, 2.0],
-    plausibleWindowMonths: [0.7, 3.0],
-    prerequisites: [],
-    sideQuests: [
-      { id: 'sq-1-1-a', title: 'High-Contrast Scanner', avgTime: '0–4 wks', detail: 'Focuses at 8–12 inches, the exact feeding distance to a parent’s face.' },
-      { id: 'sq-1-1-b', title: 'Palmar Grasp & Fencing Reflexes', avgTime: 'Birth–2m', detail: 'Grips fingers tightly and extends arm like a fencer when head turns.' },
-      { id: 'sq-1-1-c', title: 'Stepping Illusion', avgTime: 'Birth–2m', detail: 'Makes rhythmic stepping motions when feet touch a flat surface.' },
-      { id: 'sq-1-1-d', title: 'Tummy-Time Head Lift', avgTime: '6–8 wks', detail: 'Lifts head briefly on tummy, opens hands, and calms to parent’s voice.' },
-    ],
-    upcomingTeaser: 'Newborns start with ~20/200 to 20/400 vision and see best in bold black-and-white contrast, so your eyes and hairline at 8–12 inches away are their favorite sight on Earth!',
-    unlockedRewardFact: 'Social connection unlocked! During this window, your baby’s brain forms up to 1 million neural connections every second as they wire your face and voice into memory.',
-    guardrailNote: 'Plausible window: 3 wks–3m. Flag if intentional social smile is logged in week 1 (likely reflexive).',
-    matchKeywords: ['social smile', 'first smile', 'smiled at me', 'locked eyes', 'eye contact', 'tummy time', 'gaze'],
-  },
 
   // ACT II — 3-6 Months
   {

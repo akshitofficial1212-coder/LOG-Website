@@ -246,6 +246,7 @@ export async function runJayaReasoning(
         childAgeMonths: ageMonths,
         currentDraftText: currentDraft?.transcript ?? '',
         currentDraftFormat: currentDraft?.format ?? 'text',
+        languageCode: profile.languageCode || 'en-IN',
       }),
     });
 
@@ -313,6 +314,11 @@ export async function runJayaReasoning(
 
 let activeAudioEl: HTMLAudioElement | null = null;
 
+function emitAudioPlayback(playing: boolean): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent('log-audio-playback', { detail: playing }));
+}
+
 export function stopJayaSpeaking(): void {
   if (activeAudioEl) {
     activeAudioEl.pause();
@@ -322,6 +328,7 @@ export function stopJayaSpeaking(): void {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
+  emitAudioPlayback(false);
 }
 
 function browserTtsFallback(text: string, languageCode: string): Promise<void> {
@@ -349,6 +356,7 @@ export async function speakWithJaya(text: string, languageCode: string): Promise
   const clean = text.trim();
   if (!clean) return;
   stopJayaSpeaking();
+  emitAudioPlayback(true);
 
   try {
     const res = await fetch('/api/sarvam/text-to-speech', {
@@ -390,5 +398,7 @@ export async function speakWithJaya(text: string, languageCode: string): Promise
     });
   } catch {
     await browserTtsFallback(clean, languageCode);
+  } finally {
+    emitAudioPlayback(false);
   }
 }

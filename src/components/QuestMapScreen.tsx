@@ -4,7 +4,7 @@ import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
 import { calculateAgeMonths, formatChildAge } from '../lib/guardrails';
 import { triggerHaptic } from '../lib/haptics';
-import type { MilestoneDefinition } from '../types/log';
+import { isMilestoneCompleted, type MilestoneDefinition, type SideQuest } from '../types/log';
 import { MilestoneMedallionIcon } from './MilestoneMedallionIcon';
 import { TeethArchTracker } from './TeethArchTracker';
 
@@ -14,12 +14,11 @@ interface ShortMeta {
   shortLabel: string;
   ageChip: string;
   align: 'left' | 'right' | 'center';
-  isBoss?: boolean;
+  isLandmark?: boolean;
   bannerBefore?: string;
 }
 
 const NODE_META: Record<string, ShortMeta> = {
-  'q-1-1': { shortLabel: 'Social Smile', ageChip: '6–8w', align: 'right' },
   'q-2-1': { shortLabel: 'Cooing & Belly Laughs', ageChip: '3–4m', align: 'left' },
   'q-2-2': { shortLabel: 'Rolling & Mirror Buddy', ageChip: '5–6m', align: 'right' },
   'q-3-1': {
@@ -28,7 +27,7 @@ const NODE_META: Record<string, ShortMeta> = {
     align: 'left',
     bannerBefore: 'Act 3: Teething, Babbling & First Steps (6–16m)',
   },
-  'q-3-2': { shortLabel: 'First Word Milestone', ageChip: '9–12m', align: 'right', isBoss: true },
+  'q-3-2': { shortLabel: 'First Word Milestone', ageChip: '9–12m', align: 'right', isLandmark: true },
   'q-3-3': { shortLabel: 'First Solo Steps', ageChip: '10–14m', align: 'left' },
   'q-4-1': {
     shortLabel: 'Molars, Canines & Words',
@@ -36,15 +35,17 @@ const NODE_META: Record<string, ShortMeta> = {
     align: 'right',
     bannerBefore: 'Acts 4 & 5: Sense of Self (13–36m)',
   },
-  'q-4-2': { shortLabel: 'Mirror Moment', ageChip: '18–24m', align: 'left', isBoss: true },
-  'q-5-1': { shortLabel: 'Full 20 Teeth & Identity', ageChip: '24–36m', align: 'center', isBoss: true },
+  'q-4-2': { shortLabel: 'Mirror Moment', ageChip: '18–24m', align: 'left', isLandmark: true },
+  'q-5-1': { shortLabel: 'Full 20 Teeth & Identity', ageChip: '24–36m', align: 'center', isLandmark: true },
 };
 
-const TEETHING_PILLS = [
-  { label: 'Tooth #1', ids: ['t-1'] },
-  { label: 'Tooth #2', ids: ['t-2'] },
-  { label: 'Teeth #3–4', ids: ['t-3', 't-4'] },
-  { label: 'Teeth #5–8', ids: ['t-5', 't-6', 't-7', 't-8'] },
+const SUB_WAVE_POSITIONS: Array<{ rowClass: string; labelSide: 'right' | 'left' }> = [
+  { rowClass: 'justify-start pl-[8%] sm:pl-[14%] md:pl-[18%]', labelSide: 'right' },
+  { rowClass: 'justify-start pl-[20%] sm:pl-[28%] md:pl-[33%]', labelSide: 'right' },
+  { rowClass: 'justify-end pr-[20%] sm:pr-[28%] md:pr-[33%]', labelSide: 'left' },
+  { rowClass: 'justify-end pr-[8%] sm:pr-[14%] md:pr-[18%]', labelSide: 'left' },
+  { rowClass: 'justify-end pr-[20%] sm:pr-[28%] md:pr-[33%]', labelSide: 'left' },
+  { rowClass: 'justify-start pl-[20%] sm:pl-[28%] md:pl-[33%]', labelSide: 'right' },
 ];
 
 interface TrackGeometry {
@@ -58,15 +59,14 @@ function buildSmoothSCurve(points: Array<{ x: number; y: number }>): string {
   if (points.length < 2) return '';
   let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
   for (let i = 0; i < points.length - 1; i += 1) {
+    const pPrev = points[Math.max(0, i - 1)];
     const p0 = points[i];
     const p1 = points[i + 1];
-    const dy = p1.y - p0.y;
-    const c1y = p0.y + dy * 0.52;
-    const c2y = p1.y - dy * 0.52;
-    // Slight outward bow creates an organic storybook S-curve between medallions
-    const bow = i % 2 === 0 ? 46 : -46;
-    const c1x = p0.x + (p1.x - p0.x) * 0.12 + bow * 0.35;
-    const c2x = p1.x - (p1.x - p0.x) * 0.12 - bow * 0.15;
+    const pNext = points[Math.min(points.length - 1, i + 2)];
+    const c1x = p0.x + (p1.x - pPrev.x) * 0.16;
+    const c1y = p0.y + (p1.y - pPrev.y) * 0.16;
+    const c2x = p1.x - (pNext.x - p0.x) * 0.16;
+    const c2y = p1.y - (pNext.y - p0.y) * 0.16;
     d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
   }
   return d;
@@ -83,6 +83,10 @@ export const QuestMapScreen: React.FC = () => {
   } = useLog();
 
   const [selectedQuest, setSelectedQuest] = useState<MilestoneDefinition | null>(null);
+  const [selectedSubQuest, setSelectedSubQuest] = useState<{
+    quest: MilestoneDefinition;
+    sideQuest: SideQuest;
+  } | null>(null);
   const trackWrapRef = useRef<HTMLDivElement | null>(null);
   const circleRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const sheetRef = useRef<HTMLDivElement | null>(null);
@@ -205,13 +209,16 @@ export const QuestMapScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!selectedQuest) return;
+    if (!selectedQuest && !selectedSubQuest) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') dismissSheet();
+      if (e.key === 'Escape') {
+        if (selectedSubQuest) setSelectedSubQuest(null);
+        else dismissSheet();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [dismissSheet, selectedQuest]);
+  }, [dismissSheet, selectedQuest, selectedSubQuest]);
 
   const babyAgeMonths = useMemo(() => calculateAgeMonths(profile.dob), [profile.dob]);
   const babyAgeLabel = useMemo(() => formatChildAge(profile.dob), [profile.dob]);
@@ -234,7 +241,7 @@ export const QuestMapScreen: React.FC = () => {
 
   // Single clear active milestone medallion so butterflies know where to perch
   const activeQuestId = useMemo(() => {
-    const unachieved = MILESTONE_CATALOG.filter((q) => !progressMap[q.id]);
+    const unachieved = MILESTONE_CATALOG.filter((q) => !isMilestoneCompleted(progressMap[q.id]));
     if (unachieved.length === 0) return MILESTONE_CATALOG[MILESTONE_CATALOG.length - 1].id;
     if (babyAgeMonths !== null) {
       const windowMatch = unachieved.find((q) => babyAgeMonths <= q.plausibleWindowMonths[1] + 1);
@@ -245,26 +252,42 @@ export const QuestMapScreen: React.FC = () => {
 
   const getQuestState = useCallback(
     (quest: MilestoneDefinition): QuestState => {
-      if (progressMap[quest.id]) return 'past';
+      if (isMilestoneCompleted(progressMap[quest.id])) return 'past';
       if (quest.id === activeQuestId) return 'current';
       return 'upcoming';
     },
     [activeQuestId, progressMap]
   );
 
-  // Measure actual medallion circle centers to keep the em-dash SVG track pixel-aligned at every viewport
+  // Measure actual medallion & sub-milestone circle centers so the em-dash SVG track stays pixel-aligned
   const recomputeTrack = useCallback(() => {
     const wrap = trackWrapRef.current;
     if (!wrap) return;
     const wrapRect = wrap.getBoundingClientRect();
-    const pts: Array<{ id: string; x: number; y: number }> = [];
+    const pts: Array<{ key: string; reached: boolean; x: number; y: number }> = [];
 
     for (const q of MILESTONE_CATALOG) {
+      const completedSubs = progressMap[q.id]?.completedSideQuestIds ?? [];
+      const questCompleted = isMilestoneCompleted(progressMap[q.id]);
+      for (const sq of q.sideQuests) {
+        const subKey = `sub-${q.id}-${sq.id}`;
+        const subEl = circleRefs.current[subKey];
+        if (!subEl) continue;
+        const r = subEl.getBoundingClientRect();
+        pts.push({
+          key: subKey,
+          reached: questCompleted || completedSubs.includes(sq.id),
+          x: r.left - wrapRect.left + r.width / 2,
+          y: r.top - wrapRect.top + r.height / 2,
+        });
+      }
+
       const el = circleRefs.current[q.id];
       if (!el) continue;
       const r = el.getBoundingClientRect();
       pts.push({
-        id: q.id,
+        key: q.id,
+        reached: questCompleted || q.id === activeQuestId,
         x: r.left - wrapRect.left + r.width / 2,
         y: r.top - wrapRect.top + r.height / 2,
       });
@@ -272,10 +295,10 @@ export const QuestMapScreen: React.FC = () => {
 
     if (pts.length < 2) return;
 
-    // Gold path extends through the active node (or furthest completed node)
+    // Gold path extends through the furthest completed sub-milestone, completed milestone, or active node
     let goldEndIdx = 0;
     pts.forEach((pt, idx) => {
-      if (progressMap[pt.id] || pt.id === activeQuestId) {
+      if (pt.reached) {
         goldEndIdx = Math.max(goldEndIdx, idx);
       }
     });
@@ -362,128 +385,102 @@ export const QuestMapScreen: React.FC = () => {
             </svg>
           )}
 
-          {/* Alternating Tactile Circular Medallions */}
-          <div className="relative z-10 flex flex-col gap-10 sm:gap-12 py-4">
-            {MILESTONE_CATALOG.map((quest) => {
-              const meta = NODE_META[quest.id] ?? {
-                shortLabel: quest.title,
-                ageChip: quest.avgWindowLabel,
-                align: 'center',
-              };
-              const state = getQuestState(quest);
-              const isPast = state === 'past';
-              const isCurrent = state === 'current';
-              const isBoss = Boolean(meta.isBoss);
-              const isTeethingMain = quest.id === 'q-3-1';
+          {/* Alternating Tactile Circular Medallions & Sub-Milestone Stepping Stones */}
+          <div className="relative z-10 flex flex-col gap-6 sm:gap-7 py-4">
+            {(() => {
+              let waveStep = 0;
+              return MILESTONE_CATALOG.map((quest) => {
+                const meta = NODE_META[quest.id] ?? {
+                  shortLabel: quest.title,
+                  ageChip: quest.avgWindowLabel,
+                  align: 'center',
+                };
+                const state = getQuestState(quest);
+                const isPast = state === 'past';
+                const isCurrent = state === 'current';
+                const isLandmark = Boolean(meta.isLandmark);
+                const isTeethingMain = quest.id === 'q-3-1';
+                const completedSubIds = progressMap[quest.id]?.completedSideQuestIds ?? [];
 
-              const rowAlignClass =
-                meta.align === 'right'
-                  ? 'justify-end pr-4 sm:pr-12 md:pr-24'
-                  : meta.align === 'left'
-                    ? 'justify-start pl-4 sm:pl-12 md:pl-24'
-                    : 'justify-center';
+                const rowAlignClass =
+                  meta.align === 'right'
+                    ? 'justify-end pr-4 sm:pr-12 md:pr-24'
+                    : meta.align === 'left'
+                      ? 'justify-start pl-4 sm:pl-12 md:pl-24'
+                      : 'justify-center';
 
-              const medallionCircleClasses = isPast
-                ? 'w-20 h-20 sm:w-[86px] sm:h-[86px] bg-[#F4CE54] border-4 border-[#FFFDF8] medallion-gold'
-                : isCurrent
-                  ? 'w-24 h-24 sm:w-[104px] sm:h-[104px] bg-[#14746F] border-4 border-[#FFFDF8] medallion-teal medallion-active-bob'
-                  : isBoss
-                    ? 'w-20 h-20 sm:w-[86px] sm:h-[86px] bg-[#FAF7F0] border-4 border-[#F4CE54] medallion-boss-upcoming'
-                    : 'w-20 h-20 sm:w-[84px] sm:h-[84px] bg-[#FAF7F0] border-4 border-[#FFFDF8] medallion-locked';
+                const medallionCircleClasses = isPast
+                  ? 'w-20 h-20 sm:w-[86px] sm:h-[86px] bg-[#F4CE54] border-4 border-[#FFFDF8] medallion-gold'
+                  : isCurrent
+                    ? 'w-24 h-24 sm:w-[104px] sm:h-[104px] bg-[#14746F] border-4 border-[#FFFDF8] medallion-teal medallion-active-bob'
+                    : isLandmark
+                      ? 'w-20 h-20 sm:w-[86px] sm:h-[86px] bg-[#FAF7F0] border-4 border-[#F4CE54] medallion-boss-upcoming'
+                      : 'w-20 h-20 sm:w-[84px] sm:h-[84px] bg-[#FAF7F0] border-4 border-[#FFFDF8] medallion-locked';
 
-              return (
-                <React.Fragment key={quest.id}>
-                  {/* Minimal Centered Act Pill Divider (matching HTML reference) */}
-                  {meta.bannerBefore && (
-                    <div className="flex justify-center py-2">
-                      <span className="px-4 py-1.5 rounded-2xl bg-[#FAF7F0]/92 dark:bg-[#1E1B4B]/90 backdrop-blur-md border border-[#14746F]/60 dark:border-[#F4CE54]/50 text-[#1E325C] dark:text-[#F8FAFC] font-playful text-xs font-bold shadow-sm text-center">
-                        {meta.bannerBefore}
-                      </span>
-                    </div>
-                  )}
+                return (
+                  <React.Fragment key={quest.id}>
+                    {/* Minimal Centered Act Pill Divider */}
+                    {meta.bannerBefore && (
+                      <div className="flex justify-center py-2">
+                        <span className="px-4 py-1.5 rounded-2xl bg-[#FAF7F0]/92 dark:bg-[#1E1B4B]/90 backdrop-blur-md border border-[#14746F]/60 dark:border-[#F4CE54]/50 text-[#1E325C] dark:text-[#F8FAFC] font-playful text-xs font-bold shadow-sm text-center">
+                          {meta.bannerBefore}
+                        </span>
+                      </div>
+                    )}
 
-                  {isTeethingMain ? (
-                    <div className="flex flex-col md:flex-row items-center justify-start pl-4 sm:pl-10 md:pl-16 gap-4 sm:gap-5">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedQuest(quest)}
-                        className="medallion-tappable group relative flex flex-col items-center gap-2 text-center shrink-0 cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2DD4BF]/60 medallion-squircle"
-                      >
-                        {isCurrent && (
-                          <div className="pin-gentle-float px-3 py-1 rounded-2xl bg-[#1E325C] text-[#FFFDF8] font-playful text-xs font-semibold shadow-sm flex items-center gap-1.5 border border-[#FFFDF8]/30">
-                            <MapPin className="w-3.5 h-3.5 text-[#2DD4BF] shrink-0" strokeWidth={2.5} aria-hidden="true" />
-                            <span>{pinText}</span>
-                          </div>
-                        )}
-                        <div
-                          ref={(el) => {
-                            circleRefs.current[quest.id] = el;
-                          }}
-                          data-active-milestone={isCurrent ? 'true' : undefined}
-                          className={`relative medallion-squircle flex items-center justify-center transition-transform duration-150 hover-scale ${medallionCircleClasses}`}
-                        >
-                          {isCurrent && (
-                            <span
-                              className="absolute -inset-1 medallion-squircle border-2 border-[#2DD4BF] active-pulse pointer-events-none"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <MilestoneMedallionIcon
-                            questId={quest.id}
-                            state={state}
-                            size={isCurrent ? 64 : 54}
-                          />
-                          <span
-                            className={`absolute -top-1.5 -right-1.5 px-1.5 py-0.5 min-w-[28px] rounded-xl border-2 border-[#FFFDF8] font-playful text-xs font-bold leading-tight shadow-xs ${
-                              isPast || frontTeethLoggedCount > 0
-                                ? 'bg-[#14746F] text-[#FFFDF8]'
-                                : 'bg-[#1E325C] text-[#FFFDF8]'
+                    {/* Sub-Milestone Stepping Stones leading up to this Major Milestone */}
+                    {quest.sideQuests.map((sq, sqIdx) => {
+                      const pos = SUB_WAVE_POSITIONS[waveStep % SUB_WAVE_POSITIONS.length];
+                      waveStep += 1;
+                      const isSubDone = isPast || completedSubIds.includes(sq.id);
+                      const isSubActive = !isSubDone && isCurrent;
+                      const subRefKey = `sub-${quest.id}-${sq.id}`;
+
+                      return (
+                        <div key={sq.id} className={`flex ${pos.rowClass}`}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedSubQuest({ quest, sideQuest: sq })}
+                            className={`medallion-tappable group flex items-center gap-3 cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2DD4BF]/60 rounded-2xl ${
+                              pos.labelSide === 'left' ? 'flex-row-reverse text-right' : 'flex-row text-left'
                             }`}
                           >
-                            {frontTeethLoggedCount}/8
-                          </span>
-                        </div>
-                        <span
-                          className={`px-3.5 py-1.5 rounded-2xl font-playful text-xs font-semibold shadow-sm whitespace-nowrap backdrop-blur-sm ${
-                            isCurrent
-                              ? 'bg-[#14746F] text-[#FFFDF8] border border-[#FFFDF8]/40'
-                              : isPast
-                                ? 'bg-[#FAF7F0]/95 text-[#1E325C] border border-[#D99B26]'
-                                : 'bg-[#FFFDF8]/92 text-[#334155] border border-[#CBD5E1]'
-                          }`}
-                        >
-                          {meta.shortLabel} ({meta.ageChip})
-                        </span>
-                      </button>
-
-                      {/* Branching Teething Side-Quest Chips */}
-                      <div className="flex flex-wrap justify-center md:justify-start items-center gap-2 bg-[#FAF7F0]/86 dark:bg-[#1F1E2A]/84 backdrop-blur-md border border-[#CBD5E1]/90 dark:border-[#FFFDF8]/20 rounded-2xl p-2.5 shadow-sm max-w-xs sm:max-w-sm">
-                        {TEETHING_PILLS.map((pill) => {
-                          const unlocked = pill.ids.some((id) => allLoggedTeethIds.includes(id));
-                          return (
-                            <button
-                              key={pill.label}
-                              type="button"
-                              onClick={() => setSelectedQuest(quest)}
-                              className={`chip-tactile px-3.5 py-2 rounded-2xl border-2 font-friendly text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                                unlocked
-                                  ? 'bg-[#F4CE54] border-[#D99B26] text-[#1E325C] shadow-xs'
-                                  : 'bg-[#FFFDF8]/92 dark:bg-surface-low text-[#475569] dark:text-on-surface-variant border-dashed border-[#94A3B8]/80'
+                            <div
+                              ref={(el) => {
+                                circleRefs.current[subRefKey] = el;
+                              }}
+                              className={`relative w-12 h-12 rounded-full shrink-0 border-[3px] flex items-center justify-center transition-transform duration-150 group-hover:scale-105 ${
+                                isSubDone
+                                  ? 'bg-[#F4CE54] border-[#FFFDF8] text-[#1E325C] shadow-[2px_4px_0_#D99B26]'
+                                  : isSubActive
+                                    ? 'bg-[#14746F] border-[#FFFDF8] text-[#FFFDF8] shadow-[2px_4px_0_#0F5652]'
+                                    : 'bg-[#FAF7F0] dark:bg-[#1E293B] border-[#FFFDF8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1] shadow-[2px_4px_0_#94A3B8] dark:shadow-[2px_4px_0_rgba(15,23,42,0.85)]'
                               }`}
                             >
-                              {unlocked ? (
-                                <CheckCircle2 className="w-3.5 h-3.5 text-[#14746F]" strokeWidth={2.5} />
+                              {isSubDone ? (
+                                <Check className="w-5 h-5" strokeWidth={3} />
                               ) : (
-                                <Clock className="w-3.5 h-3.5 opacity-75" />
+                                <span className="font-playful text-sm font-bold tabular-nums leading-none">
+                                  {sqIdx + 1}
+                                </span>
                               )}
-                              <span>{pill.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className={`flex ${rowAlignClass}`}>
+                            </div>
+
+                            <div className="max-w-[185px] sm:max-w-[235px] px-3 py-1.5 rounded-xl bg-[#FFFDF8]/92 dark:bg-[#1E1B4B]/88 backdrop-blur-sm border border-[#CBD5E1]/85 dark:border-white/15 shadow-xs">
+                              <p className="font-playful text-xs font-bold text-[#1E325C] dark:text-[#F8FAFC] leading-snug">
+                                {sq.title}
+                              </p>
+                              <p className="font-friendly text-[11px] font-semibold text-[#475569] dark:text-[#CBD5E1] leading-tight mt-0.5">
+                                {isSubDone ? 'Done' : `Avg ${sq.avgTime}`}
+                              </p>
+                            </div>
+                          </button>
+                        </div>
+                      );
+                    })}
+
+                    {/* Major Milestone Medallion */}
+                    <div className={`flex ${rowAlignClass} py-1`}>
                       <button
                         type="button"
                         onClick={() => setSelectedQuest(quest)}
@@ -517,20 +514,30 @@ export const QuestMapScreen: React.FC = () => {
                           />
 
                           {/* Corner Status Badge */}
-                          {isPast ? (
+                          {isTeethingMain ? (
+                            <span
+                              className={`absolute -top-1.5 -right-1.5 px-1.5 py-0.5 min-w-[28px] rounded-xl border-2 border-[#FFFDF8] font-playful text-xs font-bold leading-tight shadow-xs ${
+                                isPast || frontTeethLoggedCount > 0
+                                  ? 'bg-[#14746F] text-[#FFFDF8]'
+                                  : 'bg-[#1E325C] text-[#FFFDF8]'
+                              }`}
+                            >
+                              {frontTeethLoggedCount}/8
+                            </span>
+                          ) : isPast ? (
                             <span className="absolute -top-1.5 -right-1.5 w-7 h-7 rounded-xl bg-[#14746F] text-[#FFFDF8] border-2 border-[#FFFDF8] flex items-center justify-center shadow-xs">
                               <Check className="w-4 h-4" strokeWidth={3} />
                             </span>
                           ) : !isCurrent ? (
                             <span
                               className={`absolute -top-1.5 -right-1.5 w-7 h-7 rounded-xl border-2 border-[#FFFDF8] flex items-center justify-center shadow-xs ${
-                                isBoss
+                                isLandmark
                                   ? 'bg-[#F4CE54] text-[#1E325C]'
                                   : 'bg-[#FFFDF8] text-[#475569]'
                               }`}
-                              aria-label={isBoss ? 'Big leap milestone' : 'Upcoming milestone'}
+                              aria-label={isLandmark ? 'Signature milestone' : 'Upcoming milestone'}
                             >
-                              {isBoss ? (
+                              {isLandmark ? (
                                 <Star className="w-3.5 h-3.5 fill-current" />
                               ) : (
                                 <Clock className="w-3.5 h-3.5" strokeWidth={2.4} />
@@ -545,7 +552,7 @@ export const QuestMapScreen: React.FC = () => {
                               ? 'bg-[#14746F] text-[#FFFDF8] border border-[#FFFDF8]/40'
                               : isPast
                                 ? 'bg-[#FAF7F0]/95 text-[#1E325C] border border-[#D99B26]'
-                                : isBoss
+                                : isLandmark
                                   ? 'bg-[#FFFDF8]/95 text-[#1E325C] border border-[#D99B26]'
                                   : 'bg-[#FFFDF8]/92 text-[#334155] border border-[#CBD5E1]'
                           }`}
@@ -554,10 +561,10 @@ export const QuestMapScreen: React.FC = () => {
                         </span>
                       </button>
                     </div>
-                  )}
-                </React.Fragment>
-              );
-            })}
+                  </React.Fragment>
+                );
+              });
+            })()}
           </div>
         </div>
       </main>
@@ -608,7 +615,7 @@ export const QuestMapScreen: React.FC = () => {
                 <div className="flex items-start gap-3.5 min-w-0">
                   <div
                     className={`w-14 h-14 medallion-squircle shrink-0 flex items-center justify-center border-2 border-[#FFFDF8] shadow-xs ${
-                      progressMap[selectedQuest.id]
+                      isMilestoneCompleted(progressMap[selectedQuest.id])
                         ? 'bg-[#F4CE54]'
                         : selectedQuest.id === activeQuestId
                           ? 'bg-[#14746F]'
@@ -657,12 +664,12 @@ export const QuestMapScreen: React.FC = () => {
               </div>
               <div
                 className={`rounded-2xl border p-4 flex items-center gap-3 ${
-                  progressMap[selectedQuest.id]
+                  isMilestoneCompleted(progressMap[selectedQuest.id])
                     ? 'bg-meadow-light border-meadow-green/40'
                     : 'bg-surface-low border-outline-variant opacity-80'
                 }`}
               >
-                {progressMap[selectedQuest.id] && (
+                {isMilestoneCompleted(progressMap[selectedQuest.id]) && (
                   <img
                     src="/src/assets/images/celebration_fox_trophy_1798099824615.jpg"
                     alt="Milestone unlocked illustration"
@@ -672,13 +679,13 @@ export const QuestMapScreen: React.FC = () => {
                 <div className="min-w-0">
                   <p
                     className={`font-playful text-xs font-bold ${
-                      progressMap[selectedQuest.id] ? 'text-meadow-green' : 'text-on-surface-variant'
+                      isMilestoneCompleted(progressMap[selectedQuest.id]) ? 'text-meadow-green' : 'text-on-surface-variant'
                     }`}
                   >
-                    {progressMap[selectedQuest.id] ? 'Unlocked Reward Fact' : 'Reward Fact (Log to unlock)'}
+                    {isMilestoneCompleted(progressMap[selectedQuest.id]) ? 'Unlocked Reward Fact' : 'Reward Fact (Log to unlock)'}
                   </p>
                   <p className="font-friendly text-xs text-ink-black mt-1 leading-relaxed">
-                    {progressMap[selectedQuest.id]
+                    {isMilestoneCompleted(progressMap[selectedQuest.id])
                       ? selectedQuest.unlockedRewardFact
                       : 'Record this milestone with Jaya or mark it complete to reveal the science reward fact.'}
                   </p>
@@ -749,7 +756,7 @@ export const QuestMapScreen: React.FC = () => {
                 <span>Log with Jaya</span>
               </button>
 
-              {!progressMap[selectedQuest.id] && (
+              {!isMilestoneCompleted(progressMap[selectedQuest.id]) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -762,6 +769,103 @@ export const QuestMapScreen: React.FC = () => {
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sub-Milestone Quick Detail Modal */}
+      {selectedSubQuest && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-black/45 backdrop-blur-[2px] p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sub-quest-title"
+          onClick={() => setSelectedSubQuest(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-sheet-enter w-full max-w-md rounded-t-[28px] sm:rounded-3xl bg-cream-card border border-outline-variant shadow-xl p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-friendly text-xs font-semibold text-on-surface-variant">
+                  Act {selectedSubQuest.quest.actNumber} · Step toward {NODE_META[selectedSubQuest.quest.id]?.shortLabel ?? selectedSubQuest.quest.title}
+                </p>
+                <h2 id="sub-quest-title" className="font-storybook text-xl font-bold text-ink-black mt-0.5">
+                  {selectedSubQuest.sideQuest.title}
+                </h2>
+                <p className="font-friendly text-xs font-semibold text-meadow-green mt-1">
+                  Typical age: {selectedSubQuest.sideQuest.avgTime}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedSubQuest(null)}
+                aria-label="Close sub-milestone details"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-surface-low text-ink-black flex items-center justify-center hover:bg-surface-container cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="font-friendly text-sm text-on-surface-variant leading-relaxed">
+              {selectedSubQuest.sideQuest.detail}
+            </p>
+
+            {(() => {
+              const isDone =
+                isMilestoneCompleted(progressMap[selectedSubQuest.quest.id]) ||
+                Boolean(
+                  progressMap[selectedSubQuest.quest.id]?.completedSideQuestIds?.includes(
+                    selectedSubQuest.sideQuest.id,
+                  ),
+                );
+              return (
+                <div className="flex flex-col gap-2.5 pt-2 border-t border-outline-variant">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void toggleSideQuest(selectedSubQuest.quest.id, selectedSubQuest.sideQuest.id);
+                      }}
+                      className={`flex-1 min-h-[48px] px-4 rounded-xl font-playful text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-colors ${
+                        isDone
+                          ? 'bg-sun-gold-light border border-sun-gold text-on-sun-gold'
+                          : 'bg-meadow-green text-on-meadow-green hover:opacity-95'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>{isDone ? 'Completed' : 'Mark Completed'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const { quest, sideQuest } = selectedSubQuest;
+                        setSelectedSubQuest(null);
+                        openCaptureForQuest(quest.id, `${quest.title}: ${sideQuest.title}`);
+                      }}
+                      className="flex-1 min-h-[48px] px-4 rounded-xl bg-coral-joy text-[#FFFDF8] font-playful text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer whitespace-nowrap"
+                    >
+                      <Mic className="w-4 h-4 shrink-0" />
+                      <span>Log with Jaya</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const q = selectedSubQuest.quest;
+                      setSelectedSubQuest(null);
+                      setSelectedQuest(q);
+                    }}
+                    className="min-h-[44px] w-full px-4 rounded-xl bg-surface-low border border-outline-variant font-playful text-xs font-semibold text-ink-black hover:bg-surface-container cursor-pointer"
+                  >
+                    Open Full Milestone ({NODE_META[selectedSubQuest.quest.id]?.shortLabel ?? selectedSubQuest.quest.title})
+                  </button>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}

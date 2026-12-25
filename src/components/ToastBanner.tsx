@@ -14,7 +14,7 @@ export const ToastBanner: React.FC = () => {
 
   return (
     <div
-      className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"
+      className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none print:hidden"
       role="status"
       aria-live="polite"
     >

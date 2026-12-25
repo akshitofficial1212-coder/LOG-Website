@@ -1,5 +1,5 @@
 import { MILESTONE_CATALOG, getMilestoneById } from '../data/milestones';
-import type { MilestoneProgress, ToothDefinition, VerificationIssue } from '../types/log';
+import { isMilestoneCompleted, type MilestoneProgress, type ToothDefinition, type VerificationIssue } from '../types/log';
 
 export function calculateAgeMonths(dobIso: string, atIso = new Date().toISOString()): number | null {
   if (!dobIso) return null;
@@ -157,7 +157,7 @@ export function evaluateMilestoneVerification({
   }
 
   // 4. Prerequisite / Order Checks
-  const missingPrereqs = milestone.prerequisites.filter((pid) => !progressMap[pid]);
+  const missingPrereqs = milestone.prerequisites.filter((pid) => !isMilestoneCompleted(progressMap[pid]));
   if (missingPrereqs.length > 0 && (milestone.isDentalQuest || milestone.id === 'q-4-1')) {
     const firstMissing = getMilestoneById(missingPrereqs[0]);
     if (firstMissing) {

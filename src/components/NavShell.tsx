@@ -3,7 +3,7 @@ import { BookOpen, Compass, Mic, UserRound } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
 import { formatChildAge } from '../lib/guardrails';
-import type { AppScreen } from '../types/log';
+import { isMilestoneCompleted, type AppScreen } from '../types/log';
 
 interface NavItem {
   id: AppScreen;
@@ -20,7 +20,7 @@ const NAV_ITEMS: NavItem[] = [
 export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { screen, setScreen, profile, entries, progressMap, theme, jayaListening, triggerJayaVoice } = useLog();
   const ageLabel = formatChildAge(profile.dob);
-  const unlockedCount = Object.keys(progressMap).length;
+  const unlockedCount = Object.values(progressMap).filter(isMilestoneCompleted).length;
 
   useEffect(() => {
     const handleNavigateCapture = () => setScreen('capture');
@@ -232,7 +232,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               }`}
             >
               <img
-                src="/assets/aistudio/image_567edb97.png"
+                src="/assets/icons/voice-nav.webp"
                 alt="Voice mode"
                 className="w-full h-full object-cover scale-[1.86] pointer-events-none select-none"
               />

@@ -250,6 +250,26 @@ async function startServer() {
       return;
     }
 
+    const languageCode =
+      typeof req.body?.languageCode === 'string' && ALLOWED_LANGUAGES.has(req.body.languageCode)
+        ? req.body.languageCode
+        : 'en-IN';
+
+    const languageNames: Record<string, string> = {
+      'en-IN': 'English',
+      'hi-IN': 'Hindi (हिन्दी)',
+      'bn-IN': 'Bengali (বাংলা)',
+      'gu-IN': 'Gujarati (ગુજરાતી)',
+      'kn-IN': 'Kannada (ಕನ್ನಡ)',
+      'ml-IN': 'Malayalam (മലയാളം)',
+      'mr-IN': 'Marathi (मराठी)',
+      'od-IN': 'Odia (ଓଡ଼ିଆ)',
+      'pa-IN': 'Punjabi (ਪੰਜਾਬੀ)',
+      'ta-IN': 'Tamil (தமிழ்)',
+      'te-IN': 'Telugu (తెలుగు)',
+    };
+    const langName = languageNames[languageCode] || 'English';
+
     const parentName = typeof req.body?.parentName === 'string' ? req.body.parentName.slice(0, 60) : '';
     const childName = typeof req.body?.childName === 'string' ? req.body.childName.slice(0, 60) : '';
     const childAgeMonths =
@@ -267,6 +287,7 @@ async function startServer() {
       currentDraftText
         ? `Current draft (${currentDraftFormat}): "${currentDraftText}".`
         : 'No active draft yet.',
+      `IMPORTANT LANGUAGE RULE: You MUST reply entirely in ${langName} (${languageCode}). Never reply in English if an Indian language is selected.`,
     ].filter(Boolean);
 
     try {

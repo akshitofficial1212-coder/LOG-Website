@@ -17,7 +17,6 @@ import {
   saveJournalEntry,
   saveMilestoneProgress,
   saveThemeOverride,
-  seedSampleFamilyBook,
 } from '../lib/storage';
 import type {
   AppScreen,
@@ -61,7 +60,6 @@ interface LogContextValue {
   markQuestAchieved: (questId: string, status?: VerificationStatus, reason?: string) => Promise<void>;
   exportSummaryJson: () => string;
   resetAllLocalData: () => Promise<void>;
-  loadSampleBook: () => Promise<void>;
   theme: AppThemeMode;
   themeOverride: ThemeOverride;
   setThemeOverride: (mode: ThemeOverride) => void;
@@ -76,6 +74,9 @@ interface LogContextValue {
   pendingVoiceTrigger: boolean;
   triggerJayaVoice: () => void;
   consumeVoiceTrigger: () => void;
+  triggerPhotoPicker: () => void;
+  triggerCamera: (mediaType?: 'photo' | 'video') => void;
+  setExternalAudioPlaying: (playing: boolean) => void;
   jayaEngine: JayaVoiceEngineReturn;
 }
 
@@ -103,13 +104,26 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const commitEntryRef = useRef<any>(null);
+  const galleryRef = useRef<HTMLInputElement | null>(null);
+  const cameraPhotoRef = useRef<HTMLInputElement | null>(null);
+  const cameraVideoRef = useRef<HTMLInputElement | null>(null);
+  const loadedRegionalFontsRef = useRef<Set<string>>(new Set());
+
+  const triggerPhotoPicker = useCallback(() => {
+    galleryRef.current?.click();
+  }, []);
+
+  const triggerCamera = useCallback((mediaType: 'photo' | 'video' = 'photo') => {
+    if (mediaType === 'video') cameraVideoRef.current?.click();
+    else cameraPhotoRef.current?.click();
+  }, []);
 
   const jayaEngine = useJayaVoiceEngine({
     profile,
     progressMap,
     onCommitEntry: (input) => (commitEntryRef.current ? commitEntryRef.current(input) : Promise.reject(new Error('Not initialized'))),
-    onRequestPhotoPicker: () => window.dispatchEvent(new CustomEvent('log-request-photo-picker')),
-    onRequestCamera: (type) => window.dispatchEvent(new CustomEvent('log-request-camera', { detail: type })),
+    onRequestPhotoPicker: triggerPhotoPicker,
+    onRequestCamera: (type) => triggerCamera(type),
     onNotice: (message, tone = 'meadow') => pushToast({ title: message, tone }),
   });
 
@@ -161,14 +175,22 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       'od-IN': 'Noto+Sans+Oriya:wght@400;500;600;700',
     };
     const family = langFontMap[profile.languageCode];
-    if (!family) return;
+    if (!family || loadedRegionalFontsRef.current.has(profile.languageCode)) return;
+    loadedRegionalFontsRef.current.add(profile.languageCode);
     const linkId = `log-regional-font-${profile.languageCode}`;
     if (document.getElementById(linkId)) return;
-    const link = document.createElement('link');
-    link.id = linkId;
-    link.rel = 'stylesheet';
-    link.href = `https://fonts.googleapis.com/css2?family=${family}&display=swap`;
-    document.head.appendChild(link);
+    try {
+      const link = document.createElement('link');
+      link.id = linkId;
+      link.rel = 'stylesheet';
+      link.href = `https://fonts.googleapis.com/css2?family=${family}&display=swap`;
+      link.onerror = () => {
+        // Offline fallback: gracefully stay on system sans
+      };
+      document.head.appendChild(link);
+    } catch {
+      // Ignore DOM/offline errors
+    }
   }, [profile.languageCode]);
 
   useEffect(() => {
@@ -249,7 +271,8 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const milestone = getMilestoneById(questId);
       if (!milestone) return;
       const existing = progressMapRef.current[questId];
-      const achievedAt = atIso ?? existing?.achievedAt ?? new Date().toISOString();
+      const wasCompleted = Boolean(existing && existing.isCompleted !== false);
+      const achievedAt = atIso ?? (wasCompleted ? existing?.achievedAt : undefined) ?? new Date().toISOString();
       const updated: MilestoneProgress = {
         questId,
         achievedAt,
@@ -259,12 +282,13 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         verificationReason: reason ?? existing?.verificationReason,
         completedSideQuestIds: existing?.completedSideQuestIds ?? [],
         loggedToothIds: existing?.loggedToothIds ?? [],
+        isCompleted: true,
       };
       await saveMilestoneProgress(updated);
       progressMapRef.current = { ...progressMapRef.current, [questId]: updated };
       setProgressMap(progressMapRef.current);
 
-      if (!existing) {
+      if (!wasCompleted) {
         triggerHaptic('success');
         pushToast({
           title: `Unlocked: ${milestone.title}`,
@@ -362,6 +386,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         verificationReason: existing?.verificationReason,
         completedSideQuestIds: nextList,
         loggedToothIds: existing?.loggedToothIds ?? [],
+        isCompleted: existing ? (existing.isCompleted ?? true) : false,
       };
       await saveMilestoneProgress(updated);
       triggerHaptic('tap');
@@ -389,6 +414,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         verificationReason: existing?.verificationReason,
         completedSideQuestIds: existing?.completedSideQuestIds ?? [],
         loggedToothIds: nextTeeth,
+        isCompleted: existing ? (existing.isCompleted ?? true) : false,
       };
       await saveMilestoneProgress(updated);
       triggerHaptic('commit');
@@ -416,22 +442,6 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       title: 'Local journal cleared',
       subtitle: 'All entries and milestone records were removed from this device.',
       tone: 'meadow',
-    });
-  }, [pushToast]);
-
-  const loadSampleBook = useCallback(async () => {
-    const seeded = await seedSampleFamilyBook();
-    setProfile(seeded.profile);
-    setEntries(seeded.entries);
-    progressMapRef.current = seeded.progressMap;
-    setProgressMap(seeded.progressMap);
-    setHasSeenIstGreeting(true);
-    setScreen('quests');
-    triggerHaptic('success');
-    pushToast({
-      title: 'Sample book ready: Raju (10m)',
-      subtitle: '7 memories, 4 teeth logged, and Acts I–II unlocked on this device.',
-      tone: 'gold',
     });
   }, [pushToast]);
 
@@ -464,7 +474,6 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       markQuestAchieved: (questId, status, reason) => markQuestAchieved(questId, status, reason),
       exportSummaryJson,
       resetAllLocalData,
-      loadSampleBook,
       theme,
       themeOverride,
       setThemeOverride,
@@ -479,6 +488,9 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pendingVoiceTrigger,
       triggerJayaVoice,
       consumeVoiceTrigger,
+      triggerPhotoPicker,
+      triggerCamera,
+      setExternalAudioPlaying: jayaEngine.setExternalAudioPlaying,
       jayaEngine,
     }),
     [
@@ -499,7 +511,6 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       markQuestAchieved,
       exportSummaryJson,
       resetAllLocalData,
-      loadSampleBook,
       theme,
       themeOverride,
       setThemeOverride,
@@ -513,11 +524,59 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pendingVoiceTrigger,
       triggerJayaVoice,
       consumeVoiceTrigger,
+      triggerPhotoPicker,
+      triggerCamera,
       jayaEngine,
     ],
   );
 
-  return <LogContext.Provider value={value}>{children}</LogContext.Provider>;
+  const handleGlobalMediaChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (e.target.files && e.target.files.length > 0) {
+        jayaEngine.attachMediaFiles(e.target.files);
+        setScreen('capture');
+      }
+      e.target.value = '';
+    },
+    [jayaEngine],
+  );
+
+  return (
+    <LogContext.Provider value={value}>
+      {/* Global hidden photo/camera pickers so "Hey Jaya, add a photo" works from any screen */}
+      <input
+        ref={galleryRef}
+        type="file"
+        accept="image/*,video/*"
+        multiple
+        onChange={handleGlobalMediaChange}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+      <input
+        ref={cameraPhotoRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={handleGlobalMediaChange}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+      <input
+        ref={cameraVideoRef}
+        type="file"
+        accept="video/*"
+        capture="environment"
+        onChange={handleGlobalMediaChange}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+      {children}
+    </LogContext.Provider>
+  );
 };
 
 export function useLog(): LogContextValue {

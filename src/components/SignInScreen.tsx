@@ -1,29 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, BookHeart, Download, Loader2, Moon, ShieldCheck, Sparkles, Sun, Trash2, Clock } from 'lucide-react';
+import { ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { formatChildAge } from '../lib/guardrails';
-import { SUPPORTED_LANGUAGES, type ThemeOverride } from '../types/log';
+import { SUPPORTED_LANGUAGES } from '../types/log';
 import { PrivacyTermsModal } from './PrivacyTermsModal';
-
-const THEME_OPTIONS: Array<{ value: ThemeOverride; label: string; icon: React.FC<{ className?: string }> }> = [
-  { value: 'auto', label: 'Auto IST', icon: Clock },
-  { value: 'light', label: 'Day', icon: Sun },
-  { value: 'dark', label: 'Night', icon: Moon },
-  { value: 'starry', label: 'Starry', icon: Sparkles },
-];
 
 export const SignInScreen: React.FC = () => {
   const {
     profile,
-    entries,
     setScreen,
     updateProfile,
-    exportSummaryJson,
-    resetAllLocalData,
-    loadSampleBook,
-    themeOverride,
-    setThemeOverride,
-    pushToast,
   } = useLog();
 
   const [childName, setChildName] = useState(profile.childName);
@@ -40,7 +26,6 @@ export const SignInScreen: React.FC = () => {
   const [appStartYear, setAppStartYear] = useState(profile.appStartYear || new Date().getFullYear());
   const [submitting, setSubmitting] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const ageLabel = useMemo(() => formatChildAge(dob), [dob]);
@@ -62,18 +47,6 @@ export const SignInScreen: React.FC = () => {
       });
       setSubmitting(false);
     }, 180);
-  };
-
-  const handleExport = () => {
-    const json = exportSummaryJson();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `log-journal-summary-${todayIso}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    pushToast({ title: 'Summary exported', subtitle: 'Downloaded locally as JSON.', tone: 'meadow' });
   };
 
   return (
@@ -136,7 +109,7 @@ export const SignInScreen: React.FC = () => {
                   {profile.hasCompletedProfileSetup ? 'Family Setup' : 'Begin Your Book'}
                 </h1>
                 <p className="font-friendly text-sm font-medium text-on-surface-variant leading-relaxed">
-                  Private on-device setup for Jaya&apos;s greetings, milestone age tips, and appearance.
+                  Private on-device setup for Jaya&apos;s greetings and milestone age tips.
                 </p>
               </div>
               <img
@@ -266,42 +239,6 @@ export const SignInScreen: React.FC = () => {
                 </select>
               </div>
 
-              {/* Appearance Mode Switcher (Auto IST / Day / Night / Starry) */}
-              <div
-                className="animate-stagger-item flex flex-col gap-1.5"
-                style={{ animationDelay: '245ms' }}
-              >
-                <span className="font-friendly text-sm font-bold text-ink-black">
-                  Appearance
-                </span>
-                <div
-                  role="radiogroup"
-                  aria-label="Appearance theme"
-                  className="grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-surface-low border border-outline-variant/80"
-                >
-                  {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
-                    const selected = themeOverride === value;
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setThemeOverride(value)}
-                        className={`min-h-[44px] px-2 rounded-xl font-friendly text-xs font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors duration-150 ${
-                          selected
-                            ? 'bg-cream-card text-meadow-green shadow-xs ring-1 ring-meadow-green/35'
-                            : 'text-on-surface-variant hover:text-ink-black'
-                        }`}
-                      >
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span className="leading-none whitespace-nowrap">{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
               <button
                 type="submit"
                 disabled={submitting}
@@ -317,53 +254,7 @@ export const SignInScreen: React.FC = () => {
                   <span>Save &amp; Open Quest Map</span>
                 )}
               </button>
-
-              <button
-                type="button"
-                onClick={() => void loadSampleBook()}
-                style={{ animationDelay: '285ms' }}
-                className="animate-stagger-item min-h-[44px] w-full px-4 rounded-xl bg-sun-gold-light/85 border border-sun-gold/60 text-on-sun-gold font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 transition-opacity duration-150 cursor-pointer whitespace-nowrap"
-              >
-                <BookHeart className="w-4 h-4 shrink-0" />
-                <span>Try Sample Book (Raju, 10m)</span>
-              </button>
             </form>
-
-            {profile.hasCompletedProfileSetup && (
-              <div className="animate-stagger-item flex flex-col gap-2 pt-3 border-t border-outline-variant" style={{ animationDelay: '305ms' }}>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={handleExport}
-                    className="flex-1 min-h-[44px] px-3 rounded-xl bg-surface-low border border-outline-variant font-playful text-xs font-semibold text-ink-black inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Export summary ({entries.length})</span>
-                  </button>
-                  {!confirmReset ? (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmReset(true)}
-                      className="min-h-[44px] px-3 rounded-xl text-coral-joy font-playful text-xs font-semibold inline-flex items-center gap-1 hover:bg-coral-light/60 cursor-pointer whitespace-nowrap"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Clear data</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void resetAllLocalData();
-                        setConfirmReset(false);
-                      }}
-                      className="min-h-[44px] px-3 rounded-xl bg-coral-joy text-[#FFFDF8] font-playful text-xs font-bold cursor-pointer whitespace-nowrap"
-                    >
-                      Confirm erase
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
           </div>
 
           <div

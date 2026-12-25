@@ -80,6 +80,11 @@ export interface MilestoneProgress {
   verificationReason?: string;
   completedSideQuestIds: string[];
   loggedToothIds: string[];
+  isCompleted?: boolean;
+}
+
+export function isMilestoneCompleted(progress?: MilestoneProgress | null): boolean {
+  return Boolean(progress && progress.isCompleted !== false);
 }
 
 export interface VerificationIssue {

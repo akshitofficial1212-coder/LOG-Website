@@ -141,6 +141,7 @@ export function useJayaVoiceEngine({
   const maxTimerRef = useRef<number | null>(null);
   const interimTextRef = useRef('');
   const busyRef = useRef(false);
+  const externalAudioPlayingRef = useRef(false);
   const lastInputModeRef = useRef<'voice' | 'text'>('voice');
   const sessionIdRef = useRef(activeSessionId);
   const sessionCreatedAtRef = useRef(new Date().toISOString());
@@ -242,7 +243,7 @@ export function useJayaVoiceEngine({
   );
 
   const startWakeListener = useCallback(() => {
-    if (!handsFreeRef.current || busyRef.current || wakeRecRef.current) return;
+    if (!handsFreeRef.current || busyRef.current || externalAudioPlayingRef.current || wakeRecRef.current) return;
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) return;
 
@@ -252,7 +253,10 @@ export function useJayaVoiceEngine({
     rec.lang = profileRef.current.languageCode || 'en-IN';
 
     rec.onresult = (event) => {
-      if (stateRef.current !== 'IDLE_WAKE_LISTENING' && stateRef.current !== 'AWAITING_CONFIRM_OR_MEDIA') {
+      if (
+        externalAudioPlayingRef.current ||
+        (stateRef.current !== 'IDLE_WAKE_LISTENING' && stateRef.current !== 'AWAITING_CONFIRM_OR_MEDIA')
+      ) {
         return;
       }
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -277,6 +281,7 @@ export function useJayaVoiceEngine({
       if (
         handsFreeRef.current &&
         !busyRef.current &&
+        !externalAudioPlayingRef.current &&
         (stateRef.current === 'IDLE_WAKE_LISTENING' || stateRef.current === 'AWAITING_CONFIRM_OR_MEDIA')
       ) {
         window.setTimeout(() => startWakeListener(), 400);
@@ -290,6 +295,31 @@ export function useJayaVoiceEngine({
       wakeRecRef.current = null;
     }
   }, [onNotice, stopWakeListener]);
+
+  const setExternalAudioPlaying = useCallback(
+    (playing: boolean) => {
+      externalAudioPlayingRef.current = playing;
+      if (playing) {
+        stopWakeListener();
+      } else if (
+        handsFreeRef.current &&
+        !busyRef.current &&
+        (stateRef.current === 'IDLE_WAKE_LISTENING' || stateRef.current === 'AWAITING_CONFIRM_OR_MEDIA')
+      ) {
+        window.setTimeout(() => startWakeListener(), 350);
+      }
+    },
+    [startWakeListener, stopWakeListener],
+  );
+
+  useEffect(() => {
+    const onPlayback = (e: Event) => {
+      const playing = Boolean((e as CustomEvent<boolean>).detail);
+      setExternalAudioPlaying(playing);
+    };
+    window.addEventListener('log-audio-playback', onPlayback);
+    return () => window.removeEventListener('log-audio-playback', onPlayback);
+  }, [setExternalAudioPlaying]);
 
   const commitDraftWithStatus = useCallback(
     async (statusOverride?: VerificationStatus, reasonOverride?: string) => {
@@ -1001,5 +1031,6 @@ export function useJayaVoiceEngine({
     discardDraft,
     startVoiceMemoryRecording,
     stopVoiceMemoryRecording,
+    setExternalAudioPlaying,
   };
 }

@@ -89,7 +89,7 @@
   --color-night-surface: #2E2A68;
   --color-on-night: #F8FAFC;
 
-  --font-playful: "Fredoka", "Noto Sans Devanagari", ui-rounded, "Segoe UI", sans-serif;
+  --font-playful: "Nunito", "Noto Sans Devanagari", ui-rounded, "Segoe UI", sans-serif;
   --font-friendly: "Nunito", "Noto Sans Devanagari", ui-rounded, "Segoe UI", sans-serif;
   --font-storybook: "Fraunces", "Noto Sans Devanagari", Georgia, serif;
 }
@@ -236,16 +236,14 @@
 @keyframes route-enter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 
 .animate-route-enter {
-  animation: route-enter 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: route-enter 180ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .no-scrollbar {
@@ -739,16 +737,17 @@
 }
 
 /* =====================================================================
-   BUILDER PASSPORT (2026) — Cutting Mat, Leather, Paper & 3D Flip Book
+   YEARLY PASSPORT — Cutting Mat, Cloth Cover, Paper & 3D Flip Book
    ===================================================================== */
 
 .bp-font-display {
-  font-family: "Anton", "Impact", sans-serif;
-  letter-spacing: 0.01em;
+  font-family: var(--font-storybook);
+  font-weight: 800;
+  letter-spacing: -0.025em;
 }
 
 .bp-font-serif {
-  font-family: "Cormorant Garamond", "Fraunces", Georgia, serif;
+  font-family: var(--font-storybook);
 }
 
 .bp-font-mono {
@@ -756,39 +755,52 @@
 }
 
 .bp-font-sans {
-  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-friendly);
 }
 
 .bp-font-hand {
-  font-family: "Caveat", cursive;
+  font-family: var(--font-storybook);
+  font-style: italic;
 }
 
 /* Self-healing green cutting mat */
 .bp-cutting-mat {
   background:
-    radial-gradient(ellipse 68% 62% at 62% 38%, rgba(128, 198, 138, 0.32) 0%, rgba(56, 128, 82, 0.08) 54%, rgba(18, 52, 34, 0.42) 100%),
+    radial-gradient(ellipse 68% 62% at 62% 38%, rgba(128, 198, 138, 0.28) 0%, rgba(56, 128, 82, 0.08) 54%, rgba(18, 52, 34, 0.44) 100%),
     linear-gradient(145deg, #2d7048 0%, #3a7f56 42%, #296541 78%, #1e4f32 100%);
 }
 
-/* Matte cobalt leather cover grain */
+/* Sage Meadow Cloth cover (default) & Night Indigo Cloth (Starry mode) */
 .bp-leather-front {
   background:
-    radial-gradient(ellipse 90% 80% at 32% 18%, rgba(92, 118, 224, 0.28) 0%, transparent 60%),
-    linear-gradient(155deg, #3448a0 0%, #2a3c8d 48%, #212f74 100%);
+    radial-gradient(ellipse 90% 80% at 32% 18%, rgba(244, 206, 84, 0.14) 0%, transparent 58%),
+    linear-gradient(155deg, #217a4d 0%, #1B6B42 48%, #145333 100%);
 }
 
 .bp-leather-back {
   background:
-    radial-gradient(ellipse 90% 80% at 68% 22%, rgba(92, 118, 224, 0.26) 0%, transparent 62%),
-    linear-gradient(205deg, #3448a0 0%, #2a3c8d 48%, #202e71 100%);
+    radial-gradient(ellipse 90% 80% at 68% 22%, rgba(244, 206, 84, 0.14) 0%, transparent 60%),
+    linear-gradient(205deg, #217a4d 0%, #1B6B42 48%, #145333 100%);
+}
+
+.bp-leather-front.bp-starry {
+  background:
+    radial-gradient(ellipse 90% 80% at 32% 18%, rgba(244, 206, 84, 0.18) 0%, transparent 60%),
+    linear-gradient(155deg, #272362 0%, #1E1B4B 48%, #151238 100%);
+}
+
+.bp-leather-back.bp-starry {
+  background:
+    radial-gradient(ellipse 90% 80% at 68% 22%, rgba(244, 206, 84, 0.16) 0%, transparent 60%),
+    linear-gradient(205deg, #272362 0%, #1E1B4B 48%, #151238 100%);
 }
 
 /* Warm cotton passport paper */
 .bp-paper {
-  background-color: #f3f0ea;
+  background-color: #f6f2ea;
   background-image:
     radial-gradient(rgba(30, 26, 20, 0.025) 0.75px, transparent 0.75px),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(235, 229, 218, 0.35) 100%);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(235, 229, 218, 0.35) 100%);
   background-size: 14px 14px, 100% 100%;
 }
 
@@ -803,13 +815,13 @@
   background-position: 0 0, 9px 11px, 0 0;
 }
 
-/* Matte silver embossed foil text */
+/* Warm Sun Gold embossed foil text */
 .bp-foil-text {
-  background: linear-gradient(160deg, #f3f6ff 0%, #d2d9ef 38%, #aeb8d9 62%, #eef2ff 100%);
+  background: linear-gradient(160deg, #fff5cc 0%, #F4CE54 38%, #d49d24 66%, #fef0b0 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 1px 0 rgba(16, 24, 62, 0.6));
+  filter: drop-shadow(0 1px 0 rgba(14, 42, 26, 0.65));
 }
 
 /* Subtle diagonal shimmer across the cover logo on load */
@@ -941,8 +953,54 @@
   .bp-leaf,
   .bp-book-shell,
   .bp-wall-flap {
+    transition-property: opacity !important;
     transition-duration: 120ms !important;
   }
 }
 
+/* Sequential 16-Page Print Booklet Layout */
+@page {
+  size: auto;
+  margin: 12mm;
+}
 
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body {
+    background: #ffffff !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  .passport-print-root {
+    position: static !important;
+    inset: auto !important;
+    overflow: visible !important;
+    height: auto !important;
+    width: auto !important;
+    background: #ffffff !important;
+  }
+  .passport-print-book {
+    display: block !important;
+  }
+  .passport-print-page {
+    width: 480px;
+    height: 610px;
+    margin: 0 auto 16px auto;
+    overflow: hidden;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: page;
+    page-break-after: always;
+    box-shadow: none !important;
+    border: 1px solid #d4cfc4;
+    border-radius: 10px;
+    position: relative;
+  }
+  .passport-print-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}

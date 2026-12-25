@@ -520,7 +520,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
     <>
       <div
         aria-hidden="true"
-        className="fixed inset-0 z-0 overflow-hidden pointer-events-none select-none"
+        className="fixed inset-0 z-0 overflow-hidden pointer-events-none select-none print:hidden"
       >
         {/* Full-screen cross-fading cartoon scene layer with parallax & slow Ken Burns drift */}
         <div
@@ -609,7 +609,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
       {showButterflies && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-[15] overflow-hidden pointer-events-none select-none"
+          className="fixed inset-0 z-[15] overflow-hidden pointer-events-none select-none print:hidden"
         >
           {BUTTERFLIES.map((bf, idx) => {
             const wingMain = isDark ? '#FDE68A' : bf.color;
@@ -658,7 +658,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
       <div
         ref={burstContainerRef}
         aria-hidden="true"
-        className="fixed inset-0 z-[18] pointer-events-none overflow-hidden"
+        className="fixed inset-0 z-[18] pointer-events-none overflow-hidden print:hidden"
       />
     </>
   );

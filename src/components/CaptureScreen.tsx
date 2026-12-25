@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
@@ -16,7 +16,7 @@ import {
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
 import type { MediaKind, MilestoneProgress } from '../types/log';
-import { MAX_MEDIA_ITEMS } from '../types/log';
+import { isMilestoneCompleted, MAX_MEDIA_ITEMS } from '../types/log';
 
 const REC_CACHE_KEY = 'log_capture_recommendations_cache_v1';
 const REC_INTERVAL_MS = 2500;
@@ -31,7 +31,7 @@ function buildDefaultRecommendations(
   childName: string,
   progressMap: Record<string, MilestoneProgress>,
 ): string[] {
-  const name = childName.trim() || 'Raju';
+  const name = childName.trim() || 'Baby';
   const childLabel = childName.trim() || 'your little one';
   const base = [
     `Record in text format: ${name} smiled at me today!`,
@@ -42,7 +42,7 @@ function buildDefaultRecommendations(
     `${name} took their first solo steps today`,
   ];
 
-  const unachievedHints = MILESTONE_CATALOG.filter((m) => !progressMap[m.id])
+  const unachievedHints = MILESTONE_CATALOG.filter((m) => !isMilestoneCompleted(progressMap[m.id]))
     .slice(0, 3)
     .map((m) => `${name}: ${m.title}`);
 
@@ -154,28 +154,12 @@ export const CaptureScreen: React.FC = () => {
     setJayaListening,
     pendingVoiceTrigger,
     consumeVoiceTrigger,
+    triggerPhotoPicker,
+    triggerCamera,
     jayaEngine: engine,
   } = useLog();
 
   const [textInput, setTextInput] = useState('');
-  const galleryRef = useRef<HTMLInputElement | null>(null);
-  const cameraPhotoRef = useRef<HTMLInputElement | null>(null);
-  const cameraVideoRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    const onPhoto = () => galleryRef.current?.click();
-    const onCamera = (e: Event) => {
-      const type = (e as CustomEvent).detail;
-      if (type === 'video') cameraVideoRef.current?.click();
-      else cameraPhotoRef.current?.click();
-    };
-    window.addEventListener('log-request-photo-picker', onPhoto);
-    window.addEventListener('log-request-camera', onCamera);
-    return () => {
-      window.removeEventListener('log-request-photo-picker', onPhoto);
-      window.removeEventListener('log-request-camera', onCamera);
-    };
-  }, []);
 
   const {
     primeDraftForMilestone,
@@ -278,11 +262,6 @@ export const CaptureScreen: React.FC = () => {
     [engine, isBusy, profile.childName],
   );
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    engine.attachMediaFiles(e.target.files);
-    e.target.value = '';
-  };
-
   const handleTextSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!textInput.trim() || isBusy) return;
@@ -292,37 +271,6 @@ export const CaptureScreen: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col min-h-[100dvh]">
-      {/* Hidden native consent-based file/camera pickers */}
-      <input
-        ref={galleryRef}
-        type="file"
-        accept="image/*,video/*"
-        multiple
-        onChange={handleFileChange}
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-      />
-      <input
-        ref={cameraPhotoRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        onChange={handleFileChange}
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-      />
-      <input
-        ref={cameraVideoRef}
-        type="file"
-        accept="video/*"
-        capture="environment"
-        onChange={handleFileChange}
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-      />
 
       {/* Open space showcasing the full-screen animated cartoon scene + History trigger */}
       <header className="px-4 sm:px-8 pt-[max(1rem,env(safe-area-inset-top))] pb-1">
@@ -373,8 +321,8 @@ export const CaptureScreen: React.FC = () => {
               className="animate-pop-in flex flex-wrap items-center gap-2"
             >
               {[
-                `अरे जया, ${profile.childName.trim() || 'राजू'} ने आज पहली बार अम्मा बोला!`,
-                `Save a voice memory of ${profile.childName.trim() || 'Raju'} laughing`,
+                `अरे जया, ${profile.childName.trim() || 'बेबी'} ने आज पहली बार अम्मा बोला!`,
+                `Save a voice memory of ${profile.childName.trim() || 'your little one'} laughing`,
                 'First tooth appeared this morning',
               ].map((chip) => (
                 <button
@@ -586,7 +534,7 @@ export const CaptureScreen: React.FC = () => {
                 <div className="flex items-center gap-2 flex-wrap">
                   <button
                     type="button"
-                    onClick={() => galleryRef.current?.click()}
+                    onClick={triggerPhotoPicker}
                     disabled={engine.draft.mediaBlobs.length >= MAX_MEDIA_ITEMS}
                     className="min-h-[44px] px-3.5 rounded-xl bg-surface-low border border-outline-variant font-playful text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
                   >
@@ -595,7 +543,7 @@ export const CaptureScreen: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => cameraPhotoRef.current?.click()}
+                    onClick={() => triggerCamera('photo')}
                     disabled={engine.draft.mediaBlobs.length >= MAX_MEDIA_ITEMS}
                     className="min-h-[44px] px-3.5 rounded-xl bg-surface-low border border-outline-variant font-playful text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
                   >
@@ -653,36 +601,6 @@ export const CaptureScreen: React.FC = () => {
                     </button>
                   </div>
                 )}
-              </div>
-            )}
-
-            {/* Quick 1-Tap Demo Chips */}
-            {!engine.draft && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-                {[
-                  {
-                    label: `${profile.childName.trim() || 'Raju'} smiled today!`,
-                    prompt: `Record in text format: ${profile.childName.trim() || 'Raju'} smiled at me today!`,
-                  },
-                  {
-                    label: 'हिन्दी: अम्मा बोला!',
-                    prompt: `अरे जया, ${profile.childName.trim() || 'राजू'} ने आज पहली बार अम्मा बोला!`,
-                  },
-                  {
-                    label: 'Test early-milestone check',
-                    prompt: 'First tooth appeared at 2 months',
-                  },
-                ].map((chip) => (
-                  <button
-                    key={chip.label}
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => runCachedCommand(chip.prompt)}
-                    className="shrink-0 min-h-[34px] px-3 rounded-xl bg-surface-low/90 border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black hover:bg-meadow-light/60 hover:border-meadow-green/40 transition-colors duration-150 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                  >
-                    {chip.label}
-                  </button>
-                ))}
               </div>
             )}
 
@@ -778,7 +696,7 @@ export const CaptureScreen: React.FC = () => {
                   }`}
                 >
                   <img
-                    src="/assets/aistudio/image_7a45b465.png"
+                    src="/assets/icons/voice-capture.png"
                     alt="Voice mode"
                     className="w-full h-full object-cover scale-[1.38] pointer-events-none select-none"
                   />
