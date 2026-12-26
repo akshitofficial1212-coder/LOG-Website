@@ -327,7 +327,10 @@ export function evaluateToothToggle(
   return null;
 }
 
-/** First-run devices land on Family Profile so parental consent is reachable; returning devices go straight to Capture. */
-export function getInitialScreenAfterSplash(hasCompletedProfileSetup: boolean): 'profile' | 'capture' {
-  return hasCompletedProfileSetup ? 'capture' : 'profile';
+/** First-run or unconsented devices land on Family Profile so parental consent is reachable; consented returning devices go straight to Capture. */
+export function getInitialScreenAfterSplash(
+  hasCompletedProfileSetup: boolean,
+  consentAt?: string,
+): 'profile' | 'capture' {
+  return hasCompletedProfileSetup && Boolean(consentAt) ? 'capture' : 'profile';
 }

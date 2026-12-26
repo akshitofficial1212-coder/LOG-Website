@@ -26,6 +26,10 @@ export const SignInScreen: React.FC = () => {
       : '',
   );
   const [languageCode, setLanguageCode] = useState(profile.languageCode || 'en-IN');
+  const [secondParentLanguageCode, setSecondParentLanguageCode] = useState(
+    profile.secondParentLanguageCode ||
+      (profile.languageCode && profile.languageCode !== 'en-IN' ? 'en-IN' : 'hi-IN'),
+  );
   const [appStartYear, setAppStartYear] = useState(profile.appStartYear || new Date().getFullYear());
   const [consentChecked, setConsentChecked] = useState(
     Boolean(
@@ -79,6 +83,7 @@ export const SignInScreen: React.FC = () => {
         motherName: primaryCaregiver.trim(),
         primaryParentName: primaryCaregiver.trim() || coCaregiver.trim() || profile.primaryParentName,
         languageCode,
+        secondParentLanguageCode,
         appStartYear: Math.min(currentYear, Math.max(2000, Math.round(Number(appStartYear) || currentYear))),
         consentAt: keepExistingConsent ? profile.consentAt : new Date().toISOString(),
         consentPolicyVersion: CURRENT_CONSENT_POLICY_VERSION,
@@ -103,17 +108,19 @@ export const SignInScreen: React.FC = () => {
           />
           <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/25 pointer-events-none" />
 
-          {/* Top-left floating Back control */}
-          <div className="absolute top-[max(1rem,env(safe-area-inset-top))] sm:top-6 left-[max(1rem,env(safe-area-inset-left))] sm:left-6 z-10">
-            <button
-              type="button"
-              onClick={() => setScreen(profile.hasCompletedProfileSetup ? 'quests' : 'capture')}
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-2xl bg-cream-card/90 surface-frosted border border-outline-variant font-playful text-sm font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>{profile.hasCompletedProfileSetup ? 'Back to Map' : 'Skip for now'}</span>
-            </button>
-          </div>
+          {/* Top-left floating Back control (one-way DPDP gate until setup + consent are saved) */}
+          {profile.hasCompletedProfileSetup && Boolean(profile.consentAt) && (
+            <div className="absolute top-[max(1rem,env(safe-area-inset-top))] sm:top-6 left-[max(1rem,env(safe-area-inset-left))] sm:left-6 z-10">
+              <button
+                type="button"
+                onClick={() => setScreen('quests')}
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-2xl bg-cream-card/90 surface-frosted border border-outline-variant font-playful text-sm font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Map</span>
+              </button>
+            </div>
+          )}
 
           {/* Desktop left storybook welcome plate */}
           <div className="hidden lg:flex h-full w-full flex-col items-center justify-center p-10 xl:p-14 gap-6">
@@ -265,6 +272,27 @@ export const SignInScreen: React.FC = () => {
                   id="voice-lang"
                   value={languageCode}
                   onChange={(e) => setLanguageCode(e.target.value)}
+                  className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-3.5 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
+                >
+                  {SUPPORTED_LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div
+                className="animate-stagger-item flex flex-col gap-1.5 transition-transform duration-150 focus-within:-translate-y-0.5"
+                style={{ animationDelay: '230ms' }}
+              >
+                <label htmlFor="second-parent-lang" className="font-playful text-sm font-bold text-ink-black">
+                  Second Parent / Dub Language
+                </label>
+                <select
+                  id="second-parent-lang"
+                  value={secondParentLanguageCode}
+                  onChange={(e) => setSecondParentLanguageCode(e.target.value)}
                   className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-3.5 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
                 >
                   {SUPPORTED_LANGUAGES.map((l) => (

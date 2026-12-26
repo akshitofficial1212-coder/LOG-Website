@@ -8,7 +8,10 @@ const SPLASH_DURATION_MS = 900;
 
 export const SplashScreen: React.FC = () => {
   const { profile, setScreen, theme, markIstGreetingSeen } = useLog();
-  const nextScreen = getInitialScreenAfterSplash(profile.hasCompletedProfileSetup);
+  const nextScreen = getInitialScreenAfterSplash(
+    profile.hasCompletedProfileSetup,
+    profile.consentAt,
+  );
 
   const handleEnterApp = () => {
     markIstGreetingSeen();

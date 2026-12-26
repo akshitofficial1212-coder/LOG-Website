@@ -258,9 +258,10 @@ check('passport: an empty year is still a valid page', () => {
   assert.equal(stats.completionPct, 0);
 });
 
-check('funnel: first-run profile routes to profile setup, completed profile routes to capture', () => {
-  assert.equal(getInitialScreenAfterSplash(false), 'profile');
-  assert.equal(getInitialScreenAfterSplash(true), 'capture');
+check('funnel: first-run or unconsented profile routes to profile setup, consented profile routes to capture', () => {
+  assert.equal(getInitialScreenAfterSplash(false, undefined), 'profile');
+  assert.equal(getInitialScreenAfterSplash(true, undefined), 'profile');
+  assert.equal(getInitialScreenAfterSplash(true, '2026-12-26T00:00:00.000Z'), 'capture');
 });
 
 // ------------------------------------------------------------ language copy
