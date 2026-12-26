@@ -1004,3 +1004,87 @@
     page-break-after: auto;
   }
 }
+
+/* =====================================================================
+   CHAT HISTORY & CONTROLS DRAWER — Curated Archival Linen & Pine Layer
+   Scoped strictly to .history-drawer so global surfaces remain intact.
+   ===================================================================== */
+
+.history-drawer {
+  --hd-surface: #F7F5F0;
+  --hd-header: #FAF8F4;
+  --hd-well: #ECE8DF;
+  --hd-card: #FCFBF8;
+  --hd-card-hover: #F3F0E9;
+  --hd-rule: #DDD7CB;
+  --hd-rule-soft: #E8E3D9;
+  --hd-ink: #22201D;
+  --hd-ink-soft: #4F4A42;
+  --hd-ink-muted: #6C665C;
+  --hd-pine: #1E4D3B;
+  --hd-pine-hover: #173D2E;
+  --hd-pine-soft: rgba(30, 77, 59, 0.085);
+  --hd-pine-ring: rgba(30, 77, 59, 0.24);
+  --hd-btn-bg: #1E4D3B;
+  --hd-btn-hover: #173D2E;
+  --hd-btn-ink: #F7F5F0;
+  --hd-ochre-ink: #6D4A14;
+  --hd-ochre-soft: #F2EBE0;
+  --hd-ochre-ring: #CEB892;
+  --hd-danger: #8D3A32;
+  --hd-danger-soft: rgba(141, 58, 50, 0.09);
+  --hd-shadow: -12px 0 36px rgba(24, 21, 17, 0.14);
+}
+
+:root.dark .history-drawer {
+  --hd-surface: #1A1B1F;
+  --hd-header: #1F2025;
+  --hd-well: #131417;
+  --hd-card: #222329;
+  --hd-card-hover: #282A31;
+  --hd-rule: #31333B;
+  --hd-rule-soft: #292B32;
+  --hd-ink: #ECE9E2;
+  --hd-ink-soft: #C5C0B6;
+  --hd-ink-muted: #969188;
+  --hd-pine: #85BFA4;
+  --hd-pine-hover: #9BCBB4;
+  --hd-pine-soft: rgba(133, 191, 164, 0.11);
+  --hd-pine-ring: rgba(133, 191, 164, 0.28);
+  --hd-btn-bg: #2A5F49;
+  --hd-btn-hover: #337057;
+  --hd-btn-ink: #F4F7F5;
+  --hd-ochre-ink: #E0C086;
+  --hd-ochre-soft: rgba(224, 192, 134, 0.1);
+  --hd-ochre-ring: rgba(224, 192, 134, 0.28);
+  --hd-danger: #DE928A;
+  --hd-danger-soft: rgba(222, 146, 138, 0.12);
+  --hd-shadow: -14px 0 40px rgba(0, 0, 0, 0.48);
+}
+
+:root.starry-mode .history-drawer {
+  --hd-surface: #181B2C;
+  --hd-header: #1C2034;
+  --hd-well: #121523;
+  --hd-card: #202439;
+  --hd-card-hover: #272C45;
+  --hd-rule: #313754;
+  --hd-rule-soft: #272C44;
+  --hd-ink: #EBECE8;
+  --hd-ink-soft: #BFC4D9;
+  --hd-ink-muted: #9298B5;
+  --hd-pine: #98CCB4;
+  --hd-pine-hover: #ADD8C4;
+  --hd-pine-soft: rgba(152, 204, 180, 0.12);
+  --hd-pine-ring: rgba(152, 204, 180, 0.3);
+  --hd-btn-bg: #2B654E;
+  --hd-btn-hover: #35765D;
+  --hd-btn-ink: #F4F7F5;
+  --hd-ochre-ink: #E6CA93;
+  --hd-ochre-soft: rgba(230, 202, 147, 0.11);
+  --hd-ochre-ring: rgba(230, 202, 147, 0.3);
+  --hd-danger: #E2968E;
+  --hd-danger-soft: rgba(226, 150, 142, 0.13);
+  --hd-shadow: -14px 0 40px rgba(6, 8, 18, 0.54);
+}
+

@@ -735,7 +735,7 @@ export const CaptureScreen: React.FC = () => {
       {/* Saved Chat History Side Pane */}
       {historyOpen && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-ink-black/40 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex justify-end bg-[#171513]/36 dark:bg-black/55 backdrop-blur-[3px]"
           role="dialog"
           aria-modal="true"
           aria-label="Chat history"
@@ -744,57 +744,60 @@ export const CaptureScreen: React.FC = () => {
           <aside
             ref={historyDialogRef}
             onClick={(e) => e.stopPropagation()}
-            className="animate-sheet-enter w-80 sm:w-96 max-w-[88vw] h-full bg-cream-card/96 surface-frosted border-l border-outline-variant shadow-2xl flex flex-col focus:outline-none"
+            className="history-drawer animate-sheet-enter w-[21.5rem] sm:w-[24.5rem] max-w-[90vw] h-full bg-[var(--hd-surface)] text-[var(--hd-ink)] border-l border-[var(--hd-rule)] shadow-[var(--hd-shadow)] flex flex-col focus:outline-none"
           >
-            <div className="px-4 py-4 pt-[max(1rem,env(safe-area-inset-top))] border-b border-outline-variant flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <History className="w-5 h-5 text-meadow-green shrink-0" />
+            {/* Header */}
+            <div className="px-5 py-4 pt-[max(1rem,env(safe-area-inset-top))] bg-[var(--hd-header)] border-b border-[var(--hd-rule)] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-lg bg-[var(--hd-pine-soft)] text-[var(--hd-pine)] ring-1 ring-inset ring-[var(--hd-pine-ring)] flex items-center justify-center shrink-0">
+                  <History className="w-[18px] h-[18px]" strokeWidth={2} />
+                </span>
                 <div className="min-w-0">
-                  <h2 className="font-storybook text-lg font-bold text-ink-black leading-tight">
+                  <h2 className="font-storybook text-[19px] font-semibold tracking-[-0.02em] text-[var(--hd-ink)] leading-tight truncate">
                     Chat History
                   </h2>
-                  <p className="font-friendly text-xs text-on-surface-variant">
-                    Saved privately on this device
+                  <p className="font-friendly text-[12px] text-[var(--hd-ink-muted)] mt-0.5 truncate">
+                    Stored privately on this device
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     engine.startNewChat();
                     setHistoryOpen(false);
                   }}
-                  className="min-h-[40px] px-3 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  className="min-h-[40px] px-4 rounded-lg bg-[var(--hd-btn-bg)] hover:bg-[var(--hd-btn-hover)] text-[var(--hd-btn-ink)] font-playful text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer shadow-[0_1px_2px_rgba(20,24,20,0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hd-pine)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--hd-header)]"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
                   <span>New</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setHistoryOpen(false)}
                   aria-label="Close chat history"
-                  className="min-w-[40px] min-h-[40px] rounded-xl bg-surface-low text-ink-black flex items-center justify-center cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] rounded-lg border border-[var(--hd-rule)] bg-transparent hover:bg-[var(--hd-well)] text-[var(--hd-ink-soft)] hover:text-[var(--hd-ink)] flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hd-pine)]"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" strokeWidth={2} />
                 </button>
               </div>
             </div>
 
-            {/* Hands-Free Controls (Voice Wake & Gallery Folder) */}
-            <div className="px-3 py-3 border-b border-outline-variant bg-surface-low/50 flex flex-col gap-2">
-              <p className="px-1 font-playful text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
-                Hands-Free Controls
+            {/* Hands-Free Controls (Compact Secondary Utility Group) */}
+            <div className="px-4 py-2.5 border-b border-[var(--hd-rule)] bg-[var(--hd-surface)] flex flex-col gap-1.5">
+              <p className="px-0.5 font-playful text-[11px] font-semibold text-[var(--hd-ink-muted)] tracking-[0.01em]">
+                Hands-free controls
               </p>
-              <div className="flex flex-col gap-2">
+              <div className="rounded-xl border border-[var(--hd-rule)] bg-[var(--hd-card)] overflow-hidden divide-y divide-[var(--hd-rule-soft)]">
                 <button
                   type="button"
                   onClick={() => void engine.toggleHandsFree()}
-                  className={`w-full min-h-[42px] px-3.5 rounded-xl border flex items-center gap-2.5 font-playful text-xs font-bold cursor-pointer transition-colors ${
+                  className={`w-full min-h-[40px] px-3 py-1.5 flex items-center gap-2.5 font-playful text-[12.5px] font-semibold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--hd-pine)] ${
                     engine.handsFreeEnabled
-                      ? 'bg-meadow-light border-meadow-green text-meadow-green shadow-xs'
-                      : 'bg-cream-card border-outline-variant text-ink-black hover:bg-surface-lowest'
+                      ? 'bg-[var(--hd-pine-soft)] text-[var(--hd-pine)]'
+                      : 'bg-transparent text-[var(--hd-ink)] hover:bg-[var(--hd-card-hover)]'
                   }`}
                   title={
                     engine.handsFreeEnabled
@@ -802,38 +805,66 @@ export const CaptureScreen: React.FC = () => {
                       : 'Turn on automatic voice wake-up ("Hey Jaya")'
                   }
                 >
-                  <Mic className={`w-4 h-4 shrink-0 ${engine.handsFreeEnabled ? 'animate-pulse text-meadow-green' : ''}`} />
-                  <span className="flex-1 text-left">
-                    {engine.handsFreeEnabled ? 'Jaya · Listening' : 'Enable Voice Wake'}
+                  <span
+                    className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${
+                      engine.handsFreeEnabled
+                        ? 'bg-[var(--hd-card)] text-[var(--hd-pine)] ring-1 ring-inset ring-[var(--hd-pine-ring)]'
+                        : 'bg-[var(--hd-well)] text-[var(--hd-ink-soft)]'
+                    }`}
+                  >
+                    <Mic className="w-3.5 h-3.5" strokeWidth={2} />
                   </span>
-                  <span className="font-friendly text-[11px] font-semibold opacity-75">
-                    {engine.handsFreeEnabled ? 'ON' : 'OFF'}
+                  <span className="flex-1 text-left truncate">
+                    {engine.handsFreeEnabled ? 'Jaya voice wake' : 'Voice wake'}
+                  </span>
+                  <span
+                    className={`font-friendly text-[11.5px] font-medium whitespace-nowrap shrink-0 ${
+                      engine.handsFreeEnabled
+                        ? 'text-[var(--hd-pine)]'
+                        : 'text-[var(--hd-ink-muted)]'
+                    }`}
+                  >
+                    {engine.handsFreeEnabled ? 'Listening' : 'Off'}
                   </span>
                 </button>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-stretch">
                   <button
                     type="button"
                     onClick={() => void approvePhotosOnce()}
-                    className={`flex-1 min-h-[42px] px-3.5 rounded-xl border flex items-center gap-2.5 font-playful text-xs font-bold cursor-pointer transition-colors ${
+                    className={`flex-1 min-w-0 min-h-[40px] px-3 py-1.5 flex items-center gap-2.5 font-playful text-[12.5px] font-semibold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--hd-pine)] ${
                       galleryVaultCount > 0
-                        ? 'bg-cream-card border-meadow-green/50 text-meadow-green shadow-xs'
-                        : 'bg-sun-gold-light/85 border-sun-gold/60 text-on-sun-gold shadow-xs'
+                        ? 'bg-transparent text-[var(--hd-ink)] hover:bg-[var(--hd-card-hover)]'
+                        : 'bg-[var(--hd-ochre-soft)] text-[var(--hd-ochre-ink)] hover:brightness-[0.98]'
                     }`}
                     title="One-time photo approval for PC and phone—saves copies privately on this device with no repeat prompts"
                   >
-                    {galleryVaultCount > 0 ? (
-                      <Check className="w-4 h-4 shrink-0" />
-                    ) : (
-                      <ImagePlus className="w-4 h-4 shrink-0" />
-                    )}
+                    <span
+                      className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${
+                        galleryVaultCount > 0
+                          ? 'bg-[var(--hd-pine-soft)] text-[var(--hd-pine)] ring-1 ring-inset ring-[var(--hd-pine-ring)]'
+                          : 'bg-[var(--hd-card)]/85 text-[var(--hd-ochre-ink)] ring-1 ring-inset ring-[var(--hd-ochre-ring)]'
+                      }`}
+                    >
+                      {galleryVaultCount > 0 ? (
+                        <Check className="w-3.5 h-3.5" strokeWidth={2.2} />
+                      ) : (
+                        <ImagePlus className="w-3.5 h-3.5" strokeWidth={2} />
+                      )}
+                    </span>
                     <span className="flex-1 text-left truncate">
                       {galleryVaultCount > 0
-                        ? `Photos Approved (${galleryVaultCount})`
-                        : 'Allow Photos Once'}
+                        ? `Saved photos (${galleryVaultCount})`
+                        : 'Allow photos once'}
                     </span>
-                    <span className="font-friendly text-[11px] font-semibold opacity-75 shrink-0">
-                      {galleryVaultCount > 0 ? 'Add' : 'Approve'}
+                    <span
+                      className={`font-friendly text-[11.5px] font-medium whitespace-nowrap shrink-0 tabular-nums ${
+                        galleryVaultCount > 0
+                          ? 'text-[var(--hd-pine)]'
+                          : 'text-[var(--hd-ochre-ink)]'
+                      }`}
+                    >
+                      {galleryVaultCount > 0 ? 'Add' : 'Set up'}
                     </span>
                   </button>
                   {galleryVaultCount > 0 && (
@@ -842,9 +873,9 @@ export const CaptureScreen: React.FC = () => {
                       onClick={() => void clearVault()}
                       aria-label="Clear saved photos vault"
                       title="Clear saved photos vault (keeps your journal entries)"
-                      className="min-w-[42px] min-h-[42px] rounded-xl border border-outline-variant bg-cream-card text-on-surface-variant hover:text-coral-joy hover:bg-coral-light/60 flex items-center justify-center cursor-pointer shrink-0"
+                      className="min-w-[40px] min-h-[40px] border-l border-[var(--hd-rule-soft)] text-[var(--hd-ink-muted)] hover:text-[var(--hd-danger)] hover:bg-[var(--hd-danger-soft)] flex items-center justify-center cursor-pointer shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--hd-danger)]"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.9} />
                     </button>
                   )}
                 </div>
@@ -853,22 +884,24 @@ export const CaptureScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void connectGallery()}
-                    className={`w-full min-h-[40px] px-3.5 rounded-xl border flex items-center gap-2.5 font-playful text-xs font-bold cursor-pointer transition-colors ${
-                      galleryConnected
-                        ? 'bg-cream-card border-meadow-green/40 text-meadow-green'
-                        : 'bg-cream-card border-outline-variant text-ink-black hover:bg-surface-lowest'
-                    }`}
+                    className="w-full min-h-[40px] px-3 py-1.5 flex items-center gap-2.5 font-playful text-[12.5px] font-semibold bg-transparent text-[var(--hd-ink)] hover:bg-[var(--hd-card-hover)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--hd-pine)]"
                     title="Refresh newly added photos from a folder on this PC into your local vault"
                   >
-                    <FolderOpen className="w-4 h-4 shrink-0" />
-                    <span className="flex-1 text-left truncate">
-                      {galleryConnected
-                        ? `Refresh PC Folder: ${galleryFolderName || 'Photos'}`
-                        : galleryPermissionState === 'prompt'
-                          ? `Refresh PC Folder: ${galleryFolderName || 'Photos'}`
-                          : 'Refresh from PC Folder'}
+                    <span
+                      className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${
+                        galleryConnected
+                          ? 'bg-[var(--hd-pine-soft)] text-[var(--hd-pine)] ring-1 ring-inset ring-[var(--hd-pine-ring)]'
+                          : 'bg-[var(--hd-well)] text-[var(--hd-ink-soft)]'
+                      }`}
+                    >
+                      <FolderOpen className="w-3.5 h-3.5" strokeWidth={2} />
                     </span>
-                    <span className="font-friendly text-[11px] font-semibold opacity-75 shrink-0">
+                    <span className="flex-1 text-left truncate">
+                      {galleryConnected || galleryPermissionState === 'prompt'
+                        ? `PC folder · ${galleryFolderName || 'Photos'}`
+                        : 'Refresh from PC folder'}
+                    </span>
+                    <span className="font-friendly text-[11.5px] font-medium text-[var(--hd-ink-muted)] whitespace-nowrap shrink-0">
                       Sync
                     </span>
                   </button>
@@ -876,49 +909,65 @@ export const CaptureScreen: React.FC = () => {
               </div>
             </div>
 
-            <div className="px-3 pt-2.5 pb-1 flex items-center gap-1.5 border-b border-outline-variant/60">
-              <button
-                type="button"
-                onClick={() => setHistoryTab('chats')}
-                className={`flex-1 min-h-[34px] rounded-xl font-playful text-xs font-bold cursor-pointer transition-colors ${
-                  historyTab === 'chats'
-                    ? 'bg-meadow-light text-meadow-green border border-meadow-green/35'
-                    : 'text-on-surface-variant hover:bg-surface-low'
-                }`}
+            {/* Segmented Tab Switcher (Compact) */}
+            <div className="px-4 py-2 bg-[var(--hd-surface)] border-b border-[var(--hd-rule-soft)]">
+              <div
+                role="tablist"
+                aria-label="History views"
+                className="p-0.5 rounded-lg bg-[var(--hd-well)] border border-[var(--hd-rule-soft)] grid grid-cols-2 gap-0.5"
               >
-                Chats ({engine.chatHistory.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setHistoryTab('activity')}
-                className={`flex-1 min-h-[34px] rounded-xl font-playful text-xs font-bold cursor-pointer transition-colors ${
-                  historyTab === 'activity'
-                    ? 'bg-meadow-light text-meadow-green border border-meadow-green/35'
-                    : 'text-on-surface-variant hover:bg-surface-low'
-                }`}
-              >
-                Jaya Activity ({activityLog.length})
-              </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={historyTab === 'chats'}
+                  onClick={() => setHistoryTab('chats')}
+                  className={`min-h-[32px] px-2.5 rounded-[6px] font-playful text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hd-pine)] ${
+                    historyTab === 'chats'
+                      ? 'bg-[var(--hd-card)] text-[var(--hd-ink)] shadow-[0_1px_2px_rgba(20,20,18,0.08)] ring-1 ring-[var(--hd-rule)]'
+                      : 'text-[var(--hd-ink-muted)] hover:text-[var(--hd-ink)]'
+                  }`}
+                >
+                  Chats · {engine.chatHistory.length}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={historyTab === 'activity'}
+                  onClick={() => setHistoryTab('activity')}
+                  className={`min-h-[32px] px-2.5 rounded-[6px] font-playful text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hd-pine)] ${
+                    historyTab === 'activity'
+                      ? 'bg-[var(--hd-card)] text-[var(--hd-ink)] shadow-[0_1px_2px_rgba(20,20,18,0.08)] ring-1 ring-[var(--hd-rule)]'
+                      : 'text-[var(--hd-ink-muted)] hover:text-[var(--hd-ink)]'
+                  }`}
+                >
+                  Activity · {activityLog.length}
+                </button>
+              </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto overscroll-contain p-3 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
+            {/* Scrollable Ledger Area */}
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-[var(--hd-surface)] flex flex-col gap-2.5">
               {historyTab === 'activity' ? (
                 activityLog.length === 0 ? (
-                  <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-12 gap-2">
-                    <History className="w-8 h-8 text-outline-variant" />
-                    <p className="font-playful text-sm font-bold text-ink-black">
-                      No Jaya actions yet
-                    </p>
-                    <p className="font-friendly text-xs text-on-surface-variant leading-relaxed">
-                      Saves, deletes, discarded drafts, and paused confirmations are logged locally
-                      here so you can always see what Jaya changed and when.
-                    </p>
+                  <div className="flex-1 flex flex-col items-center justify-center text-center px-4 py-12 gap-3">
+                    <span className="w-11 h-11 rounded-xl bg-[var(--hd-well)] border border-[var(--hd-rule)] text-[var(--hd-ink-muted)] flex items-center justify-center">
+                      <History className="w-5 h-5" strokeWidth={1.75} />
+                    </span>
+                    <div className="flex flex-col gap-1 max-w-[26ch]">
+                      <p className="font-storybook text-[16px] font-semibold text-[var(--hd-ink)]">
+                        No Jaya actions yet
+                      </p>
+                      <p className="font-friendly text-[13px] text-[var(--hd-ink-muted)] leading-relaxed">
+                        Saves, deletes, discarded drafts, and paused confirmations are logged locally
+                        here so you can review what changed.
+                      </p>
+                    </div>
                   </div>
                 ) : (
                   <>
-                    <div className="flex items-center justify-between px-1 pb-1">
-                      <span className="font-friendly text-[11px] font-semibold text-on-surface-variant">
-                        Latest {activityLog.length} actions (local only)
+                    <div className="flex items-center justify-between px-0.5 pb-1">
+                      <span className="font-friendly text-[12px] text-[var(--hd-ink-muted)] tabular-nums">
+                        Latest {activityLog.length} local actions
                       </span>
                       <button
                         type="button"
@@ -926,9 +975,9 @@ export const CaptureScreen: React.FC = () => {
                           clearJayaActivityLog();
                           setActivityLog([]);
                         }}
-                        className="font-playful text-[11px] font-bold text-coral-joy underline cursor-pointer"
+                        className="font-playful text-[12px] font-semibold text-[var(--hd-danger)] hover:underline whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hd-danger)] rounded"
                       >
-                        Clear Log
+                        Clear log
                       </button>
                     </div>
                     {activityLog.map((item) => {
@@ -944,17 +993,17 @@ export const CaptureScreen: React.FC = () => {
                       return (
                         <div
                           key={item.id}
-                          className="rounded-2xl border border-outline-variant bg-surface-lowest px-3 py-2.5 flex flex-col gap-0.5"
+                          className="rounded-xl border border-[var(--hd-rule)] bg-[var(--hd-card)] px-3.5 py-3 flex flex-col gap-1"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-playful text-xs font-bold text-ink-black">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="font-playful text-[13px] font-semibold text-[var(--hd-ink)] truncate">
                               {item.action}
                             </span>
-                            <span className="font-friendly text-[10px] font-semibold text-on-surface-variant shrink-0">
+                            <span className="font-friendly text-[11px] text-[var(--hd-ink-muted)] whitespace-nowrap shrink-0 tabular-nums">
                               {timeLabel}
                             </span>
                           </div>
-                          <p className="font-friendly text-xs text-on-surface-variant leading-snug">
+                          <p className="font-friendly text-[12.5px] text-[var(--hd-ink-soft)] leading-snug">
                             {item.summary}
                           </p>
                         </div>
@@ -963,14 +1012,19 @@ export const CaptureScreen: React.FC = () => {
                   </>
                 )
               ) : engine.chatHistory.length === 0 ? (
-                <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-12 gap-2">
-                  <History className="w-8 h-8 text-outline-variant" />
-                  <p className="font-playful text-sm font-bold text-ink-black">
-                    No saved chats yet
-                  </p>
-                  <p className="font-friendly text-xs text-on-surface-variant leading-relaxed">
-                    Every text or voice conversation with Jaya is saved automatically on this device so you can revisit it anytime.
-                  </p>
+                <div className="flex-1 flex flex-col items-center justify-center text-center px-4 py-12 gap-3">
+                  <span className="w-11 h-11 rounded-xl bg-[var(--hd-well)] border border-[var(--hd-rule)] text-[var(--hd-ink-muted)] flex items-center justify-center">
+                    <History className="w-5 h-5" strokeWidth={1.75} />
+                  </span>
+                  <div className="flex flex-col gap-1 max-w-[26ch]">
+                    <p className="font-storybook text-[16px] font-semibold text-[var(--hd-ink)]">
+                      No saved chats yet
+                    </p>
+                    <p className="font-friendly text-[13px] text-[var(--hd-ink-muted)] leading-relaxed">
+                      Text and voice conversations with Jaya are stored automatically on this device
+                      so you can revisit them anytime.
+                    </p>
+                  </div>
                 </div>
               ) : (
                 engine.chatHistory.map((session) => {
@@ -989,10 +1043,10 @@ export const CaptureScreen: React.FC = () => {
                   return (
                     <div
                       key={session.id}
-                      className={`rounded-2xl border p-3 flex items-start gap-2 transition-colors ${
+                      className={`rounded-xl border px-3.5 py-3 flex items-start gap-2.5 transition-colors ${
                         isCurrent
-                          ? 'bg-meadow-light/70 border-meadow-green/45'
-                          : 'bg-surface-lowest border-outline-variant hover:bg-surface-low'
+                          ? 'bg-[var(--hd-pine-soft)] border-[var(--hd-pine-ring)]'
+                          : 'bg-[var(--hd-card)] border-[var(--hd-rule)] hover:bg-[var(--hd-card-hover)]'
                       }`}
                     >
                       <button
@@ -1001,19 +1055,19 @@ export const CaptureScreen: React.FC = () => {
                           engine.loadChatSession(session);
                           setHistoryOpen(false);
                         }}
-                        className="flex-1 min-w-0 text-left cursor-pointer"
+                        className="flex-1 min-w-0 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hd-pine)] rounded-md"
                       >
-                        <p className="font-playful text-sm font-bold text-ink-black truncate">
+                        <p className="font-playful text-[13.5px] font-semibold text-[var(--hd-ink)] truncate">
                           {session.title}
                         </p>
                         {lastReply && (
-                          <p className="font-friendly text-xs text-on-surface-variant line-clamp-2 mt-0.5 leading-snug">
+                          <p className="font-friendly text-[12.5px] text-[var(--hd-ink-soft)] line-clamp-2 mt-1 leading-snug">
                             {lastReply}
                           </p>
                         )}
-                        <div className="flex items-center gap-2 mt-1.5 text-[11px] font-friendly text-on-surface-variant/80">
+                        <div className="flex items-center gap-1.5 mt-2 text-[11.5px] font-friendly text-[var(--hd-ink-muted)] tabular-nums">
                           <span>{dateLabel}</span>
-                          <span>•</span>
+                          <span aria-hidden="true">·</span>
                           <span>
                             {session.turns.length} {session.turns.length === 1 ? 'message' : 'messages'}
                           </span>
@@ -1024,16 +1078,16 @@ export const CaptureScreen: React.FC = () => {
                         type="button"
                         onClick={() => engine.removeChatSession(session.id)}
                         aria-label="Delete saved chat"
-                        className="min-w-[36px] min-h-[36px] rounded-xl text-on-surface-variant hover:text-coral-joy hover:bg-coral-light/60 flex items-center justify-center cursor-pointer shrink-0"
+                        className="min-w-[40px] min-h-[40px] rounded-lg text-[var(--hd-ink-muted)] hover:text-[var(--hd-danger)] hover:bg-[var(--hd-danger-soft)] flex items-center justify-center cursor-pointer shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hd-danger)]"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" strokeWidth={1.9} />
                       </button>
                     </div>
                   );
                 })
               )}
             </div>
-            <p className="pt-3 mt-1 border-t border-outline-variant/60 font-friendly text-[10.5px] text-ink-black/45">
+            <p className="px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[var(--hd-header)] border-t border-[var(--hd-rule)] font-friendly text-[11px] text-[var(--hd-ink-muted)] tabular-nums">
               LOG · {BUILD_STAMP}
             </p>
           </aside>
