@@ -37,7 +37,7 @@ export const MILESTONE_CATALOG: MilestoneDefinition[] = [
     upcomingTeaser: 'Newborns are born "universal listeners" able to distinguish subtle phonetic sounds from every language on Earth before specializing in your home languages!',
     unlockedRewardFact: 'That first belly laugh proves your baby already understands conversational turn-taking and emotional timing, months before speaking a single word.',
     guardrailNote: 'Plausible window: 2.5–5.5m. Flag if real words ("Mama"/"Dada" with meaning) are claimed before 6m.',
-    matchKeywords: ['cooing', 'coo', 'belly laugh', 'first laugh', 'chuckle', 'giggle', 'found hands', 'head steady', 'हँसी', 'हँसा', 'हँसीआई'],
+    matchKeywords: ['cooing', 'coo', 'belly laugh', 'first laugh', 'first smile', 'social smile', 'chuckle', 'giggle', 'found hands', 'head steady', 'हँसी', 'हँसा', 'हँसीआई'],
   },
   {
     id: 'q-2-2',
@@ -135,7 +135,7 @@ export const MILESTONE_CATALOG: MilestoneDefinition[] = [
     upcomingTeaser: 'The newborn "stepping reflex" that vanished at 2 months was never lost. Your baby’s brain kept it tucked away until leg strength and balance caught up!',
     unlockedRewardFact: 'Walking frees both hands so toddlers can carry toys to you to share attention, and walking often triggers a noticeable jump in vocabulary!',
     guardrailNote: 'Plausible window: 8.5–17m. Flag if walking solo is logged before 7m.',
-    matchKeywords: ['first steps', 'walked', 'walking solo', 'solo steps', 'cruising', 'pull to stand', 'pulled up', 'sitting solo', 'पहला कदम'],
+    matchKeywords: ['first steps', 'first step', 'started walking', 'walked', 'walking solo', 'solo steps', 'cruising', 'pull to stand', 'pulled up', 'sitting solo', 'पहला कदम'],
   },
 
   // ACT IV — 13-24 Months

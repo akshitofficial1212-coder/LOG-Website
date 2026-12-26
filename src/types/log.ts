@@ -19,6 +19,8 @@ export interface JournalEntry {
   verificationReason?: string;
 }
 
+export const CURRENT_CONSENT_POLICY_VERSION = '2026-12-26';
+
 export interface FamilyProfile {
   childName: string;
   dob: string; // YYYY-MM-DD
@@ -28,6 +30,18 @@ export interface FamilyProfile {
   languageCode: string;
   appStartYear: number;
   hasCompletedProfileSetup: boolean;
+  consentAt?: string;
+  consentPolicyVersion?: string;
+}
+
+export type JayaActivityOutcome = 'done' | 'needs_confirmation' | 'blocked' | 'info';
+
+export interface JayaActivityEntry {
+  id: string;
+  timestamp: string;
+  action: string;
+  summary: string;
+  outcome: JayaActivityOutcome;
 }
 
 export interface SideQuest {
@@ -265,7 +279,7 @@ export type ToolExecutionResult =
   | {
       ok: false;
       reason: 'needs_confirmation';
-      entryId: string;
+      entryId?: string;
       preview: string;
       question: string;
     }

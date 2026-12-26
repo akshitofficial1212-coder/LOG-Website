@@ -3,7 +3,6 @@ import { MILESTONE_CATALOG, getMilestoneById } from '../data/milestones';
 import {
   getConnectedGalleryStatus,
   importFilesToGalleryVault,
-  rememberSessionPhotos,
   scanAndPickGalleryImages,
   type GalleryScanOptions,
 } from '../lib/galleryScanner';
@@ -34,7 +33,10 @@ import {
 } from '../lib/sarvam';
 import type { SarvamErrorEntry } from '../lib/sarvamError';
 import { startAdaptiveVadMonitor, type AdaptiveVadController } from '../lib/voicePipeline';
+import { appendActionTrail } from '../lib/actionTrail';
+import { hasExplicitSaveIntent } from '../lib/jayaSafety';
 import {
+  appendJayaActivityLog,
   buildWakeGreeting,
   deleteChatSession,
   enforceMediaCap,
@@ -239,13 +241,23 @@ export function trimLoopMessages(messages: JayaChatMessage[], max = 32): JayaCha
 }
 
 export function affirmativeStatusFromUtterance(text: string): VerificationStatus | null {
-  const t = text.toLowerCase();
+  const t = text.trim().toLowerCase();
+  if (!t) return null;
+  // Never treat a negated sentence ("no, that's too early", "don't save as early bloomer") as confirmation.
+  if (/^(no|nope|nah|wait|cancel|stop|don't|do not|never|nahi|na)\b/.test(t)) return null;
+  if (/\b(don't|do not|not an? early|not really|shouldn't|should not)\b/.test(t)) return null;
   if (/\bfamily note\b|\bunverified\b|\bjust a note\b/.test(t)) return 'unverified_note';
-  if (/\bearly bloomer\b|\bearly\b|\btoo early\b/.test(t)) return 'overridden';
-  if (/^(yes|yeah|yep|yup|sure|ok|okay|correct|right|go ahead|do it|save it|save|confirm|please do)\b/.test(t.trim())) {
+  if (/\bearly bloomer\b/.test(t)) return 'overridden';
+  if (/^(yes|yeah|yep|yup|sure|ok|okay|correct|right|go ahead|do it|save it|save|confirm|please do)\b/.test(t)) {
     return 'overridden';
   }
   return null;
+}
+
+export function shouldSayGoodbyeUtterance(text: string): boolean {
+  const t = text.trim().toLowerCase().replace(/[.!?।]+$/g, '').trim();
+  if (!t || t.length > 32) return false;
+  return /^(?:ok(?:ay)?[,\s]+)?(stop|bye|bye bye|goodbye|good bye|that's all|thats all|exit|see you|done for now)$/.test(t);
 }
 
 export function isAffirmativeUtterance(text: string): boolean {
@@ -531,7 +543,8 @@ export function useJayaVoiceEngine({
   useEffect(() => {
     const onSarvamError = (e: Event) => {
       const detail = (e as CustomEvent<SarvamErrorEntry>).detail;
-      if (detail && detail.message) setLastSarvamError(detail);
+      // Optional helper calls (dictate/decide/embed/translate) have silent local fallbacks.
+      if (detail && detail.message && !detail.optional) setLastSarvamError(detail);
     };
     window.addEventListener('log-sarvam-error', onSarvamError);
     return () => window.removeEventListener('log-sarvam-error', onSarvamError);
@@ -794,6 +807,8 @@ export function useJayaVoiceEngine({
     const clean = summary.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 150);
     if (!clean) return;
     recentToolEventsRef.current = [...recentToolEventsRef.current.slice(-3), clean];
+    // The same trail is kept on the device, so "what did Jaya do" survives a reload.
+    appendActionTrail(clean);
   }, []);
 
   const commitDraftDetailed = useCallback(
@@ -920,6 +935,16 @@ export function useJayaVoiceEngine({
       setVoiceState('SAVED');
       lastAssistantActionRef.current = 'saved_entry';
       pushToolEvent(`save_entry("${saved.transcript.slice(0, 40)}") -> saved(${saved.id})`);
+      appendJayaActivityLog({
+        action: 'Saved memory',
+        summary: saved.transcript.trim()
+          ? `"${saved.transcript.trim().slice(0, 90)}${saved.transcript.trim().length > 90 ? '…' : ''}"`
+          : `Saved ${saved.format === 'voice' ? 'voice' : 'photo'} memory`,
+        outcome: 'done',
+      });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('log-jaya-activity-updated'));
+      }
       setCaption(
         finalStatus === 'unverified_note'
           ? 'Saved privately as a Family Note in your Yearly Passport.'
@@ -1422,36 +1447,63 @@ export function useJayaVoiceEngine({
                   tc.args.status === 'overridden' || tc.args.status === 'unverified_note'
                     ? tc.args.status
                     : undefined;
-                const commitRes = await commitDraftDetailed(explicitOverride, undefined, {
-                  speakVerification: false,
-                });
-                if (isCancelled()) return;
-                nextDraft = draftRef.current;
-                if (commitRes.ok) {
-                  nextDraft = null;
-                  didCommitSave = true;
-                  fallbackHint = copy.savingMemory(profileRef.current.childName.trim() || 'your little one');
-                  result = {
-                    ok: true,
-                    savedId: commitRes.saved.id,
-                    year: commitRes.saved.year,
-                  };
-                } else if (commitRes.reason === 'verification_issue') {
-                  hitVerificationGate = true;
-                  verificationQuestion = commitRes.question ?? '';
-                  fallbackHint = verificationQuestion;
-                  pushToolEvent(`save_entry -> verification_issue`);
+                // Smart save gate (AI-02): auto-save explicit requests, confirm inferred saves.
+                const saveAuthorized =
+                  Boolean(explicitOverride) ||
+                  hasExplicitSaveIntent(trimmed, lastAssistantActionRef.current);
+                if (!saveAuthorized) {
+                  const preview = (liveDraft.transcript.trim() || 'this photo or voice memory').slice(0, 80);
+                  const question = 'Would you like me to save this memory to your book? Say yes to save it, or keep adding details.';
+                  lastAssistantActionRef.current = 'asked_save_confirmation';
+                  pushToolEvent('save_entry -> needs_confirmation');
+                  appendJayaActivityLog({
+                    action: 'Asked before saving',
+                    summary: `Paused inferred save for "${preview}"`,
+                    outcome: 'needs_confirmation',
+                  });
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('log-jaya-activity-updated'));
+                  }
+                  fallbackHint = question;
                   result = {
                     ok: false,
-                    reason: 'verification_issue',
-                    question: verificationQuestion,
+                    reason: 'needs_confirmation',
+                    preview,
+                    question,
                   };
                 } else {
-                  fallbackHint = 'Could not save your memory right now. Please try again.';
-                  result = {
-                    ok: false,
-                    reason: commitRes.reason === 'no_draft' ? 'no_draft' : 'save_failed',
-                  };
+                  const commitRes = await commitDraftDetailed(explicitOverride, undefined, {
+                    speakVerification: false,
+                  });
+                  if (isCancelled()) return;
+                  nextDraft = draftRef.current;
+                  if (commitRes.ok) {
+                    nextDraft = null;
+                    didCommitSave = true;
+                    fallbackHint = copy.savingMemory(profileRef.current.childName.trim() || 'your little one');
+                    result = {
+                      ok: true,
+                      savedId: commitRes.saved.id,
+                      year: commitRes.saved.year,
+                    };
+                  } else if (commitRes.reason === 'verification_issue') {
+                    hitVerificationGate = true;
+                    verificationQuestion = commitRes.question ?? '';
+                    fallbackHint = verificationQuestion;
+                    lastAssistantActionRef.current = 'asked_verification_confirmation';
+                    pushToolEvent(`save_entry -> verification_issue`);
+                    result = {
+                      ok: false,
+                      reason: 'verification_issue',
+                      question: verificationQuestion,
+                    };
+                  } else {
+                    fallbackHint = 'Could not save your memory right now. Please try again.';
+                    result = {
+                      ok: false,
+                      reason: commitRes.reason === 'no_draft' ? 'no_draft' : 'save_failed',
+                    };
+                  }
                 }
               } else {
                 fallbackHint = copy.noDraftToSave;
@@ -1467,11 +1519,22 @@ export function useJayaVoiceEngine({
                 setCameraPickerSuggested(null);
                 pendingGoalRef.current = null;
                 waitingForMediaSourceRef.current = null;
+                pendingGalleryScanRef.current = null;
                 pendingVoiceSttRef.current = null;
+                pendingDeleteRef.current = null;
+                verificationAskedKeyRef.current = null;
                 nextDraft = null;
                 didDiscardOrNavigate = true;
                 lastAssistantActionRef.current = 'discarded_draft';
                 pushToolEvent('discard_draft -> ok');
+                appendJayaActivityLog({
+                  action: 'Discarded draft',
+                  summary: 'Cleared unsaved draft memory',
+                  outcome: 'info',
+                });
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new CustomEvent('log-jaya-activity-updated'));
+                }
                 fallbackHint = copy.draftDiscarded;
                 result = { ok: true, discarded: true };
               } else {
@@ -1510,6 +1573,14 @@ export function useJayaVoiceEngine({
                     match.transcript.length > 60 ? '...' : ''
                   }"? Say yes to remove it, or no to keep it.`;
                   pushToolEvent(`delete_entry -> needs_confirmation("${snippet.slice(0, 30)}")`);
+                  appendJayaActivityLog({
+                    action: 'Asked before deleting',
+                    summary: `Paused delete for "${snippet.slice(0, 80)}"`,
+                    outcome: 'needs_confirmation',
+                  });
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('log-jaya-activity-updated'));
+                  }
                   result = {
                     ok: false,
                     reason: 'needs_confirmation',
@@ -1527,6 +1598,14 @@ export function useJayaVoiceEngine({
                   }".`;
                   lastAssistantActionRef.current = 'deleted_entry';
                   pushToolEvent(`delete_entry -> ok("${snippet.slice(0, 30)}")`);
+                  appendJayaActivityLog({
+                    action: 'Deleted memory',
+                    summary: `Removed "${snippet.slice(0, 80)}"`,
+                    outcome: 'done',
+                  });
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('log-jaya-activity-updated'));
+                  }
                   result = {
                     ok: true,
                     deletedTranscript: match.transcript.trim().slice(0, 120),
@@ -1666,13 +1745,19 @@ export function useJayaVoiceEngine({
                 ready: status.ready,
               };
             } else if (tc.name === 'scan_and_attach_gallery_photo') {
+              const hasTargetedLookup = Boolean(
+                tc.args.query?.trim() ||
+                  typeof tc.args.index === 'number' ||
+                  (Array.isArray(tc.args.indices) && tc.args.indices.length > 0) ||
+                  tc.args.order === 'oldest',
+              );
               const scanOpts: GalleryScanOptions = {
                 count: tc.args.count ?? 1,
                 index: tc.args.index,
                 indices: tc.args.indices,
                 order: tc.args.order,
                 query: tc.args.query,
-                pickLatest: tc.args.pick_latest ?? true,
+                pickLatest: tc.args.pick_latest ?? !hasTargetedLookup,
               };
               galleryStatusCache = null;
               const scanResult = await scanAndPickGalleryImages(scanOpts);
@@ -2011,7 +2096,7 @@ export function useJayaVoiceEngine({
           // draft flagged so the parent can still confirm it on the card.
         }
 
-        const wantsEnd = /\b(stop|bye|goodbye|that's all|exit)\b/i.test(trimmed);
+        const wantsEnd = shouldSayGoodbyeUtterance(trimmed);
         if (wantsEnd && mode === 'voice' && !draftRef.current && !pendingGoalRef.current) {
           const bye = getGoodbyeCaption(profileRef.current.languageCode);
           appendAssistantTurn(bye);
@@ -2234,7 +2319,7 @@ export function useJayaVoiceEngine({
                   )
                 : null;
 
-            if (dictated?.languageCode) {
+            if (dictated?.ok && dictated.languageCode) {
               sttLanguageRef.current = dictated.languageCode;
             }
 
@@ -2492,7 +2577,10 @@ export function useJayaVoiceEngine({
     activeSttAbortRef.current = null;
     pendingGoalRef.current = null;
     waitingForMediaSourceRef.current = null;
+    pendingGalleryScanRef.current = null;
     pendingVoiceSttRef.current = null;
+    pendingDeleteRef.current = null;
+    verificationAskedKeyRef.current = null;
     recentToolEventsRef.current = [];
     busyRef.current = false;
     setActiveInputMode(null);
@@ -2763,14 +2851,18 @@ export function useJayaVoiceEngine({
       // A browser cannot read the gallery silently - the system picker is the only
       // way in. So whatever the parent picks once is remembered in memory and copied
       // into the local vault, and the next "add the latest photo" is hands-free.
-      rememberSessionPhotos(blobs as File[]);
-      const importPromise = importFilesToGalleryVault(blobs as File[])
-        .then((res) => {
-          if (res && typeof res.total === 'number') {
-            onVaultImportedRef.current?.(res.total);
-          }
-        })
-        .catch(() => {});
+      const attachSessionToken = activeSessionTokenRef.current;
+      const imageFiles = blobs.filter((_, idx) => types[idx] === 'image') as File[];
+      const importPromise =
+        imageFiles.length > 0
+          ? importFilesToGalleryVault(imageFiles)
+              .then((res) => {
+                if (res && typeof res.total === 'number') {
+                  onVaultImportedRef.current?.(res.total);
+                }
+              })
+              .catch(() => {})
+          : Promise.resolve();
 
       const prev = draftRef.current;
       const base: DraftEntry = prev ?? {
@@ -2795,7 +2887,10 @@ export function useJayaVoiceEngine({
       setDraft(next);
       setVoiceState('AWAITING_CONFIRM_OR_MEDIA');
       if (actualAdded > 0 || pendingGoalRef.current?.autoSaveAfterMedia) {
-        void importPromise.then(() => handlePostMediaAttach(next, actualAdded));
+        void importPromise.then(() => {
+          if (activeSessionTokenRef.current !== attachSessionToken) return;
+          void handlePostMediaAttach(next, actualAdded);
+        });
       }
     },
     [handlePostMediaAttach, onNotice],

@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { formatChildAge } from '../lib/guardrails';
-import { SUPPORTED_LANGUAGES } from '../types/log';
+import { APP_IMAGES } from '../lib/images';
+import { SUPPORTED_LANGUAGES, CURRENT_CONSENT_POLICY_VERSION } from '../types/log';
 import { PrivacyTermsModal } from './PrivacyTermsModal';
 
 export const SignInScreen: React.FC = () => {
@@ -24,6 +25,13 @@ export const SignInScreen: React.FC = () => {
   );
   const [languageCode, setLanguageCode] = useState(profile.languageCode || 'en-IN');
   const [appStartYear, setAppStartYear] = useState(profile.appStartYear || new Date().getFullYear());
+  const [consentChecked, setConsentChecked] = useState(
+    Boolean(
+      profile.consentAt &&
+        profile.consentPolicyVersion === CURRENT_CONSENT_POLICY_VERSION,
+    ),
+  );
+  const [consentError, setConsentError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
 
@@ -31,9 +39,25 @@ export const SignInScreen: React.FC = () => {
   const ageLabel = useMemo(() => formatChildAge(dob), [dob]);
   const currentYear = new Date().getFullYear();
 
+  const consentTimestampLabel = useMemo(() => {
+    if (!profile.consentAt) return null;
+    const d = new Date(profile.consentAt);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }, [profile.consentAt]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!consentChecked) {
+      setConsentError('Please confirm parental or guardian consent to continue.');
+      document.getElementById('parental-consent')?.focus();
+      return;
+    }
+    setConsentError('');
     setSubmitting(true);
+    const keepExistingConsent =
+      Boolean(profile.consentAt) &&
+      profile.consentPolicyVersion === CURRENT_CONSENT_POLICY_VERSION;
     window.setTimeout(() => {
       updateProfile({
         childName: childName.trim(),
@@ -43,6 +67,8 @@ export const SignInScreen: React.FC = () => {
         primaryParentName: primaryCaregiver.trim() || coCaregiver.trim() || profile.primaryParentName,
         languageCode,
         appStartYear: Math.min(currentYear, Math.max(2000, Math.round(Number(appStartYear) || currentYear))),
+        consentAt: keepExistingConsent ? profile.consentAt : new Date().toISOString(),
+        consentPolicyVersion: CURRENT_CONSENT_POLICY_VERSION,
         completeSetup: true,
       });
       setSubmitting(false);
@@ -56,7 +82,9 @@ export const SignInScreen: React.FC = () => {
         <header className="relative h-56 sm:h-68 lg:h-auto lg:min-h-[100dvh] overflow-hidden shrink-0 flex flex-col justify-between">
           {/* Mobile top fox cottage banner */}
           <img
-            src="/src/assets/images/signin_cottage_fox.png"
+            src={APP_IMAGES.signinCottageFox.src}
+            width={APP_IMAGES.signinCottageFox.width}
+            height={APP_IMAGES.signinCottageFox.height}
             alt="Cozy cottage illustration for LOG"
             className="w-full h-full object-cover object-center lg:hidden"
           />
@@ -78,20 +106,26 @@ export const SignInScreen: React.FC = () => {
           <div className="hidden lg:flex h-full w-full flex-col items-center justify-center p-10 xl:p-14 gap-6">
             <div className="rounded-[32px] overflow-hidden shadow-2xl border-4 border-cream-card/90 max-w-lg w-full bg-cream-card/20">
               <img
-                src="/src/assets/images/signin_cottage_fox.png"
+                src={APP_IMAGES.signinCottageFox.src}
+                width={APP_IMAGES.signinCottageFox.width}
+                height={APP_IMAGES.signinCottageFox.height}
                 alt="Cozy cottage illustration for LOG"
+                loading="lazy"
                 className="w-full h-auto object-cover"
               />
             </div>
 
             <div className="max-w-md text-center rounded-2xl bg-cream-card/80 backdrop-blur-md border border-outline-variant/80 px-6 py-4 shadow-sm flex flex-col items-center gap-1">
               <img
-                src="/src/assets/images/log_logo.png"
+                src={APP_IMAGES.logLogo.src}
+                width={APP_IMAGES.logLogo.width}
+                height={APP_IMAGES.logLogo.height}
                 alt="LOG"
                 className="h-9 w-auto select-none pointer-events-none log-logo-mark"
               />
               <p className="font-friendly text-sm font-semibold text-on-surface-variant mt-1 leading-relaxed">
-                Every voice memory, stamp photo, and developmental milestone stays safely on this device.
+                Saved memories, photos, and milestones stay on this device. Voice commands are
+                processed securely via Sarvam AI.
               </p>
             </div>
           </div>
@@ -109,11 +143,13 @@ export const SignInScreen: React.FC = () => {
                   {profile.hasCompletedProfileSetup ? 'Family Setup' : 'Begin Your Book'}
                 </h1>
                 <p className="font-friendly text-sm font-medium text-on-surface-variant leading-relaxed">
-                  Private on-device setup for Jaya&apos;s greetings and milestone age tips.
+                  Local-first setup for Jaya’s greetings and milestone age tips.
                 </p>
               </div>
               <img
-                src="/src/assets/images/log_logo.png"
+                src={APP_IMAGES.logLogo.src}
+                width={APP_IMAGES.logLogo.width}
+                height={APP_IMAGES.logLogo.height}
                 alt=""
                 aria-hidden="true"
                 className="lg:hidden h-9 w-auto shrink-0 select-none pointer-events-none log-logo-mark mt-1"
@@ -239,6 +275,61 @@ export const SignInScreen: React.FC = () => {
                 </select>
               </div>
 
+              {/* Verifiable Parental Consent (DPDP s.9(1)) */}
+              <div
+                className="animate-stagger-item rounded-2xl bg-surface-lowest border border-outline-variant px-3.5 py-3 flex flex-col gap-1.5"
+                style={{ animationDelay: '245ms' }}
+              >
+                <label
+                  htmlFor="parental-consent"
+                  className="flex items-start gap-2.5 cursor-pointer select-none"
+                >
+                  <input
+                    id="parental-consent"
+                    type="checkbox"
+                    checked={consentChecked}
+                    onChange={(e) => {
+                      setConsentChecked(e.target.checked);
+                      if (e.target.checked) setConsentError('');
+                    }}
+                    aria-invalid={Boolean(consentError)}
+                    aria-describedby={consentError ? 'parental-consent-error' : undefined}
+                    className="mt-0.5 h-5 w-5 shrink-0 rounded accent-meadow-green cursor-pointer"
+                  />
+                  <span className="font-friendly text-xs font-semibold text-ink-black leading-relaxed">
+                    I am this child’s parent or lawful guardian and consent to saving this journal
+                    on this device and sending spoken commands and active drafts to{' '}
+                    <strong>Sarvam AI</strong> for Jaya’s replies, per the{' '}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setPrivacyOpen(true);
+                      }}
+                      className="text-meadow-green underline font-bold hover:opacity-80 cursor-pointer"
+                    >
+                      Privacy &amp; Terms
+                    </button>
+                    .
+                  </span>
+                </label>
+                {consentTimestampLabel && (
+                  <p className="pl-7 font-friendly text-[11px] font-semibold text-on-surface-variant">
+                    Recorded {consentTimestampLabel} (v
+                    {profile.consentPolicyVersion || CURRENT_CONSENT_POLICY_VERSION})
+                  </p>
+                )}
+                {consentError && (
+                  <p
+                    id="parental-consent-error"
+                    role="alert"
+                    className="pl-7 font-friendly text-xs font-bold text-coral-joy"
+                  >
+                    {consentError}
+                  </p>
+                )}
+              </div>
+
               <button
                 type="submit"
                 disabled={submitting}
@@ -263,7 +354,7 @@ export const SignInScreen: React.FC = () => {
           >
             <ShieldCheck className="w-4 h-4 text-meadow-green shrink-0" />
             <span className="font-friendly text-xs sm:text-sm font-semibold text-on-surface-variant">
-              All entries, audio &amp; photos stay on this device.
+              Saved locally; voice replies processed by Sarvam AI.
             </span>
             <button
               type="button"
@@ -276,7 +367,12 @@ export const SignInScreen: React.FC = () => {
         </main>
       </div>
 
-      <PrivacyTermsModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+      <PrivacyTermsModal
+        open={privacyOpen}
+        onClose={() => setPrivacyOpen(false)}
+        consentAt={profile.consentAt}
+        consentPolicyVersion={profile.consentPolicyVersion}
+      />
     </div>
   );
 };

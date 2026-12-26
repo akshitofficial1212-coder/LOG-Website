@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { useLog } from '../context/LogContext';
+import { APP_IMAGES } from '../lib/images';
 
 const SPLASH_DURATION_MS = 900;
 
@@ -28,7 +29,9 @@ export const SplashScreen: React.FC = () => {
         {/* Subtle full-screen portrait splash artwork layered over the animated sky */}
         <div className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden">
           <img
-            src="/src/assets/images/loading_splash_fox.png"
+            src={APP_IMAGES.loadingSplashFox.src}
+            width={APP_IMAGES.loadingSplashFox.width}
+            height={APP_IMAGES.loadingSplashFox.height}
             alt=""
             className="w-full h-full object-cover object-bottom storybook-kenburns"
           />
@@ -46,7 +49,9 @@ export const SplashScreen: React.FC = () => {
         {/* Open sky brand lockup (no heavy frosted box) */}
         <header className="relative z-10 pt-3 flex flex-col items-center text-center gap-1.5">
           <img
-            src="/src/assets/images/log_logo.png"
+            src={APP_IMAGES.logLogo.src}
+            width={APP_IMAGES.logLogo.width}
+            height={APP_IMAGES.logLogo.height}
             alt="LOG"
             className="h-16 sm:h-20 w-auto select-none pointer-events-none log-logo-mark"
           />
@@ -82,7 +87,9 @@ export const SplashScreen: React.FC = () => {
             <div className="flex flex-col items-center gap-2">
               <h1 className="leading-none">
                 <img
-                  src="/src/assets/images/log_logo.png"
+                  src={APP_IMAGES.logLogo.src}
+                  width={APP_IMAGES.logLogo.width}
+                  height={APP_IMAGES.logLogo.height}
                   alt="LOG"
                   className="h-24 xl:h-28 w-auto select-none pointer-events-none log-logo-mark"
                 />
@@ -120,8 +127,11 @@ export const SplashScreen: React.FC = () => {
         <div className="relative h-[100dvh] overflow-hidden flex items-center justify-center p-8 xl:p-12">
           <div className="relative h-full w-full max-w-lg rounded-[36px] overflow-hidden shadow-2xl border-4 border-cream-card/90 bg-sun-gold-light/60">
             <img
-              src="/src/assets/images/loading_splash_fox.png"
+              src={APP_IMAGES.loadingSplashFox.src}
+              width={APP_IMAGES.loadingSplashFox.width}
+              height={APP_IMAGES.loadingSplashFox.height}
               alt="LOG storybook cottage illustration"
+              loading="lazy"
               className="w-full h-full object-cover object-bottom select-none pointer-events-none"
             />
           </div>

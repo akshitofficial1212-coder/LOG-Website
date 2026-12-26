@@ -95,7 +95,7 @@ interface LogContextValue {
   galleryBlockedInIframe: boolean;
   galleryVaultCount: number;
   connectGallery: () => Promise<void>;
-  approvePhotosOnce: () => Promise<void>;
+  approvePhotosOnce: (options?: { attachIfReady?: boolean }) => Promise<void>;
   triggerVaultImport: () => void;
   clearVault: () => Promise<void>;
   setExternalAudioPlaying: (playing: boolean) => void;
@@ -138,7 +138,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     saveThemeOverride(mode);
   }, []);
 
-  const commitEntryRef = useRef<any>(null);
+  const commitEntryRef = useRef<LogContextValue['commitEntry'] | null>(null);
   const removeEntryRef = useRef<(id: string) => Promise<void>>(async () => {});
   const galleryRef = useRef<HTMLInputElement | null>(null);
   const vaultImportRef = useRef<HTMLInputElement | null>(null);
@@ -226,8 +226,11 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     document.documentElement.classList.toggle('starry-mode', theme === 'starry');
   }, [theme]);
 
-  // Dynamically load regional Noto Sans font only when needed so initial load stays fast
+  // Dynamically set document lang (WCAG 3.1.1) and load regional Noto Sans font only when needed
   useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = profile.languageCode || 'en-IN';
+    }
     const langFontMap: Record<string, string> = {
       'bn-IN': 'Noto+Sans+Bengali:wght@400;500;600;700',
       'ta-IN': 'Noto+Sans+Tamil:wght@400;500;600;700',
@@ -326,7 +329,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const label = next.childName?.trim() || 'your family';
         pushToast({
           title: `Welcome, ${label}!`,
-          subtitle: 'Quest Map, Jaya Capture, and Yearly Passport are ready locally.',
+          subtitle: 'Quest Map, Jaya voice, and Yearly Passport are ready locally.',
           tone: 'meadow',
         });
       }
@@ -582,7 +585,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [jayaEngine, pushToast]);
 
-  const approvePhotosOnce = useCallback(async () => {
+  const approvePhotosOnce = useCallback(async (options?: { attachIfReady?: boolean }) => {
     const isDesktop =
       typeof navigator !== 'undefined' &&
       !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
@@ -599,7 +602,9 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     if (liveCount > 0) {
-      const attached = await jayaEngine.resumePendingGalleryScan({ pickLatest: true, count: 1 });
+      const attached = options?.attachIfReady
+        ? await jayaEngine.resumePendingGalleryScan({ pickLatest: true, count: 1 })
+        : await jayaEngine.resumePendingGalleryScan();
       if (!attached) triggerVaultImport();
       return;
     }

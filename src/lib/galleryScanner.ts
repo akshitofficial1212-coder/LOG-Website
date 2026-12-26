@@ -345,17 +345,19 @@ async function getAllVaultRecords(): Promise<VaultPhotoRecord[]> {
 }
 
 export async function getGalleryVaultCount(): Promise<number> {
+  let idbCount = 0;
   try {
     const db = await openHandlesDb();
-    return await new Promise<number>((resolve) => {
+    idbCount = await new Promise<number>((resolve) => {
       const tx = db.transaction(VAULT_STORE_NAME, 'readonly');
       const req = tx.objectStore(VAULT_STORE_NAME).count();
       req.onsuccess = () => resolve(typeof req.result === 'number' ? req.result : 0);
       req.onerror = () => resolve(0);
     });
   } catch {
-    return sessionPickedPhotos.length;
+    idbCount = 0;
   }
+  return idbCount > 0 ? idbCount : sessionPickedPhotos.length;
 }
 
 export async function clearGalleryVault(): Promise<void> {
@@ -515,7 +517,14 @@ async function writeItemsToVault(
 export async function importFilesToGalleryVault(
   files: FileList | File[],
 ): Promise<{ added: number; total: number; skippedOversize: number; quotaExceeded?: boolean }> {
-  const arr = Array.from(files).map((file) => ({ file, searchPath: file.name.toLowerCase() }));
+  const list = Array.from(files);
+  const validForSession = list.filter(
+    (file) => isImageFile(file) && file.size > 0 && file.size <= MAX_SINGLE_VAULT_PHOTO_BYTES,
+  );
+  if (validForSession.length > 0) {
+    rememberSessionPhotos(validForSession);
+  }
+  const arr = list.map((file) => ({ file, searchPath: file.name.toLowerCase() }));
   return writeItemsToVault(arr, { materializeBlob: true });
 }
 

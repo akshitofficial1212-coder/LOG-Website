@@ -1,5 +1,13 @@
 import { MAX_MEDIA_ITEMS } from '../types/log';
-import type { ChatSession, FamilyProfile, JournalEntry, MediaKind, MilestoneProgress, ThemeOverride } from '../types/log';
+import type {
+  ChatSession,
+  FamilyProfile,
+  JayaActivityEntry,
+  JournalEntry,
+  MediaKind,
+  MilestoneProgress,
+  ThemeOverride,
+} from '../types/log';
 import { getWakeGreetings } from './languageCopy';
 
 const DB_NAME = 'log_journal_db';
@@ -9,6 +17,8 @@ const PROGRESS_STORE = 'milestoneProgress';
 const PROFILE_KEY = 'log_family_profile_v2';
 const LEGACY_PROFILE_KEY = 'foxtale_journal_state_v1';
 const CHAT_HISTORY_KEY = 'log_chat_history_v1';
+const JAYA_ACTIVITY_KEY = 'log_jaya_activity_v1';
+const MAX_ACTIVITY_ENTRIES = 100;
 const THEME_OVERRIDE_KEY = 'log_theme_override_v1';
 const REC_CACHE_KEY = 'log_capture_recommendations_cache_v3';
 
@@ -193,6 +203,7 @@ export async function clearAllLogData(): Promise<void> {
   );
   try {
     window.localStorage.removeItem(CHAT_HISTORY_KEY);
+    window.localStorage.removeItem(JAYA_ACTIVITY_KEY);
     window.localStorage.removeItem(REC_CACHE_KEY);
   } catch {
     // ignore storage errors
@@ -285,6 +296,7 @@ export function exportLogSummaryJson(
   profile: FamilyProfile,
   entries: JournalEntry[],
   progress: Record<string, MilestoneProgress>,
+  activityLog?: JayaActivityEntry[],
 ): string {
   return JSON.stringify(
     {
@@ -292,6 +304,7 @@ export function exportLogSummaryJson(
       exportedAt: new Date().toISOString(),
       profile,
       milestoneProgress: Object.values(progress),
+      jayaActivityLog: activityLog ?? loadJayaActivityLog(),
       entries: entries.map((e) => ({
         id: e.id,
         year: e.year,
@@ -308,6 +321,54 @@ export function exportLogSummaryJson(
     null,
     2,
   );
+}
+
+export function loadJayaActivityLog(): JayaActivityEntry[] {
+  try {
+    const raw = window.localStorage.getItem(JAYA_ACTIVITY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as JayaActivityEntry[])
+      .filter(
+        (item) =>
+          item &&
+          typeof item.id === 'string' &&
+          typeof item.timestamp === 'string' &&
+          typeof item.action === 'string' &&
+          typeof item.summary === 'string',
+      )
+      .slice(0, MAX_ACTIVITY_ENTRIES);
+  } catch {
+    return [];
+  }
+}
+
+export function appendJayaActivityLog(
+  entry: Omit<JayaActivityEntry, 'id' | 'timestamp'> & { timestamp?: string },
+): JayaActivityEntry[] {
+  const record: JayaActivityEntry = {
+    id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    timestamp: entry.timestamp ?? new Date().toISOString(),
+    action: entry.action.slice(0, 60),
+    summary: entry.summary.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 200),
+    outcome: entry.outcome,
+  };
+  const next = [record, ...loadJayaActivityLog()].slice(0, MAX_ACTIVITY_ENTRIES);
+  try {
+    window.localStorage.setItem(JAYA_ACTIVITY_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return next;
+}
+
+export function clearJayaActivityLog(): void {
+  try {
+    window.localStorage.removeItem(JAYA_ACTIVITY_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function loadChatSessions(): ChatSession[] {

@@ -121,5 +121,23 @@ returns a coded error instead of a 200.
 - `src/types/log.ts`: added the `use_vault` tool result variant with `hint`.
 - `src/lib/buildInfo.ts`: bumped `BUILD_STAMP` to `build 2026-12-25.6`.
 
+---
 
+# Pass 4 — bug cleanup & consistency pass
 
+- `src/hooks/useJayaVoiceEngine.ts`:
+  - Ignored `detail.optional` errors in the `log-sarvam-error` listener so optional helper failures (`dictate`, `decide`, `embed`, `translate`) never hijack the error banner.
+  - Guarded `affirmativeStatusFromUtterance()` against negated replies (*"no, that's too early"*, *"don't save as early bloomer"*) and removed bare `early` / `too early` false positives.
+  - Replaced substring goodbye matching with `shouldSayGoodbyeUtterance()` so sentences containing *"stop"* don't exit the conversation.
+  - Cleared `pendingDeleteRef`, `verificationAskedKeyRef`, and `pendingGalleryScanRef` in `discard_draft` and `cancelInFlightSessionWork()` so stale confirmations never leak across sessions.
+  - Defaulted `scan_and_attach_gallery_photo` `pickLatest` to `false` when a filename `query`, `index`, `indices`, or `order: 'oldest'` is provided.
+  - Stopped pinning `sttLanguageRef` when `dictateWithSarvam` returns `ok: false`.
+  - Guarded `attachMediaFiles`'s post-import callback with `activeSessionTokenRef` and only passed image files into the vault import.
+- `src/lib/galleryScanner.ts`: `getGalleryVaultCount()` now falls back to `sessionPickedPhotos.length` when IndexedDB is empty or errors; `importFilesToGalleryVault()` populates the Tier 3 session cache for valid images so all import paths benefit.
+- `src/context/LogContext.tsx` & `src/components/CaptureScreen.tsx`: typed `commitEntryRef` strictly (removed `any`), and split `approvePhotosOnce({ attachIfReady })` so the inline Capture banner attaches immediately while the Chat History **Add** button opens the picker when nothing is pending.
+- `src/lib/sarvam.ts`: sent `language_code` (not `target_language_code`) to `/api/sarvam/text-to-speech`.
+- `server.ts`: omitted `0 saved locally` when a live desktop folder handle is granted before vault sync finishes.
+- Removed unused `src/assets/images/milestone_wooden_tower_1798099825391.jpg` (700 KB).
+- `scripts/agent-smoke.ts` & `scripts/server-smoke.ts`: added regression checks for negated confirmations, goodbye false positives, session vault count fallback, and live-folder wording.
+- `README.md`: synced test counts with the actual suite.
+- `src/lib/buildInfo.ts`: bumped `BUILD_STAMP` to `build 2026-12-25.7`.

@@ -5,6 +5,8 @@ import { MILESTONE_CATALOG, PERMANENT_DENTAL_PHASES } from '../data/milestones';
 import { calculateAgeMonths, formatChildAge, getActiveQuestForChild, getStartingQuestIndex } from '../lib/guardrails';
 import { triggerHaptic } from '../lib/haptics';
 import { isMilestoneCompleted, type JournalEntry, type MilestoneDefinition, type SideQuest } from '../types/log';
+import { useDialogFocus } from '../hooks/useDialogFocus';
+import { APP_IMAGES } from '../lib/images';
 import { CollapsibleMomentsList } from './CollapsibleMomentsList';
 import { MilestoneMedallionIcon } from './MilestoneMedallionIcon';
 
@@ -214,6 +216,12 @@ export const QuestMapScreen: React.FC = () => {
       setSheetEntered(false);
     }, 220);
   }, []);
+
+  const questDialogRef = useDialogFocus<HTMLDivElement>(Boolean(selectedQuest), dismissSheet);
+  const subQuestDialogRef = useDialogFocus<HTMLDivElement>(
+    Boolean(selectedSubQuest),
+    () => setSelectedSubQuest(null),
+  );
 
   const handleSheetPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -835,7 +843,8 @@ export const QuestMapScreen: React.FC = () => {
       {/* Quest Detail Sheet / Interruptible 1:1 Drag-to-Dismiss Modal */}
       {selectedQuest && (
         <div
-          className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-black/45 backdrop-blur-[2px] p-0 sm:p-4 transition-opacity duration-200 ${
+          ref={questDialogRef}
+          className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-black/45 backdrop-blur-[2px] p-0 sm:p-4 transition-opacity duration-200 focus:outline-none ${
             isDismissingSheet ? 'opacity-0' : 'opacity-100'
           }`}
           role="dialog"
@@ -934,8 +943,11 @@ export const QuestMapScreen: React.FC = () => {
               >
                 {isMilestoneCompleted(progressMap[selectedQuest.id]) && (
                   <img
-                    src="/src/assets/images/celebration_fox_trophy_1798099824615.jpg"
+                    src={APP_IMAGES.celebrationFox.src}
+                    width={APP_IMAGES.celebrationFox.width}
+                    height={APP_IMAGES.celebrationFox.height}
                     alt="Milestone unlocked illustration"
+                    loading="lazy"
                     className="w-16 h-16 rounded-xl object-cover shrink-0 border border-meadow-green/30"
                   />
                 )}
@@ -1169,8 +1181,9 @@ export const QuestMapScreen: React.FC = () => {
           onClick={() => setSelectedSubQuest(null)}
         >
           <div
+            ref={subQuestDialogRef}
             onClick={(e) => e.stopPropagation()}
-            className="animate-sheet-enter w-full max-w-md rounded-t-[28px] sm:rounded-3xl bg-cream-card border border-outline-variant shadow-xl p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-4"
+            className="animate-sheet-enter w-full max-w-md rounded-t-[28px] sm:rounded-3xl bg-cream-card border border-outline-variant shadow-xl p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-4 focus:outline-none"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">

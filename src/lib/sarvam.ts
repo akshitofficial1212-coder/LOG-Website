@@ -1,4 +1,5 @@
 import { calculateAgeMonths } from './guardrails';
+import { sanitizeUntrustedSnippet } from './jayaSafety';
 import { getJayaFallbackCopy } from './languageCopy';
 import { reportSarvamError, type SarvamErrorEntry } from './sarvamError';
 import { fetchWithRetry, splitIntoSpeechChunks, stripSpeechMarkdown } from './voicePipeline';
@@ -30,27 +31,8 @@ const ALLOWED_JAYA_TOOLS = new Set<JayaToolName>([
   'request_voice_recorder',
 ]);
 
-function buildRecentEntriesSummary(entries: JournalEntry[]): string {
-  if (!entries || entries.length === 0) return '';
-  const sorted = [...entries].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  );
-  const shown = sorted.slice(0, 12);
-  const list = shown
-    .map((e, idx) => {
-      const dateStr = new Date(e.createdAt).toLocaleDateString('en-IN', {
-        day: 'numeric',
-        month: 'short',
-      });
-      const normalized = e.transcript.replace(/\s+/g, ' ').trim();
-      const snippet = normalized.length > 140 ? `${normalized.slice(0, 140)}…` : normalized;
-      return `${idx + 1}. [${dateStr}, ${e.format}${e.milestoneId ? `, ${e.milestoneId}` : ''}] ${snippet}`;
-    })
-    .join(' | ');
-  return entries.length > shown.length
-    ? `Previewing latest ${shown.length} of ${entries.length}: ${list}`
-    : list;
-}
+// Routine chat turns no longer send saved journal entries automatically (privacy minimization).
+// Past entries are fetched on demand via the list_recent_entries tool when the parent asks.
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -239,7 +221,6 @@ export async function runJayaReasoning(
 
   try {
     const ageMonths = calculateAgeMonths(profile.dob);
-    const recentEntriesSummary = buildRecentEntriesSummary(recentEntries);
     const conversationState: JayaConversationState = options?.conversationState ?? {
       conversationMode: currentDraft ? 'continuation' : 'fresh_greeting',
       hasActiveDraft: Boolean(currentDraft),
@@ -258,16 +239,18 @@ export async function runJayaReasoning(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: slicedMessages,
-          parentName: profile.primaryParentName || profile.motherName || profile.fatherName || '',
-          childName: profile.childName || '',
+          parentName: sanitizeUntrustedSnippet(
+            profile.primaryParentName || profile.motherName || profile.fatherName || '',
+            60,
+          ),
+          childName: sanitizeUntrustedSnippet(profile.childName || '', 60),
           childAgeMonths: ageMonths,
-          currentDraftText: currentDraft?.transcript ?? '',
+          currentDraftText: sanitizeUntrustedSnippet(currentDraft?.transcript ?? '', 4000),
           currentDraftFormat: currentDraft?.format ?? 'text',
           currentDraftMediaCount: currentDraft?.mediaBlobs.length ?? 0,
           currentDraftHasAudio: Boolean(currentDraft?.audioBlob),
           currentDraftMilestoneId: currentDraft?.milestoneId ?? '',
           savedEntriesCount: recentEntries.length,
-          recentEntriesSummary,
           languageCode: profile.languageCode || 'en-IN',
           conversationState,
           ...(options?.disableTools ? { disableTools: true } : {}),
@@ -595,7 +578,7 @@ async function fetchTtsChunkWav(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text: chunkText,
-          target_language_code: languageCode || 'en-IN',
+          language_code: languageCode || 'en-IN',
         }),
       },
       { retries: 1, baseDelayMs: 250, signal },

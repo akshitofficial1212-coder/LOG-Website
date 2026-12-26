@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { APP_IMAGES } from '../lib/images';
 import type { AppScreen } from '../types/log';
 
 interface StorybookBackdropProps {
@@ -6,29 +7,32 @@ interface StorybookBackdropProps {
   theme: 'light' | 'dark' | 'starry';
 }
 
-const SCENE_IMAGE: Record<AppScreen, { src: string; alt: string; outdoor: boolean }> = {
+const SCENE_IMAGE: Record<
+  AppScreen,
+  { src: string; width: number; height: number; alt: string; outdoor: boolean }
+> = {
   splash: {
-    src: '/src/assets/images/storybook_town_map_1798099823184.jpg',
+    ...APP_IMAGES.storybookTownMap,
     alt: 'Animated storybook valley welcome background',
     outdoor: true,
   },
   profile: {
-    src: '/src/assets/images/cottage_fox_room_1798099825840.jpg',
+    ...APP_IMAGES.cottageFoxRoom,
     alt: 'Animated cozy fox cottage background',
     outdoor: false,
   },
   quests: {
-    src: '/src/assets/images/storybook_town_map_1798099823184.jpg',
+    ...APP_IMAGES.storybookTownMap,
     alt: 'Animated storybook valley map background',
     outdoor: true,
   },
   capture: {
-    src: '/src/assets/images/story_fox_table_1798099823728.jpg',
+    ...APP_IMAGES.storyFoxTable,
     alt: 'Animated cozy fox writing desk background',
     outdoor: false,
   },
   passport: {
-    src: '/src/assets/images/memory_garden_hill_1798099825182.jpg',
+    ...APP_IMAGES.memoryGardenHill,
     alt: 'Animated sunny memory garden background',
     outdoor: true,
   },
@@ -533,6 +537,10 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
               <img
                 key={key}
                 src={SCENE_IMAGE[key].src}
+                width={SCENE_IMAGE[key].width}
+                height={SCENE_IMAGE[key].height}
+                loading={isCurrent ? 'eager' : 'lazy'}
+                decoding="async"
                 alt=""
                 className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700 ${
                   isCurrent ? 'opacity-100 storybook-kenburns' : 'opacity-0'

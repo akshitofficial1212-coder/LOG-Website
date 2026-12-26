@@ -1,5 +1,5 @@
 import { BUILD_STAMP } from '../lib/buildInfo';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
@@ -11,7 +11,6 @@ import {
   ImagePlus,
   Mic,
   Plus,
-  Send,
   Share2,
   Square,
   Trash2,
@@ -20,119 +19,12 @@ import {
 } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
-import { calculateAgeMonths, getStartingQuestIndex } from '../lib/guardrails';
-import { getCaptureRecommendations, normalizeLanguageCode } from '../lib/languageCopy';
+import { useDialogFocus } from '../hooks/useDialogFocus';
+import { APP_IMAGES } from '../lib/images';
 import { shareMemoryWithFamily } from '../lib/shareMoment';
-import type { MediaKind, MilestoneProgress } from '../types/log';
-import { isMilestoneCompleted, MAX_MEDIA_ITEMS } from '../types/log';
-
-const REC_CACHE_KEY = 'log_capture_recommendations_cache_v3';
-const REC_INTERVAL_MS = 2500;
-
-type AgeStage = 'infant' | 'toddler' | 'preschool' | 'school' | 'tween' | 'teen' | 'young_adult';
-
-function getAgeStage(ageMonths: number | null): AgeStage {
-  if (ageMonths === null || ageMonths < 18) return 'infant';
-  if (ageMonths < 36) return 'toddler';
-  if (ageMonths < 72) return 'preschool';
-  if (ageMonths < 108) return 'school';
-  if (ageMonths < 156) return 'tween';
-  if (ageMonths < 216) return 'teen';
-  return 'young_adult';
-}
-
-interface CachedRecommendations {
-  childKey: string;
-  items: string[];
-  updatedAt: number;
-}
-
-function buildDefaultRecommendations(
-  childName: string,
-  ageMonths: number | null,
-  progressMap: Record<string, MilestoneProgress>,
-  languageCode: string,
-): string[] {
-  const lang = normalizeLanguageCode(languageCode);
-  const name = childName.trim() || 'Baby';
-  const stage = getAgeStage(ageMonths);
-  const base = getCaptureRecommendations(lang, childName, stage);
-
-  if (lang !== 'en-IN') {
-    return base.slice(0, 10);
-  }
-
-  const startIdx = getStartingQuestIndex(ageMonths);
-  const unachievedHints = MILESTONE_CATALOG.slice(startIdx)
-    .filter((m) => !isMilestoneCompleted(progressMap[m.id]))
-    .slice(0, 3)
-    .map((m) => `${name}: ${m.title}`);
-
-  const merged = Array.from(new Set([...base, ...unachievedHints]));
-  return merged.slice(0, 10);
-}
-
-function loadCachedRecommendations(
-  childName: string,
-  ageMonths: number | null,
-  progressMap: Record<string, MilestoneProgress>,
-  languageCode: string,
-): string[] {
-  const lang = normalizeLanguageCode(languageCode);
-  const stage = getAgeStage(ageMonths);
-  const childKey = `${childName.trim().toLowerCase()}::${stage}::${lang}`;
-  const defaults = buildDefaultRecommendations(childName, ageMonths, progressMap, lang);
-  try {
-    const raw = localStorage.getItem(REC_CACHE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as CachedRecommendations;
-      if (
-        parsed &&
-        parsed.childKey === childKey &&
-        Array.isArray(parsed.items) &&
-        parsed.items.length > 0
-      ) {
-        const merged = Array.from(new Set([...parsed.items, ...defaults])).slice(0, 12);
-        return merged;
-      }
-    }
-    const payload: CachedRecommendations = {
-      childKey,
-      items: defaults,
-      updatedAt: Date.now(),
-    };
-    localStorage.setItem(REC_CACHE_KEY, JSON.stringify(payload));
-  } catch {
-    // localStorage unavailable; fall back to in-memory recommendations
-  }
-  return defaults;
-}
-
-function cacheUsedRecommendation(
-  childName: string,
-  ageMonths: number | null,
-  prompt: string,
-  current: string[],
-  languageCode: string,
-): string[] {
-  const trimmed = prompt.trim();
-  if (!trimmed) return current;
-  const lang = normalizeLanguageCode(languageCode);
-  const stage = getAgeStage(ageMonths);
-  const childKey = `${childName.trim().toLowerCase()}::${stage}::${lang}`;
-  const next = Array.from(new Set([trimmed, ...current])).slice(0, 12);
-  try {
-    const payload: CachedRecommendations = {
-      childKey,
-      items: next,
-      updatedAt: Date.now(),
-    };
-    localStorage.setItem(REC_CACHE_KEY, JSON.stringify(payload));
-  } catch {
-    // ignore storage errors
-  }
-  return next;
-}
+import { clearJayaActivityLog, loadJayaActivityLog } from '../lib/storage';
+import type { JayaActivityEntry, MediaKind } from '../types/log';
+import { MAX_MEDIA_ITEMS } from '../types/log';
 
 function MediaThumb({ blob, kind, onRemove }: { blob: Blob; kind: MediaKind; onRemove: () => void }) {
   const [url, setUrl] = useState('');
@@ -182,7 +74,6 @@ function VoiceClipPreview({ blob }: { blob: Blob }) {
 export const CaptureScreen: React.FC = () => {
   const {
     profile,
-    progressMap,
     pendingQuestLog,
     clearPendingQuestLog,
     setScreen,
@@ -204,7 +95,6 @@ export const CaptureScreen: React.FC = () => {
     jayaEngine: engine,
   } = useLog();
 
-  const [textInput, setTextInput] = useState('');
   const [draftDetailsOpen, setDraftDetailsOpen] = useState(false);
 
   const {
@@ -222,6 +112,16 @@ export const CaptureScreen: React.FC = () => {
   }, [clearPendingQuestLog, pendingQuestLog, primeDraftForMilestone]);
 
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyTab, setHistoryTab] = useState<'chats' | 'activity'>('chats');
+  const [activityLog, setActivityLog] = useState<JayaActivityEntry[]>(() => loadJayaActivityLog());
+  const historyDialogRef = useDialogFocus<HTMLElement>(historyOpen, () => setHistoryOpen(false));
+
+  useEffect(() => {
+    const syncActivity = () => setActivityLog(loadJayaActivityLog());
+    syncActivity();
+    window.addEventListener('log-jaya-activity-updated', syncActivity);
+    return () => window.removeEventListener('log-jaya-activity-updated', syncActivity);
+  }, [historyOpen]);
 
   const isListening = voiceState === 'GREETED_LISTENING';
   const isBusy = voiceState === 'TRANSCRIBING' || voiceState === 'THINKING';
@@ -235,15 +135,6 @@ export const CaptureScreen: React.FC = () => {
     setJayaListening(isJayaAwake);
     return () => setJayaListening(false);
   }, [isJayaAwake, setJayaListening]);
-
-  useEffect(() => {
-    if (!historyOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setHistoryOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [historyOpen]);
 
   useEffect(() => {
     if (!pendingVoiceTrigger) return;
@@ -260,66 +151,6 @@ export const CaptureScreen: React.FC = () => {
     finishUtteranceRecording,
     startUtteranceCapture,
   ]);
-
-  const childAgeMonths = useMemo(() => calculateAgeMonths(profile.dob), [profile.dob]);
-
-  const [recommendations, setRecommendations] = useState<string[]>(() =>
-    loadCachedRecommendations(profile.childName, childAgeMonths, progressMap, profile.languageCode),
-  );
-
-  useEffect(() => {
-    setRecommendations(
-      loadCachedRecommendations(profile.childName, childAgeMonths, progressMap, profile.languageCode),
-    );
-  }, [profile.childName, childAgeMonths, progressMap, profile.languageCode]);
-
-  const [recTicker, setRecTicker] = useState<{ index: number; prevIndex: number; tick: number }>({
-    index: 0,
-    prevIndex: 0,
-    tick: 0,
-  });
-
-  const recCount = recommendations.length;
-
-  useEffect(() => {
-    if (textInput.length > 0 || recCount <= 1) return;
-    const timer = window.setInterval(() => {
-      setRecTicker((prev) => ({
-        prevIndex: prev.index % recCount,
-        index: (prev.index + 1) % recCount,
-        tick: prev.tick + 1,
-      }));
-    }, REC_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [recCount, textInput.length]);
-
-  const activeRecommendation = useMemo(
-    () => recommendations[recTicker.index % Math.max(1, recCount)] ?? '',
-    [recommendations, recTicker.index, recCount],
-  );
-  const previousRecommendation = useMemo(
-    () => recommendations[recTicker.prevIndex % Math.max(1, recCount)] ?? '',
-    [recommendations, recTicker.prevIndex, recCount],
-  );
-
-  const runCachedCommand = useCallback(
-    (cmd: string) => {
-      const cleaned = cmd.trim();
-      if (!cleaned || isBusy) return;
-      setRecommendations((prev) =>
-        cacheUsedRecommendation(profile.childName, childAgeMonths, cleaned, prev, profile.languageCode),
-      );
-      void engine.submitTextCommand(cleaned);
-    },
-    [childAgeMonths, engine, isBusy, profile.childName, profile.languageCode],
-  );
-
-  const handleTextSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!textInput.trim() || isBusy) return;
-    runCachedCommand(textInput);
-    setTextInput('');
-  };
 
   return (
     <div className="flex-1 flex flex-col min-h-[100dvh]">
@@ -343,29 +174,8 @@ export const CaptureScreen: React.FC = () => {
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col justify-end px-4 sm:px-8 py-4 pb-[calc(14.5rem+env(safe-area-inset-bottom))] lg:pb-10">
+      <main className="flex-1 flex flex-col justify-end px-4 sm:px-8 py-4 pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-10">
         <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col justify-end gap-4">
-
-          {/* Conversation Turns */}
-          {engine.turns.length > 0 && (
-            <section className="flex flex-col gap-3" aria-label="Conversation with Jaya">
-              {engine.turns.slice(-6).map((t) => (
-                <div
-                  key={t.id}
-                  className={`animate-pop-in rounded-2xl px-5 py-3.5 text-base shadow-xs ${
-                    t.role === 'user'
-                      ? 'ml-6 sm:ml-14 bg-surface-low/95 text-ink-black'
-                      : 'mr-6 sm:mr-14 bg-meadow-light/85 text-ink-black'
-                  }`}
-                >
-                  <p className="font-playful text-xs font-bold text-on-surface-variant mb-1">
-                    {t.role === 'user' ? profile.primaryParentName || 'You' : 'Jaya'}
-                  </p>
-                  <p className="font-friendly leading-relaxed">{t.text}</p>
-                </div>
-              ))}
-            </section>
-          )}
 
           {/* Anti-Absurdity Verification Gate */}
           {engine.draft?.verificationIssue && (
@@ -665,7 +475,7 @@ export const CaptureScreen: React.FC = () => {
                       {engine.galleryFallbackReason !== 'manual' && (
                         <button
                           type="button"
-                          onClick={() => void approvePhotosOnce()}
+                          onClick={() => void approvePhotosOnce({ attachIfReady: true })}
                           className="min-h-[36px] px-3.5 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <Check className="w-3.5 h-3.5" />
@@ -705,44 +515,54 @@ export const CaptureScreen: React.FC = () => {
               </section>
             )}
 
-          {/* Compact Chat Input Column */}
-          <section className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 lg:static lg:z-auto rounded-t-2xl rounded-b-none lg:rounded-2xl bg-cream-card/92 surface-frosted border border-b-0 lg:border-b border-outline-variant/75 px-3.5 pt-3 pb-2.5 sm:px-4 sm:py-3.5 flex flex-col gap-2 shadow-[0_-8px_22px_rgba(28,27,25,0.09)] lg:shadow-md">
-            {(engine.caption || isListening || (isBusy && engine.activeInputMode === 'voice')) && (
-              <div className="flex items-center justify-between gap-3 text-xs font-friendly font-semibold text-meadow-green px-0.5">
-                <span className="min-w-0 truncate">
-                  {engine.caption ||
-                    (isListening
-                      ? 'Listening… tap Stop when finished.'
-                      : 'Thinking…')}
-                </span>
-                {isListening && (
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="w-16 h-1.5 rounded-full bg-surface-container overflow-hidden" aria-label="Microphone level">
-                      <div
-                        className="h-full rounded-full bg-coral-joy transition-[width] duration-75"
-                        style={{ width: `${Math.max(12, Math.round(engine.micLevel * 100))}%` }}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={finishUtteranceRecording}
-                      className="px-2.5 py-1 rounded-lg bg-coral-joy text-[#FFFDF8] font-friendly text-[11px] font-bold cursor-pointer"
-                    >
-                      Stop
-                    </button>
+          {/* Voice-Only Command Dock */}
+          <section
+            aria-label="Voice command bar"
+            className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 lg:static lg:z-auto rounded-t-2xl rounded-b-none lg:rounded-2xl bg-cream-card/92 surface-frosted border border-b-0 lg:border-b border-outline-variant/75 px-3.5 pt-3 pb-2.5 sm:px-4 sm:py-3.5 flex flex-col gap-2 shadow-[0_-8px_22px_rgba(28,27,25,0.09)] lg:shadow-md"
+          >
+            <div className="flex items-center justify-between gap-3 text-xs sm:text-sm font-friendly font-semibold text-meadow-green px-0.5 min-h-[1.75rem]">
+              <span
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                className="min-w-0 leading-snug"
+              >
+                {engine.caption ||
+                  (isListening
+                    ? 'Listening… tap Stop when finished.'
+                    : isBusy && engine.activeInputMode === 'voice'
+                      ? 'Thinking…'
+                      : engine.handsFreeEnabled
+                        ? 'Say "Hey Jaya" or tap the mic to speak.'
+                        : 'Tap the mic to speak with Jaya.')}
+              </span>
+              {isListening && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="w-16 h-1.5 rounded-full bg-surface-container overflow-hidden" aria-label="Microphone level">
+                    <div
+                      className="h-full rounded-full bg-coral-joy transition-[width] duration-75"
+                      style={{ width: `${Math.max(12, Math.round(engine.micLevel * 100))}%` }}
+                    />
                   </div>
-                )}
-                {engine.isSpeaking && !isListening && (
                   <button
                     type="button"
-                    onClick={engine.interruptSpeaking}
-                    className="px-2.5 py-1 rounded-lg bg-meadow-green text-[#FFFDF8] font-friendly text-[11px] font-bold cursor-pointer shrink-0"
+                    onClick={finishUtteranceRecording}
+                    className="min-h-[28px] min-w-[44px] px-2.5 py-1 rounded-lg bg-coral-joy text-[#FFFDF8] font-friendly text-[11px] font-bold inline-flex items-center justify-center cursor-pointer"
                   >
-                    Interrupt
+                    Stop
                   </button>
-                )}
-              </div>
-            )}
+                </div>
+              )}
+              {engine.isSpeaking && !isListening && (
+                <button
+                  type="button"
+                  onClick={engine.interruptSpeaking}
+                  className="min-h-[28px] min-w-[64px] px-2.5 py-1 rounded-lg bg-meadow-green text-[#FFFDF8] font-friendly text-[11px] font-bold inline-flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  Interrupt
+                </button>
+              )}
+            </div>
 
             {/* Why the last call failed, which voice spoke, and which build this is. */}
             <div className="flex items-center justify-between gap-2 text-[10.5px] leading-tight font-friendly text-ink-black/55 px-0.5">
@@ -774,114 +594,45 @@ export const CaptureScreen: React.FC = () => {
               </span>
             </div>
 
-            <form onSubmit={handleTextSubmit} className="flex flex-col gap-2">
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1 min-w-0">
-                  <textarea
-                    rows={2}
-                    value={textInput}
-                    onChange={(e) => setTextInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Tab' && !textInput && activeRecommendation) {
-                        e.preventDefault();
-                        setTextInput(activeRecommendation);
-                        return;
-                      }
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        if (textInput.trim() && !isBusy) {
-                          runCachedCommand(textInput);
-                          setTextInput('');
-                        }
-                      }
-                    }}
-                    aria-label="Command or memory input"
-                    className="block w-full min-w-0 h-12 sm:h-[54px] rounded-xl border border-outline-variant/85 bg-surface-lowest px-3 py-2 font-friendly text-sm text-ink-black focus:outline-none focus:border-meadow-green resize-none leading-snug"
-                  />
-
-                  {!textInput && (
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 px-3 py-1.5 flex items-center justify-between gap-2 overflow-hidden rounded-xl"
-                    >
-                      <div className="relative flex-1 h-8 overflow-hidden">
-                        {recTicker.tick > 0 && previousRecommendation && (
-                          <span
-                            key={`rec-out-${recTicker.tick}`}
-                            className="rec-slide-out absolute inset-0 font-friendly text-xs text-on-surface-variant/65 leading-tight line-clamp-2"
-                          >
-                            {previousRecommendation}
-                          </span>
-                        )}
-                        <span
-                          key={`rec-in-${recTicker.tick}`}
-                          className={`${
-                            recTicker.tick > 0 ? 'rec-slide-in ' : ''
-                          }absolute inset-0 font-friendly text-xs text-on-surface-variant/65 leading-tight line-clamp-2`}
-                        >
-                          {activeRecommendation}
-                        </span>
-                      </div>
-
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        onClick={() => runCachedCommand(activeRecommendation)}
-                        className="pointer-events-auto shrink-0 text-[11px] font-friendly font-semibold text-meadow-green/90 hover:text-meadow-green hover:underline cursor-pointer"
-                      >
-                        Use
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isBusy || !textInput.trim()}
-                  aria-label="Send message"
-                  className="w-10 h-10 rounded-xl bg-ink-black text-on-ink-black inline-flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
-                >
-                  <Send className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Desktop centered middle voice button (on mobile this sits in the middle of the merged nav bar directly below) */}
-              <div className="hidden lg:flex items-center justify-between gap-3 pt-0.5">
-                <span className="font-friendly text-[11px] font-medium text-on-surface-variant/70">
-                  Powered by Sarvam AI
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    isListening ? finishUtteranceRecording() : void startUtteranceCapture(true)
-                  }
-                  disabled={isBusy}
-                  aria-label={isListening ? 'Finish speaking with Jaya' : 'Speak with Jaya'}
-                  className={`w-11 h-11 rounded-full overflow-hidden bg-white shadow-sm flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-150 disabled:opacity-60 ${
-                    isListening
-                      ? 'ring-2 ring-coral-joy scale-105'
-                      : 'ring-1 ring-outline-variant hover:scale-105'
-                  }`}
-                >
-                  <img
-                    src="/assets/icons/voice-capture.png"
-                    alt="Voice mode"
-                    className="w-full h-full object-cover scale-[1.38] pointer-events-none select-none"
-                  />
-                </button>
-                <span className="font-friendly text-[11px] font-medium text-on-surface-variant/70">
-                  Saved on this device
-                </span>
-              </div>
-            </form>
+            {/* Desktop centered voice button (on mobile this sits in the middle of the merged nav bar directly below) */}
+            <div className="hidden lg:flex items-center justify-between gap-3 pt-1">
+              <span className="font-friendly text-[11px] font-medium text-on-surface-variant/70">
+                Powered by Sarvam AI
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  isListening ? finishUtteranceRecording() : void startUtteranceCapture(true)
+                }
+                disabled={isBusy}
+                aria-label={isListening ? 'Finish speaking with Jaya' : 'Speak with Jaya'}
+                className={`w-12 h-12 rounded-full overflow-hidden bg-white shadow-sm flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-150 disabled:opacity-60 ${
+                  isListening
+                    ? 'ring-2 ring-coral-joy scale-105'
+                    : 'ring-1 ring-outline-variant hover:scale-105'
+                }`}
+              >
+                <img
+                  src="/assets/icons/voice-capture.png"
+                  alt="Voice mode"
+                  className="w-full h-full object-cover scale-[1.38] pointer-events-none select-none"
+                />
+              </button>
+              <span className="font-friendly text-[11px] font-medium text-on-surface-variant/70">
+                Saved on this device
+              </span>
+            </div>
           </section>
 
           {engine.voiceState === 'SAVED' && (
             <div className="animate-pop-in rounded-2xl bg-cream-card border border-meadow-green/40 p-4 flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-3">
                 <img
-                  src="/src/assets/images/celebration_fox_trophy_1798099824615.jpg"
+                  src={APP_IMAGES.celebrationFox.src}
+                  width={APP_IMAGES.celebrationFox.width}
+                  height={APP_IMAGES.celebrationFox.height}
                   alt="Celebration illustration"
+                  loading="lazy"
                   className="w-14 h-14 rounded-xl object-cover shrink-0 border border-outline-variant"
                 />
                 <p className="font-playful text-sm font-bold text-ink-black">
@@ -945,8 +696,9 @@ export const CaptureScreen: React.FC = () => {
           onClick={() => setHistoryOpen(false)}
         >
           <aside
+            ref={historyDialogRef}
             onClick={(e) => e.stopPropagation()}
-            className="animate-sheet-enter w-80 sm:w-96 max-w-[88vw] h-full bg-cream-card/96 surface-frosted border-l border-outline-variant shadow-2xl flex flex-col"
+            className="animate-sheet-enter w-80 sm:w-96 max-w-[88vw] h-full bg-cream-card/96 surface-frosted border-l border-outline-variant shadow-2xl flex flex-col focus:outline-none"
           >
             <div className="px-4 py-4 pt-[max(1rem,env(safe-area-inset-top))] border-b border-outline-variant flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -1078,8 +830,93 @@ export const CaptureScreen: React.FC = () => {
               </div>
             </div>
 
+            <div className="px-3 pt-2.5 pb-1 flex items-center gap-1.5 border-b border-outline-variant/60">
+              <button
+                type="button"
+                onClick={() => setHistoryTab('chats')}
+                className={`flex-1 min-h-[34px] rounded-xl font-playful text-xs font-bold cursor-pointer transition-colors ${
+                  historyTab === 'chats'
+                    ? 'bg-meadow-light text-meadow-green border border-meadow-green/35'
+                    : 'text-on-surface-variant hover:bg-surface-low'
+                }`}
+              >
+                Chats ({engine.chatHistory.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setHistoryTab('activity')}
+                className={`flex-1 min-h-[34px] rounded-xl font-playful text-xs font-bold cursor-pointer transition-colors ${
+                  historyTab === 'activity'
+                    ? 'bg-meadow-light text-meadow-green border border-meadow-green/35'
+                    : 'text-on-surface-variant hover:bg-surface-low'
+                }`}
+              >
+                Jaya Activity ({activityLog.length})
+              </button>
+            </div>
+
             <div className="flex-1 overflow-y-auto overscroll-contain p-3 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
-              {engine.chatHistory.length === 0 ? (
+              {historyTab === 'activity' ? (
+                activityLog.length === 0 ? (
+                  <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-12 gap-2">
+                    <History className="w-8 h-8 text-outline-variant" />
+                    <p className="font-playful text-sm font-bold text-ink-black">
+                      No Jaya actions yet
+                    </p>
+                    <p className="font-friendly text-xs text-on-surface-variant leading-relaxed">
+                      Saves, deletes, discarded drafts, and paused confirmations are logged locally
+                      here so you can always see what Jaya changed and when.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between px-1 pb-1">
+                      <span className="font-friendly text-[11px] font-semibold text-on-surface-variant">
+                        Latest {activityLog.length} actions (local only)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearJayaActivityLog();
+                          setActivityLog([]);
+                        }}
+                        className="font-playful text-[11px] font-bold text-coral-joy underline cursor-pointer"
+                      >
+                        Clear Log
+                      </button>
+                    </div>
+                    {activityLog.map((item) => {
+                      const stamp = new Date(item.timestamp);
+                      const timeLabel = Number.isNaN(stamp.getTime())
+                        ? ''
+                        : stamp.toLocaleString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          });
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-2xl border border-outline-variant bg-surface-lowest px-3 py-2.5 flex flex-col gap-0.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-playful text-xs font-bold text-ink-black">
+                              {item.action}
+                            </span>
+                            <span className="font-friendly text-[10px] font-semibold text-on-surface-variant shrink-0">
+                              {timeLabel}
+                            </span>
+                          </div>
+                          <p className="font-friendly text-xs text-on-surface-variant leading-snug">
+                            {item.summary}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </>
+                )
+              ) : engine.chatHistory.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-12 gap-2">
                   <History className="w-8 h-8 text-outline-variant" />
                   <p className="font-playful text-sm font-bold text-ink-black">

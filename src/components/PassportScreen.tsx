@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLog } from '../context/LogContext';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { computePassportYearStats, type PassportMediaCard } from '../lib/passportMetrics';
 import { shareCardNoteWithFamily } from '../lib/shareMoment';
 import { generatePhotoPostcardBlob } from '../lib/postcardGenerator';
@@ -63,6 +64,10 @@ export const PassportScreen: React.FC = () => {
   const [wallOpen, setWallOpen] = useState(false);
   const [selectedCard, setSelectedCard] = useState<PassportMediaCard | null>(null);
   const [cardMediaUrl, setCardMediaUrl] = useState('');
+  const cardDialogRef = useDialogFocus<HTMLDivElement>(
+    Boolean(selectedCard),
+    () => setSelectedCard(null),
+  );
 
   // Viewport sizing, zoom multiplier & pan state
   const [viewport, setViewport] = useState<{ vw: number; vh: number }>(() => ({
@@ -776,7 +781,8 @@ export const PassportScreen: React.FC = () => {
             onClick={() => setSelectedCard(null)}
           >
             <div
-              className="animate-pop-in w-full max-w-sm rounded-xl bg-[#f3f0ea] text-[#1a1917] shadow-2xl overflow-hidden"
+              ref={cardDialogRef}
+              className="animate-pop-in w-full max-w-sm rounded-xl bg-[#f3f0ea] text-[#1a1917] shadow-2xl overflow-hidden focus:outline-none"
               onClick={(e) => e.stopPropagation()}
             >
               <div

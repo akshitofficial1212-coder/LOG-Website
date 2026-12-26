@@ -5,6 +5,7 @@
 
 import { lazy, Suspense } from 'react';
 import { CaptureScreen } from './components/CaptureScreen';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { NavShell } from './components/NavShell';
 import { StorybookBackdrop } from './components/StorybookBackdrop';
 import { ToastBanner } from './components/ToastBanner';
@@ -90,9 +91,11 @@ function LogRouter() {
 
 export default function App() {
   return (
-    <LogProvider>
-      <LogRouter />
-      <ToastBanner />
-    </LogProvider>
+    <ErrorBoundary>
+      <LogProvider>
+        <LogRouter />
+        <ToastBanner />
+      </LogProvider>
+    </ErrorBoundary>
   );
 }

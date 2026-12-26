@@ -1,8 +1,9 @@
 import React, { useEffect } from 'react';
-import { BookOpen, Compass, Mic, UserRound } from 'lucide-react';
+import { BookOpen, Compass, UserRound } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
 import { formatChildAge } from '../lib/guardrails';
+import { APP_IMAGES } from '../lib/images';
 import { isMilestoneCompleted, type AppScreen } from '../types/log';
 
 interface NavItem {
@@ -13,7 +14,6 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'quests', label: 'Quest Map', icon: Compass },
-  { id: 'capture', label: 'Capture', icon: Mic },
   { id: 'passport', label: 'Passport', icon: BookOpen },
 ];
 
@@ -48,7 +48,9 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             className="flex items-center gap-2 text-left hover:opacity-90 transition-opacity cursor-pointer"
           >
             <img
-              src="/src/assets/images/log_logo.png"
+              src={APP_IMAGES.logLogo.src}
+              width={APP_IMAGES.logLogo.width}
+              height={APP_IMAGES.logLogo.height}
               alt="LOG"
               className="h-10 w-auto select-none pointer-events-none log-logo-mark"
             />
@@ -75,6 +77,40 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </button>
             );
           })}
+
+          <div className="pt-3 flex flex-col items-center gap-1.5">
+            <button
+              type="button"
+              onClick={triggerJayaVoice}
+              aria-label={jayaListening ? 'Finish speaking with Jaya' : 'Speak with Jaya'}
+              className={`relative w-14 h-14 rounded-full flex items-center justify-center cursor-pointer transition-transform duration-150 ${
+                jayaListening ? 'scale-105' : 'hover:scale-105'
+              }`}
+            >
+              {jayaListening && (
+                <span className="voice-wave-wrap absolute inset-0 pointer-events-none" aria-hidden="true">
+                  <span className="voice-wave-bleed" />
+                  <span className="voice-wave-crest" />
+                </span>
+              )}
+              <span
+                className={`relative z-[2] w-full h-full rounded-full overflow-hidden bg-white block transition-shadow duration-200 ${
+                  jayaListening
+                    ? 'shadow-[0_0_14px_rgba(255,255,255,0.65)]'
+                    : 'shadow-md ring-1 ring-outline-variant/75'
+                }`}
+              >
+                <img
+                  src="/assets/icons/voice-nav.webp"
+                  alt="Speak with Jaya"
+                  className="w-full h-full object-cover scale-[1.86] pointer-events-none select-none"
+                />
+              </span>
+            </button>
+            <span className="font-friendly text-[11px] font-semibold text-on-surface-variant">
+              {jayaListening ? 'Listening…' : 'Hey Jaya'}
+            </span>
+          </div>
         </nav>
 
         {/* Bottom Cozy Cottage Family Summary */}
@@ -82,8 +118,11 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <div className="rounded-2xl overflow-hidden bg-surface-lowest/85 backdrop-blur-sm border border-outline-variant/80 flex flex-col shadow-xs">
             <div className="h-20 w-full overflow-hidden relative">
               <img
-                src="/src/assets/images/cottage_fox_room_1798099825840.jpg"
+                src={APP_IMAGES.cottageFoxRoom.src}
+                width={APP_IMAGES.cottageFoxRoom.width}
+                height={APP_IMAGES.cottageFoxRoom.height}
                 alt="Cozy LOG fox cottage"
+                loading="lazy"
                 className="w-full h-full object-cover object-center"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-surface-lowest via-transparent to-transparent" />
@@ -135,7 +174,9 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             aria-label="Go to Quest Map"
           >
             <img
-              src="/src/assets/images/log_logo.png"
+              src={APP_IMAGES.logLogo.src}
+              width={APP_IMAGES.logLogo.width}
+              height={APP_IMAGES.logLogo.height}
               alt="LOG"
               className="h-7 w-auto select-none pointer-events-none log-logo-mark"
             />
@@ -145,7 +186,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         {children}
       </div>
 
-      {/* Mobile Bottom Navigation blended with local meadow / wood / garden ground colors (and merged with Capture chat dock) */}
+      {/* Mobile Bottom Navigation blended with local meadow / wood / garden ground colors (and merged with Jaya voice bar) */}
       <nav
         aria-label="LOG mobile navigation"
         className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 safe-bottom-bar surface-frosted px-2 flex items-center justify-around transition-colors duration-300 ${
@@ -166,7 +207,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               }`
         }`}
       >
-        {NAV_ITEMS.slice(0, 2).map(({ id, label, icon: Icon }) => {
+        {NAV_ITEMS.slice(0, 1).map(({ id, label, icon: Icon }) => {
           const active = screen === id;
           const activePillClass =
             theme === 'starry'
@@ -240,7 +281,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </button>
         </div>
 
-        {NAV_ITEMS.slice(2).map(({ id, label, icon: Icon }) => {
+        {NAV_ITEMS.slice(1).map(({ id, label, icon: Icon }) => {
           const active = screen === id;
           const activePillClass =
             theme === 'starry'
