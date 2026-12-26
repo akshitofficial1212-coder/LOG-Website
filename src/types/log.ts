@@ -28,6 +28,7 @@ export interface FamilyProfile {
   motherName: string;
   primaryParentName: string;
   languageCode: string;
+  secondParentLanguageCode?: string;
   appStartYear: number;
   hasCompletedProfileSetup: boolean;
   consentAt?: string;

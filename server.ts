@@ -558,12 +558,14 @@ export async function createApp(options: { withFrontend?: boolean } = {}): Promi
   app.use('/api/sarvam/speech-to-text', audioJsonParser);
   app.use('/api/sarvam/dictate', audioJsonParser);
   app.use('/api/sarvam/document-ai', audioJsonParser);
+  app.use('/api/sarvam/dub', audioJsonParser);
   app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     const reqPath = req.path;
     if (
       reqPath === '/sarvam/speech-to-text' ||
       reqPath === '/sarvam/dictate' ||
-      reqPath === '/sarvam/document-ai'
+      reqPath === '/sarvam/document-ai' ||
+      reqPath === '/sarvam/dub'
     ) {
       next();
       return;
@@ -695,7 +697,8 @@ export async function createApp(options: { withFrontend?: boolean } = {}): Promi
   });
 
   app.get('/api/sarvam/status', (_req: Request, res: Response) => {
-    res.json({ configured: getApiKey() !== null });
+    const jayaPhoneNumber = process.env.JAYA_PHONE_NUMBER?.trim() || null;
+    res.json({ configured: getApiKey() !== null, jayaPhoneNumber });
   });
 
   app.post('/api/sarvam/speech-to-text', async (req: Request, res: Response) => {
@@ -1516,6 +1519,175 @@ export async function createApp(options: { withFrontend?: boolean } = {}): Promi
       res.json({ text: extractDocumentText(JSON.parse(resultsBody)), jobId });
     } catch {
       res.status(502).json({ error: 'SARVAM_DOC_AI_UNREACHABLE' });
+    }
+  });
+
+  const DUB_TARGET_LANGS = new Set([
+    'en-IN', 'hi-IN', 'bn-IN', 'gu-IN', 'kn-IN', 'ml-IN', 'mr-IN',
+    'or-IN', 'pa-IN', 'ta-IN', 'te-IN', 'as-IN',
+  ]);
+
+  app.post('/api/sarvam/dub', async (req: Request, res: Response) => {
+    const key = getApiKey();
+    if (!key) {
+      res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
+      return;
+    }
+
+    const rawAudioBase64 = typeof req.body?.audioBase64 === 'string' ? req.body.audioBase64.trim() : '';
+    if (!rawAudioBase64) {
+      res.status(400).json({ error: 'Missing audioBase64 payload' });
+      return;
+    }
+
+    const strippedBase64 = rawAudioBase64
+      .replace(/^data:[^;,]+(?:;[^,]+)?;base64,/i, '')
+      .replace(/\s+/g, '');
+    if (!strippedBase64 || !/^[A-Za-z0-9+/=]+$/.test(strippedBase64)) {
+      res.status(400).json({ error: 'Invalid audioBase64 payload' });
+      return;
+    }
+
+    const audioBuffer = Buffer.from(strippedBase64, 'base64');
+    if (audioBuffer.length === 0 || audioBuffer.length > 12 * 1024 * 1024) {
+      res.status(400).json({ error: 'Audio clip must be between 1 byte and 12 MB' });
+      return;
+    }
+
+    const rawLang = typeof req.body?.targetLang === 'string' ? req.body.targetLang.trim() : 'en-IN';
+    const targetLang = DUB_TARGET_LANGS.has(rawLang) ? rawLang : 'en-IN';
+    const mimeType = typeof req.body?.mimeType === 'string' && req.body.mimeType.trim()
+      ? req.body.mimeType.trim()
+      : 'audio/webm';
+
+    try {
+      const created = await fetchWithTimeout(
+        `${SARVAM_BASE_URL}/dubbing/jobs`,
+        {
+          method: 'POST',
+          headers: { 'api-subscription-key': key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            src_lang: 'auto',
+            target_langs: [targetLang],
+            export_options: ['audio'],
+            job_name: 'voice-clip',
+            voice_cloning: false,
+          }),
+        },
+        15_000,
+      );
+      const createdBody = await created.text();
+      if (!created.ok) {
+        sendUpstreamError(res, created.status, 'SARVAM_DUB_ERROR', createdBody);
+        return;
+      }
+
+      const createdJson = JSON.parse(createdBody) as {
+        data?: { job_id?: string; upload_url?: string | null };
+      };
+      const jobId = createdJson.data?.job_id;
+      const uploadUrl = createdJson.data?.upload_url;
+      if (!jobId || !uploadUrl) {
+        res.status(502).json({ error: 'SARVAM_DUB_NO_JOB' });
+        return;
+      }
+
+      const uploadRes = await fetchWithTimeout(
+        uploadUrl,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': mimeType, 'x-ms-blob-type': 'BlockBlob' },
+          body: audioBuffer,
+        },
+        20_000,
+      );
+      if (!uploadRes.ok) {
+        sendUpstreamError(res, uploadRes.status, 'SARVAM_DUB_UPLOAD_ERROR', await uploadRes.text());
+        return;
+      }
+
+      const startRes = await fetchWithTimeout(
+        `${SARVAM_BASE_URL}/dubbing/jobs/${encodeURIComponent(jobId)}/start`,
+        {
+          method: 'POST',
+          headers: { 'api-subscription-key': key },
+        },
+        15_000,
+      );
+      if (!startRes.ok) {
+        sendUpstreamError(res, startRes.status, 'SARVAM_DUB_START_ERROR', await startRes.text());
+        return;
+      }
+
+      const deadline = Date.now() + 50_000;
+      let status = 'queued';
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const live = await fetchWithTimeout(
+          `${SARVAM_BASE_URL}/dubbing/jobs/${encodeURIComponent(jobId)}/live-status`,
+          { headers: { 'api-subscription-key': key } },
+          10_000,
+        );
+        if (!live.ok) {
+          sendUpstreamError(res, live.status, 'SARVAM_DUB_STATUS_ERROR', await live.text());
+          return;
+        }
+        const liveJson = (await live.json()) as { status?: string };
+        status = (liveJson.status || '').toLowerCase();
+        if (status === 'completed' || status === 'failed') break;
+      }
+
+      if (status !== 'completed') {
+        res.status(status === 'failed' ? 502 : 504).json({
+          error: status === 'failed' ? 'SARVAM_DUB_FAILED' : 'SARVAM_DUB_TIMEOUT',
+          jobId,
+        });
+        return;
+      }
+
+      const exportsRes = await fetchWithTimeout(
+        `${SARVAM_BASE_URL}/dubbing/jobs/${encodeURIComponent(jobId)}/export-status`,
+        { headers: { 'api-subscription-key': key } },
+        15_000,
+      );
+      const exportsBody = await exportsRes.text();
+      if (!exportsRes.ok) {
+        sendUpstreamError(res, exportsRes.status, 'SARVAM_DUB_EXPORT_ERROR', exportsBody);
+        return;
+      }
+
+      const exportsJson = JSON.parse(exportsBody) as Record<string, unknown>;
+      const downloadUrl = (() => {
+        const queue: unknown[] = [exportsJson];
+        while (queue.length > 0) {
+          const cur = queue.shift();
+          if (typeof cur === 'string' && /^https?:\/\//i.test(cur)) return cur;
+          if (Array.isArray(cur)) queue.push(...cur);
+          else if (cur && typeof cur === 'object') queue.push(...Object.values(cur));
+        }
+        return null;
+      })();
+
+      if (!downloadUrl) {
+        res.status(502).json({ error: 'SARVAM_DUB_NO_AUDIO', jobId });
+        return;
+      }
+
+      const audioFetch = await fetchWithTimeout(downloadUrl, {}, 20_000);
+      if (!audioFetch.ok) {
+        res.status(502).json({ error: 'SARVAM_DUB_DOWNLOAD_FAILED', jobId });
+        return;
+      }
+      const outMime = audioFetch.headers.get('content-type') || 'audio/wav';
+      const outBuf = Buffer.from(await audioFetch.arrayBuffer());
+      res.json({
+        audioBase64: outBuf.toString('base64'),
+        mimeType: outMime,
+        jobId,
+        targetLang,
+      });
+    } catch {
+      res.status(502).json({ error: 'SARVAM_DUB_UNREACHABLE' });
     }
   });
 

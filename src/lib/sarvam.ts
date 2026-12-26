@@ -58,6 +58,19 @@ export async function checkSarvamStatus(): Promise<boolean> {
   }
 }
 
+export async function getJayaPhoneNumber(): Promise<string | null> {
+  try {
+    const res = await fetch('/api/sarvam/status', { method: 'GET' });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { jayaPhoneNumber?: string | null };
+    return typeof data.jayaPhoneNumber === 'string' && data.jayaPhoneNumber.trim()
+      ? data.jayaPhoneNumber.trim()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface TranscribeOptions {
   /** 'codemix' keeps English words in Latin script and Indic words in their own script. */
   mode?: 'transcribe' | 'codemix' | 'verbatim';
@@ -944,6 +957,46 @@ export async function translateWithSarvam(
     const out = typeof data.translated_text === 'string' ? data.translated_text.trim() : '';
     return out || null;
   } catch {
+    return null;
+  } finally {
+    linked.done();
+  }
+}
+
+/** Content Studio: dub a saved voice clip into the target language, or null on failure. */
+export async function dubClipWithSarvam(
+  audioBlob: Blob,
+  targetLang: string,
+  signal?: AbortSignal,
+): Promise<Blob | null> {
+  if (!audioBlob || audioBlob.size === 0) return null;
+  const linked = linkAbort(signal, 60000);
+  try {
+    const audioBase64 = await blobToBase64(audioBlob);
+    if (linked.signal.aborted) return null;
+    const res = await fetch('/api/sarvam/dub', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        audioBase64,
+        mimeType: audioBlob.type || 'audio/webm',
+        targetLang: targetLang || 'en-IN',
+      }),
+      signal: linked.signal,
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      reportSarvamError('dub', res.status, 'SARVAM_DUB_ERROR', detail, { optional: true });
+      return null;
+    }
+    const data = (await res.json()) as { audioBase64?: string; mimeType?: string };
+    if (!data.audioBase64) return null;
+    const bin = atob(data.audioBase64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: data.mimeType || 'audio/wav' });
+  } catch {
+    reportSarvamError('dub', null, 'SARVAM_DUB_UNREACHABLE', '', { optional: true });
     return null;
   } finally {
     linked.done();

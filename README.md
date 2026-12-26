@@ -32,8 +32,9 @@ Every major step runs on Sarvam, with local fallbacks where it makes sense so a 
 | The agent, with 11 tools | Sarvam 105B (Token Factory) | `POST /v2/chat/completions` | — |
 | Jaya's voice | Bulbul v3 | `POST /text-to-speech` | the device voice, labelled |
 | Read a card, PDF, or photo note | Document AI (Sarvam Vision) | `POST /api/sarvam/document-ai` | manual note |
-| Dub a recap video | Content Studio | `npm run dub` (`scripts/dub-recap.ts`) | — |
-| Weekly family email | Cowork | [`docs/COWORK_WEEKLY_LETTER.md`](docs/COWORK_WEEKLY_LETTER.md) | — |
+| Dub a saved voice clip | Content Studio | `POST /api/sarvam/dub` (*Dub this clip* on saved clips) | original clip |
+| Weekly family letter | Cowork | *Weekly letter* button on Passport ([guide](docs/COWORK_WEEKLY_LETTER.md)) | — |
+| Call Jaya by phone | Voice Agents | `tel:` link in Family Profile when `JAYA_PHONE_NUMBER` is set | — |
 
 Cowork never reads `IndexedDB` on its own — the parent exports a JSON summary from chat history and hands it over. The API key never reaches the browser. `server.ts` is the only thing that talks to Sarvam: it validates, caps, rate-limits (90 calls a minute per IP), and answers with a real reason when something fails.
 
@@ -60,6 +61,7 @@ Production: `npm run build && npm start`.
 | `SARVAM_API_KEY` | — | required; one key covers every model |
 | `SARVAM_CHAT_ENDPOINT` | `/v2/chat/completions` | Token Factory OpenAI-compatible path (`/v1/chat/completions` still works) |
 | `SARVAM_CHAT_MODEL` | `sarvam-105b` | `sarvam-105b-conversations` is tuned for voice agents |
+| `JAYA_PHONE_NUMBER` | unset | optional Voice Agent number shown as a *Call Jaya* `tel:` link in Family Profile |
 | `API_ALLOWED_ORIGINS` | unset | origins allowed to call the proxy |
 
 No key yet? The app still runs on the browser's speech APIs and local text parsing.

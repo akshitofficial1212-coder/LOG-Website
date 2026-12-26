@@ -9,6 +9,8 @@ import {
   Volume2,
 } from 'lucide-react';
 import type { JournalEntry, MediaKind } from '../types/log';
+import { useLog } from '../context/LogContext';
+import { dubClipWithSarvam } from '../lib/sarvam';
 
 function emitAudioPlayback(playing: boolean): void {
   if (typeof window === 'undefined') return;
@@ -26,24 +28,59 @@ function formatMomentDate(iso: string): string {
 }
 
 const MomentAudioPlayer: React.FC<{ blob: Blob }> = ({ blob }) => {
+  const { profile } = useLog();
   const [url, setUrl] = useState('');
+  const [dubbedBlob, setDubbedBlob] = useState<Blob | null>(null);
+  const [dubbing, setDubbing] = useState(false);
+  const [useDubbed, setUseDubbed] = useState(false);
+
+  const activeBlob = useDubbed && dubbedBlob ? dubbedBlob : blob;
 
   useEffect(() => {
-    const objectUrl = URL.createObjectURL(blob);
+    const objectUrl = URL.createObjectURL(activeBlob);
     setUrl(objectUrl);
     return () => {
       emitAudioPlayback(false);
       URL.revokeObjectURL(objectUrl);
     };
-  }, [blob]);
+  }, [activeBlob]);
+
+  const handleDub = async () => {
+    if (dubbing) return;
+    if (dubbedBlob) {
+      setUseDubbed((prev) => !prev);
+      return;
+    }
+    setDubbing(true);
+    try {
+      const targetLang = profile.secondParentLanguageCode || profile.languageCode || 'en-IN';
+      const result = await dubClipWithSarvam(blob, targetLang);
+      if (result) {
+        setDubbedBlob(result);
+        setUseDubbed(true);
+      }
+    } finally {
+      setDubbing(false);
+    }
+  };
 
   if (!url) return null;
 
   return (
     <div className="rounded-xl bg-meadow-light/65 dark:bg-white/10 border border-meadow-green/25 px-3 py-2 flex flex-col gap-1.5">
-      <div className="flex items-center gap-1.5 font-playful text-[11px] font-bold text-meadow-green dark:text-[#77f0b6]">
-        <Volume2 className="w-3.5 h-3.5 shrink-0" />
-        <span>Voice recording</span>
+      <div className="flex items-center justify-between gap-2 font-playful text-[11px] font-bold text-meadow-green dark:text-[#77f0b6]">
+        <div className="flex items-center gap-1.5">
+          <Volume2 className="w-3.5 h-3.5 shrink-0" />
+          <span>{useDubbed && dubbedBlob ? 'Dubbed recording' : 'Voice recording'}</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleDub()}
+          disabled={dubbing}
+          className="px-2 py-0.5 rounded-full bg-meadow-green/15 hover:bg-meadow-green/25 text-meadow-green dark:text-[#77f0b6] text-[10px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+        >
+          {dubbing ? 'Dubbing…' : dubbedBlob ? (useDubbed ? 'Original' : 'Dubbed') : 'Dub this clip'}
+        </button>
       </div>
       <audio
         src={url}

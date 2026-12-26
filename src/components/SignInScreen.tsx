@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Loader2, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Loader2, Phone, ShieldCheck } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { formatChildAge } from '../lib/guardrails';
 import { APP_IMAGES } from '../lib/images';
+import { getJayaPhoneNumber } from '../lib/sarvam';
 import { SUPPORTED_LANGUAGES, CURRENT_CONSENT_POLICY_VERSION } from '../types/log';
 import { LogWordmark } from './LogWordmark';
 import { PrivacyTermsModal } from './PrivacyTermsModal';
@@ -35,6 +36,17 @@ export const SignInScreen: React.FC = () => {
   const [consentError, setConsentError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [jayaPhoneNumber, setJayaPhoneNumber] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getJayaPhoneNumber().then((num) => {
+      if (active) setJayaPhoneNumber(num);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const ageLabel = useMemo(() => formatChildAge(dob), [dob]);
@@ -262,6 +274,20 @@ export const SignInScreen: React.FC = () => {
                   ))}
                 </select>
               </div>
+
+              {jayaPhoneNumber && (
+                <a
+                  href={`tel:${jayaPhoneNumber.replace(/[^+\d]/g, '')}`}
+                  className="animate-stagger-item min-h-[44px] rounded-2xl bg-meadow-light/65 border border-meadow-green/25 px-4 py-2.5 flex items-center justify-between gap-2 font-playful text-sm font-bold text-meadow-green hover:bg-meadow-light transition-colors"
+                  style={{ animationDelay: '235ms' }}
+                >
+                  <span className="flex items-center gap-2">
+                    <Phone className="w-4 h-4 shrink-0" />
+                    <span>Call Jaya</span>
+                  </span>
+                  <span className="font-friendly text-xs opacity-80">{jayaPhoneNumber}</span>
+                </a>
+              )}
 
               {/* Verifiable Parental Consent (DPDP s.9(1)) */}
               <div
