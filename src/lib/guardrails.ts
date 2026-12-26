@@ -29,7 +29,17 @@ export function calculateAgeMonths(dobIso: string, atIso = new Date().toISOStrin
   if (birth.getFullYear() !== y || birth.getMonth() !== m - 1 || birth.getDate() !== d) {
     return null;
   }
-  const at = new Date(atIso);
+  const atTrim = atIso.trim();
+  let at: Date;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(atTrim)) {
+    const [ay, am, ad] = atTrim.split('-').map(Number);
+    at = new Date(ay, am - 1, ad);
+    if (at.getFullYear() !== ay || at.getMonth() !== am - 1 || at.getDate() !== ad) {
+      return null;
+    }
+  } else {
+    at = new Date(atIso);
+  }
   if (Number.isNaN(birth.getTime()) || Number.isNaN(at.getTime()) || at < birth) return null;
   const diffDays = (at.getTime() - birth.getTime()) / (1000 * 60 * 60 * 24);
   return Math.round((diffDays / 30.4375) * 10) / 10;

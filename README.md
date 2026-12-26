@@ -2,9 +2,11 @@
 
 A parent's hands are full. The moment isn't.
 
-Aarav says his first word while you are washing a bottle. By the time you find your phone you are holding a baby, not a keyboard. So the notebook had to learn to listen.
+**[Watch the demo video](https://drive.google.com/file/d/1upc9YA3iqgLyGk6gvnu2_z-TyFSOtlWi/view?usp=sharing)**
 
-Say it out loud — *"Hey Jaya, log that Aarav took his first step today at the park."* Jaya writes it down, files it under the right milestone, checks it makes sense for his age, and keeps it in a book that stays on your phone. Eleven Indian languages, one sentence at a time.
+Aarav says his first word while you are washing a bottle. By the time you find your phone you are holding a baby, not a keyboard. Most parents start the year wanting to keep a proper baby book and fall behind by week two. So the notebook had to learn to listen.
+
+Say it out loud — *"Hey Jaya, log that Aarav took his first step today at the park."* Jaya writes it down, files it under the right milestone, checks it makes sense for his age, and keeps it in a book that stays on your phone. Eleven Indian languages, one sentence at a time — plus a Sunday Cowork family letter so the weekly habit actually sticks.
 
 ## What happens in the next ten seconds
 
@@ -16,8 +18,6 @@ Say it out loud — *"Hey Jaya, log that Aarav took his first step today at the 
 | Capture (Jaya) | Quest Map | Yearly Passport |
 | --- | --- | --- |
 | ![Capture screen](docs/screenshots/capture.jpg) | ![Quest map](docs/screenshots/quest-map.jpg) | ![Yearly passport](docs/screenshots/passport.jpg) |
-
-**[Watch the demo video](https://drive.google.com/file/d/1upc9YA3iqgLyGk6gvnu2_z-TyFSOtlWi/view?usp=sharing)**
 
 ## Sarvam is the pipeline, not a footnote
 
