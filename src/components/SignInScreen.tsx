@@ -4,6 +4,7 @@ import { useLog } from '../context/LogContext';
 import { formatChildAge } from '../lib/guardrails';
 import { APP_IMAGES } from '../lib/images';
 import { SUPPORTED_LANGUAGES, CURRENT_CONSENT_POLICY_VERSION } from '../types/log';
+import { LogWordmark } from './LogWordmark';
 import { PrivacyTermsModal } from './PrivacyTermsModal';
 
 export const SignInScreen: React.FC = () => {
@@ -115,14 +116,8 @@ export const SignInScreen: React.FC = () => {
               />
             </div>
 
-            <div className="max-w-md text-center rounded-2xl bg-cream-card/80 backdrop-blur-md border border-outline-variant/80 px-6 py-4 shadow-sm flex flex-col items-center gap-1">
-              <img
-                src={APP_IMAGES.logLogo.src}
-                width={APP_IMAGES.logLogo.width}
-                height={APP_IMAGES.logLogo.height}
-                alt="LOG"
-                className="h-9 w-auto select-none pointer-events-none log-logo-mark"
-              />
+            <div className="max-w-md text-center rounded-2xl bg-cream-paper border border-outline-variant/80 px-6 py-4 shadow-sm flex flex-col items-center gap-1">
+              <LogWordmark className="text-3xl" />
               <p className="font-friendly text-sm font-semibold text-on-surface-variant mt-1 leading-relaxed">
                 Saved memories, photos, and milestones stay on this device. Voice commands are
                 processed securely via Sarvam AI.
@@ -132,7 +127,7 @@ export const SignInScreen: React.FC = () => {
         </header>
 
         {/* Frosted Cream Family Signup / Profile Sheet */}
-        <main className="animate-sheet-enter relative z-10 -mt-7 lg:mt-0 flex-1 bg-cream-card/88 surface-frosted rounded-t-[32px] lg:rounded-none border-t lg:border-t-0 lg:border-l border-outline-variant/80 px-5 sm:px-10 lg:px-14 xl:px-20 pt-7 pb-[max(2rem,env(safe-area-inset-bottom))] flex flex-col justify-between gap-6 shadow-2xl lg:shadow-none">
+        <main className="animate-sheet-enter relative z-10 -mt-7 lg:mt-0 flex-1 bg-cream-paper rounded-t-[32px] lg:rounded-none border-t lg:border-t-0 lg:border-l border-outline-variant/80 px-5 sm:px-10 lg:px-14 xl:px-20 pt-7 pb-[max(2rem,env(safe-area-inset-bottom))] flex flex-col justify-between gap-6 shadow-2xl lg:shadow-none">
           {/* Subtle mobile bottom-sheet handle */}
           <div className="lg:hidden w-10 h-1.5 rounded-full bg-outline-variant/80 mx-auto -mt-3 mb-1" aria-hidden="true" />
 
@@ -146,14 +141,7 @@ export const SignInScreen: React.FC = () => {
                   Local-first setup for Jaya’s greetings and milestone age tips.
                 </p>
               </div>
-              <img
-                src={APP_IMAGES.logLogo.src}
-                width={APP_IMAGES.logLogo.width}
-                height={APP_IMAGES.logLogo.height}
-                alt=""
-                aria-hidden="true"
-                className="lg:hidden h-9 w-auto shrink-0 select-none pointer-events-none log-logo-mark mt-1"
-              />
+              <LogWordmark className="text-3xl lg:hidden mt-1" />
             </div>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>

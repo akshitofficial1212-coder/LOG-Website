@@ -473,14 +473,14 @@ export const QuestMapScreen: React.FC = () => {
       : 'You are here';
 
   return (
-    <div className="flex-1 flex flex-col min-h-[100dvh]">
+    <div className="flex-1 flex flex-col min-h-0">
       {/* Open top sky showcase matching user layout preference */}
       <header className="px-4 sm:px-8 pt-6 pb-2" aria-hidden="true">
         <div className="max-w-4xl mx-auto h-20 sm:h-28" />
       </header>
 
       {/* Transparent S-Curved Em-Dash Track & Tactile Circular Medallions over the Living Backdrop */}
-      <main className="flex-1 px-4 sm:px-8 pt-2 pb-28 lg:pb-16">
+      <main className="flex-1 px-4 sm:px-8 pt-2 pb-40 lg:pb-16">
         {startQuestIndex > 0 && (
           <div className="max-w-4xl mx-auto mb-3 flex justify-center">
             <button

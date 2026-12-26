@@ -744,6 +744,54 @@ export interface DictateResult {
  * Dictate a short clip (<=30 s). Returns the finished text; the caller falls
  * back to saaras:v4 when ok is false.
  */
+export interface DocumentParseResult {
+  ok: boolean;
+  text: string;
+  jobId: string | null;
+  error?: SarvamErrorEntry;
+}
+
+/**
+ * Document AI (Sarvam Vision): a photo of a vaccination card, a growth chart or a
+ * discharge slip becomes text for the draft. The server submits a parse job and
+ * polls it; this call just waits for the finished text.
+ */
+export async function parseDocumentWithSarvam(
+  file: File,
+  languageCode: string,
+  signal?: AbortSignal,
+): Promise<DocumentParseResult> {
+  const empty: DocumentParseResult = { ok: false, text: '', jobId: null };
+  if (!file || file.size === 0) return empty;
+  const linked = linkAbort(signal, 60000);
+  try {
+    const fileBase64 = await blobToBase64(file);
+    if (linked.signal.aborted) return empty;
+    const res = await fetch('/api/sarvam/document-ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileBase64,
+        mimeType: file.type || 'image/jpeg',
+        languageCode: languageCode || 'en-IN',
+      }),
+      signal: linked.signal,
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      const error = reportSarvamError('doc', res.status, 'SARVAM_DOC_AI_ERROR', detail, { optional: true });
+      return { ...empty, error };
+    }
+    const data = (await res.json()) as { text?: string; jobId?: string };
+    const text = typeof data.text === 'string' ? data.text.trim() : '';
+    return { ok: text.length > 0, text, jobId: typeof data.jobId === 'string' ? data.jobId : null };
+  } catch {
+    return { ...empty, error: reportSarvamError('doc', null, 'SARVAM_DOC_AI_UNREACHABLE', '', { optional: true }) };
+  } finally {
+    linked.done();
+  }
+}
+
 export async function dictateWithSarvam(
   audioBlob: Blob,
   languageCode: string,

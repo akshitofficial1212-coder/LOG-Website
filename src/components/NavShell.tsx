@@ -3,6 +3,7 @@ import { BookOpen, Compass, UserRound } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
 import { formatChildAge } from '../lib/guardrails';
+import { LogWordmark } from './LogWordmark';
 import { APP_IMAGES } from '../lib/images';
 import { isMilestoneCompleted, type AppScreen } from '../types/log';
 
@@ -47,13 +48,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             onClick={() => setScreen('quests')}
             className="flex items-center gap-2 text-left hover:opacity-90 transition-opacity cursor-pointer"
           >
-            <img
-              src={APP_IMAGES.logLogo.src}
-              width={APP_IMAGES.logLogo.width}
-              height={APP_IMAGES.logLogo.height}
-              alt="LOG"
-              className="h-10 w-auto select-none pointer-events-none log-logo-mark"
-            />
+            <LogWordmark className="text-2xl" />
           </button>
         </div>
 
@@ -152,7 +147,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </aside>
 
       {/* Main Content Stage */}
-      <div className="flex-1 min-w-0 flex flex-col min-h-[100dvh] pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+      <div className="flex-1 min-w-0 flex flex-col min-h-0 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
         {/* Compact Mobile Top Bar blended with local sky / upper wall colors */}
         <div
           className={`lg:hidden sticky top-0 z-20 px-4 pb-2.5 safe-top-bar border-b surface-frosted flex items-center justify-between gap-3 transition-colors duration-300 ${
@@ -173,13 +168,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             className="flex items-center gap-2 cursor-pointer"
             aria-label="Go to Quest Map"
           >
-            <img
-              src={APP_IMAGES.logLogo.src}
-              width={APP_IMAGES.logLogo.width}
-              height={APP_IMAGES.logLogo.height}
-              alt="LOG"
-              className="h-7 w-auto select-none pointer-events-none log-logo-mark"
-            />
+            <LogWordmark className="text-xl" />
           </button>
         </div>
 

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { useLog } from '../context/LogContext';
+import { LogWordmark } from './LogWordmark';
 import { APP_IMAGES } from '../lib/images';
 
 const SPLASH_DURATION_MS = 900;
@@ -33,6 +34,8 @@ export const SplashScreen: React.FC = () => {
             width={APP_IMAGES.loadingSplashFox.width}
             height={APP_IMAGES.loadingSplashFox.height}
             alt=""
+            decoding="async"
+            fetchPriority="high"
             className="w-full h-full object-cover object-bottom storybook-kenburns"
           />
           <div
@@ -48,13 +51,7 @@ export const SplashScreen: React.FC = () => {
 
         {/* Open sky brand lockup (no heavy frosted box) */}
         <header className="relative z-10 pt-3 flex flex-col items-center text-center gap-1.5">
-          <img
-            src={APP_IMAGES.logLogo.src}
-            width={APP_IMAGES.logLogo.width}
-            height={APP_IMAGES.logLogo.height}
-            alt="LOG"
-            className="h-16 sm:h-20 w-auto select-none pointer-events-none log-logo-mark"
-          />
+          <LogWordmark className="text-5xl sm:text-6xl" />
           <p
             className={`font-storybook text-xl font-bold tracking-tight mt-0.5 ${
               isDark
@@ -86,13 +83,7 @@ export const SplashScreen: React.FC = () => {
           <div className="max-w-md w-full rounded-[32px] bg-cream-card/84 backdrop-blur-md border border-outline-variant/80 px-10 py-11 shadow-xl flex flex-col items-center gap-6">
             <div className="flex flex-col items-center gap-2">
               <h1 className="leading-none">
-                <img
-                  src={APP_IMAGES.logLogo.src}
-                  width={APP_IMAGES.logLogo.width}
-                  height={APP_IMAGES.logLogo.height}
-                  alt="LOG"
-                  className="h-24 xl:h-28 w-auto select-none pointer-events-none log-logo-mark"
-                />
+                <LogWordmark className="text-6xl xl:text-7xl" />
               </h1>
               <p className="font-storybook text-2xl font-bold tracking-tight text-meadow-green mt-1">
                 Your Child’s Book

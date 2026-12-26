@@ -395,6 +395,48 @@ async function main() {
     assert.equal(upstreamCalls[0].url, 'https://api.sarvam.ai/translate');
   });
 
+  await check('document-ai: parse job is submitted, polled, and its text returned', async () => {
+    reset();
+    process.env.DOC_AI_POLL_MS = '10';
+    const queue: Array<() => Response> = [
+      () => json({ job_id: 'job-1', status: 'pending' }, 201),
+      () => json({ job_id: 'job-1', status: 'completed' }),
+      () => json({ documents: [{ pages: [{ blocks: [{ text: 'MMR-2 given at 14 months' }] }] }] }),
+    ];
+    nextUpstream = () => (queue.shift() ?? (() => json({})))();
+    const res = await post('/api/sarvam/document-ai', {
+      fileBase64: Buffer.from('fake-image-bytes').toString('base64'),
+      mimeType: 'image/jpeg',
+      languageCode: 'en-IN',
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).text, 'MMR-2 given at 14 months');
+    assert.equal(upstreamCalls[0].url, 'https://api.sarvam.ai/doc-ai/v1/job/parse');
+    assert.ok(upstreamCalls[1].url.endsWith('/doc-ai/v1/job/job-1/status'));
+    assert.ok(upstreamCalls[2].url.endsWith('/doc-ai/v1/job/job-1/results'));
+    delete process.env.DOC_AI_POLL_MS;
+  });
+
+  await check('document-ai: bad base64 is a 400, a failed job is a 502', async () => {
+    reset();
+    const bad = await post('/api/sarvam/document-ai', { fileBase64: 'not base64 !!!', mimeType: 'image/jpeg' });
+    assert.equal(bad.status, 400);
+
+    process.env.DOC_AI_POLL_MS = '10';
+    const queue: Array<() => Response> = [
+      () => json({ job_id: 'job-2', status: 'pending' }, 201),
+      () => json({ job_id: 'job-2', status: 'failed' }),
+    ];
+    nextUpstream = () => (queue.shift() ?? (() => json({})))();
+    const failed = await post('/api/sarvam/document-ai', {
+      fileBase64: Buffer.from('fake-image-bytes').toString('base64'),
+      mimeType: 'image/png',
+    });
+    assert.equal(failed.status, 502);
+    assert.equal((await failed.json()).error, 'SARVAM_DOC_AI_FAILED');
+    delete process.env.DOC_AI_POLL_MS;
+  });
+
   await check('translate: same source and target is a no-op, no upstream call', async () => {
     reset();
     const res = await post('/api/sarvam/translate', {

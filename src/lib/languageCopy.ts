@@ -947,7 +947,7 @@ export function getCaptureRecommendations(
   // Strictly English (en-IN) — no other language mixed in
   if (stage === 'tween') {
     return [
-      `Record in text format: ${name} finished a big school project today!`,
+      `${name} finished a big school project today!`,
       `Hey Jaya, ${name} told a great story with friends today!`,
       `Save a voice memory of ${childLabel} talking about their day`,
       `${name} had a wobbly premolar / tooth swap update today`,
@@ -957,7 +957,7 @@ export function getCaptureRecommendations(
   }
   if (stage === 'school') {
     return [
-      `Record in text format: ${name} lost a wobbly tooth for the Tooth Fairy!`,
+      `${name} lost a wobbly tooth for the Tooth Fairy!`,
       `Hey Jaya, ${name} read a whole story all by themselves today!`,
       `Save a voice memory of ${childLabel} explaining how something works`,
       `${name} rode a two-wheeler without training wheels today`,
@@ -966,7 +966,7 @@ export function getCaptureRecommendations(
   }
   if (stage === 'preschool') {
     return [
-      `Record in text format: ${name} asked a hilarious "why?" question today!`,
+      `${name} asked a hilarious "why?" question today!`,
       `Hey Jaya, ${name} made up a funny story today!`,
       `Save a voice memory of ${childLabel} singing a rhyme`,
       `${name} invited a friend into pretend play today`,
@@ -975,7 +975,7 @@ export function getCaptureRecommendations(
   }
   if (stage === 'teen') {
     return [
-      `Record in text format: ${name} sparked a thoughtful dinner-table debate!`,
+      `${name} sparked a thoughtful dinner-table debate!`,
       `Save a voice memory of ${childLabel} sharing their latest passion`,
       `${name} stayed up late working on a personal project`,
       `Log a milestone of ${childLabel} owning a tough decision`,
@@ -983,14 +983,14 @@ export function getCaptureRecommendations(
   }
   if (stage === 'young_adult') {
     return [
-      `Record in text format: ${name} took a big solo step toward adulthood today!`,
+      `${name} took a big solo step toward adulthood today!`,
       `Save a voice memory of a heartfelt conversation with ${childLabel}`,
       `${name} had a wisdom teeth or college milestone update`,
     ];
   }
   if (stage === 'toddler') {
     return [
-      `Record in text format: ${name} combined two words together today!`,
+      `${name} combined two words together today!`,
       `Hey Jaya, ${name} said a brand-new word for the first time today!`,
       `Save a voice memory of ${childLabel} chatting away`,
       `${name} fed a doll during pretend play today`,
@@ -998,7 +998,7 @@ export function getCaptureRecommendations(
     ];
   }
   return [
-    `Record in text format: ${name} smiled at me today!`,
+    `${name} smiled at me today!`,
     `Hey Jaya, ${name} said their very first word today!`,
     `Save a voice memory of ${childLabel} laughing`,
     `${name} rolled over from tummy to back`,

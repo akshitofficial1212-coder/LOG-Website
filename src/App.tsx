@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { CaptureScreen } from './components/CaptureScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { NavShell } from './components/NavShell';
@@ -35,6 +35,14 @@ function ScreenFallback() {
 
 function LogRouter() {
   const { screen, theme } = useLog();
+
+  // Warm the Passport chunk after the first paint so opening it never flashes blank.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void import('./components/PassportScreen');
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   if (screen === 'passport') {
     return (
@@ -82,7 +90,7 @@ function LogRouter() {
   return (
     <div className="relative min-h-[100dvh] overflow-x-hidden print:overflow-visible">
       <StorybookBackdrop screen={screen} theme={theme} />
-      <div key={screen} className="relative z-10 min-h-[100dvh] animate-route-enter print:overflow-visible">
+      <div key={screen} className="relative z-20 min-h-0 animate-route-enter print:overflow-visible">
         {page}
       </div>
     </div>

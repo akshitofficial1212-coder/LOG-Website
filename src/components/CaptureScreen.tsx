@@ -1,11 +1,12 @@
 import { BUILD_STAMP } from '../lib/buildInfo';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
   Check,
   ChevronDown,
   ChevronUp,
+  FileText,
   FolderOpen,
   History,
   ImagePlus,
@@ -21,6 +22,7 @@ import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { APP_IMAGES } from '../lib/images';
+import { parseDocumentWithSarvam } from '../lib/sarvam';
 import { shareMemoryWithFamily } from '../lib/shareMoment';
 import { clearJayaActivityLog, loadJayaActivityLog } from '../lib/storage';
 import type { JayaActivityEntry, MediaKind } from '../types/log';
@@ -96,6 +98,36 @@ export const CaptureScreen: React.FC = () => {
   } = useLog();
 
   const [draftDetailsOpen, setDraftDetailsOpen] = useState(false);
+  const [docScanBusy, setDocScanBusy] = useState(false);
+  const docInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Document AI (Sarvam Vision): a photo of a vaccination card, growth chart or
+  // discharge slip is parsed to text and dropped into the note.
+  const handleDocumentScan = async (file: File | null | undefined) => {
+    if (!file || docScanBusy) return;
+    setDocScanBusy(true);
+    try {
+      const result = await parseDocumentWithSarvam(file, profile.languageCode || 'en-IN');
+      if (!result.ok) {
+        pushToast({
+          title: 'Could not read that document',
+          subtitle: 'Try a sharper photo, or type the details in.',
+          tone: 'coral',
+        });
+        return;
+      }
+      if (engine.draft) {
+        const existing = engine.draft.transcript.trim();
+        engine.updateDraftTranscript(existing ? `${existing}\n${result.text}` : result.text);
+      } else {
+        await engine.submitTextCommand(result.text);
+      }
+      pushToast({ title: 'Document read', subtitle: 'The text is in your note — check it, then save.', tone: 'meadow' });
+    } finally {
+      setDocScanBusy(false);
+      if (docInputRef.current) docInputRef.current.value = '';
+    }
+  };
 
   const {
     primeDraftForMilestone,
@@ -153,7 +185,7 @@ export const CaptureScreen: React.FC = () => {
   ]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-[100dvh]">
+    <div className="flex-1 flex flex-col min-h-0">
 
       {/* Open space showcasing the full-screen animated cartoon scene + History trigger */}
       <header className="px-4 sm:px-8 pt-[max(1rem,env(safe-area-inset-top))] pb-1">
@@ -405,18 +437,36 @@ export const CaptureScreen: React.FC = () => {
               )}
 
               <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-outline-variant/60">
-                <button
-                  type="button"
-                  onClick={() => {
-                    engine.notifyMediaPickerCancelled();
-                    triggerPhotoPicker();
-                  }}
-                  disabled={engine.draft.mediaBlobs.length >= MAX_MEDIA_ITEMS}
-                  className="min-h-[36px] px-3 rounded-lg bg-surface-low/90 border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 hover:bg-surface-container disabled:opacity-45 cursor-pointer"
-                >
-                  <ImagePlus className="w-3.5 h-3.5" />
-                  <span>Add Photo</span>
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      engine.notifyMediaPickerCancelled();
+                      triggerPhotoPicker();
+                    }}
+                    disabled={engine.draft.mediaBlobs.length >= MAX_MEDIA_ITEMS}
+                    className="min-h-[36px] px-3 rounded-lg bg-surface-low/90 border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 hover:bg-surface-container disabled:opacity-45 cursor-pointer"
+                  >
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    <span>Add Photo</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => docInputRef.current?.click()}
+                    disabled={docScanBusy}
+                    className="min-h-[36px] px-3 rounded-lg bg-surface-low/90 border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 hover:bg-surface-container disabled:opacity-45 cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>{docScanBusy ? 'Reading…' : 'Scan document'}</span>
+                  </button>
+                  <input
+                    ref={docInputRef}
+                    type="file"
+                    accept="image/*,application/pdf"
+                    className="hidden"
+                    onChange={(e) => void handleDocumentScan(e.target.files?.[0])}
+                  />
+                </div>
 
                 <div className="flex items-center gap-1.5">
                   <button
@@ -587,10 +637,6 @@ export const CaptureScreen: React.FC = () => {
                     dismiss
                   </button>
                 )}
-                <span aria-label="Saved photos">
-                  {galleryVaultCount > 0 ? `${galleryVaultCount} saved` : 'no saved photos'}
-                </span>
-                <span aria-label="Build">{BUILD_STAMP}</span>
               </span>
             </div>
 
@@ -987,6 +1033,9 @@ export const CaptureScreen: React.FC = () => {
                 })
               )}
             </div>
+            <p className="pt-3 mt-1 border-t border-outline-variant/60 font-friendly text-[10.5px] text-ink-black/45">
+              LOG · {BUILD_STAMP}
+            </p>
           </aside>
         </div>
       )}

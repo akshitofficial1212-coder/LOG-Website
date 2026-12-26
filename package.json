@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "test": "tsx scripts/agent-smoke.ts && tsx scripts/logic-tests.ts && tsx scripts/server-smoke.ts",
     "knocker": "tsx scripts/knocker-test.ts",
-    "coverage": "c8 --reporter=text --include=\"src/lib/**\" --include=\"src/hooks/**\" --exclude=\"src/lib/buildInfo.ts\" tsx scripts/logic-tests.ts"
+    "coverage": "c8 --reporter=text --include=\"src/lib/**\" --include=\"src/hooks/**\" --exclude=\"src/lib/buildInfo.ts\" tsx scripts/logic-tests.ts",
+    "dub": "tsx scripts/dub-recap.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

@@ -648,7 +648,7 @@ export const Spread02Right: React.FC<
                 )}
 
                 <div className="flex items-center justify-between pt-1.5 px-0.5 text-[#1c1b18]">
-                  <span className="bp-font-serif text-[10px] font-semibold truncate pr-1">
+                  <span className="bp-font-serif text-[10px] font-semibold leading-tight line-clamp-2 pr-1">
                     {card.title}
                   </span>
                   <span className="text-[10px] opacity-65 shrink-0">↗</span>
@@ -791,8 +791,12 @@ export const Spread03Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
 
         {/* Left half of continuous bottom growth roadmap bar */}
         <div className="mt-auto mb-[32px] relative -mr-7">
-          <div className="h-[56px] rounded-l-full bg-[#7be8b3] flex items-center pl-6 pr-3">
-            <span className="bp-font-serif text-[17px] text-[#17281e]">
+          <div className="relative h-[56px] rounded-l-full border border-dashed border-[#1c1b18]/45 flex items-center overflow-hidden">
+            <div
+              className="absolute left-0 top-0 bottom-0 bg-[#7be8b3] transition-all duration-500"
+              style={{ width: `${Math.min(100, stats.completionPct * 2)}%` }}
+            />
+            <span className="relative z-10 pl-6 pr-3 bp-font-serif text-[17px] text-[#17281e]">
               Acts I–X developmental roadmap...
             </span>
           </div>
@@ -817,7 +821,8 @@ export const Spread03Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
 
 export const Spread03Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
   const borderClass = theme === 'starry' ? 'border-[#1E1B4B]/90' : 'border-[#1B6B42]/90';
-  const fillPct = Math.max(8, Math.min(100, stats.completionPct));
+  // The bar spans both pages: the left half covers 0-50%, this half 50-100%.
+  const fillPct = Math.max(0, Math.min(100, stats.completionPct * 2 - 100));
 
   return (
     <div

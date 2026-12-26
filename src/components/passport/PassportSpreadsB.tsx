@@ -709,7 +709,7 @@ export const Spread06Right: React.FC<SpreadCommonProps> = ({
       </div>
 
       {/* Primary Gold-Rimmed ADMIT ONE Ticket with Horizontal Quote */}
-      <div className="absolute left-[40px] top-[148px] w-[228px] h-[250px] rotate-[-4deg] bg-[#ebe6da] rounded-[6px] shadow-[0_18px_36px_rgba(0,0,0,0.52)] flex flex-col justify-between p-4 border-l-[6px] border-r-[6px] border-[#c8a33a]">
+      <div className="absolute left-[40px] top-[148px] w-[228px] h-[250px] rotate-[-4deg] bg-[#ebe6da] rounded-[6px] shadow-[0_18px_36px_rgba(0,0,0,0.52)] flex flex-col justify-between p-4 border-l-[6px] border-r-[6px] border-[#c8a33a] overflow-hidden">
         <span className="absolute -left-[12px] top-[56px] w-[14px] h-[14px] rounded-full bg-[#1e1e1c]" />
         <span className="absolute -right-[12px] top-[56px] w-[14px] h-[14px] rounded-full bg-[#1e1e1c]" />
 

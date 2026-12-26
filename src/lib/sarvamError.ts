@@ -3,7 +3,7 @@
  * instead of a single generic sentence. Keeps the last ten entries in memory
  * and broadcasts each new one as a window event.
  */
-export type SarvamScope = 'chat' | 'stt' | 'tts' | 'dictate' | 'decide' | 'embed' | 'translate';
+export type SarvamScope = 'chat' | 'stt' | 'tts' | 'dictate' | 'decide' | 'embed' | 'translate' | 'doc';
 
 export interface SarvamErrorEntry {
   scope: SarvamScope;
@@ -27,6 +27,7 @@ const SCOPE_LABEL: Record<SarvamScope, string> = {
   decide: 'milestone check',
   embed: 'memory search',
   translate: 'translation',
+  doc: 'document scan',
 };
 
 function plainMessage(scope: SarvamScope, status: number | null, code: string): string {
