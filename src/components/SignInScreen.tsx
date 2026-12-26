@@ -13,6 +13,8 @@ export const SignInScreen: React.FC = () => {
     profile,
     setScreen,
     updateProfile,
+    commitEntry,
+    markQuestAchieved,
   } = useLog();
 
   const [childName, setChildName] = useState(profile.childName);
@@ -41,6 +43,7 @@ export const SignInScreen: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [jayaPhoneNumber, setJayaPhoneNumber] = useState<string | null>(null);
+  const [sampleSeedPending, setSampleSeedPending] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -63,6 +66,22 @@ export const SignInScreen: React.FC = () => {
     return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   }, [profile.consentAt]);
 
+  const handleFillSampleData = () => {
+    const fourteenMonthsAgo = new Date();
+    fourteenMonthsAgo.setMonth(fourteenMonthsAgo.getMonth() - 14);
+    const yyyy = fourteenMonthsAgo.getFullYear();
+    const mm = String(fourteenMonthsAgo.getMonth() + 1).padStart(2, '0');
+    const dd = String(fourteenMonthsAgo.getDate()).padStart(2, '0');
+    setChildName('Aarav');
+    setDob(`${yyyy}-${mm}-${dd}`);
+    if (!primaryCaregiver.trim()) setPrimaryCaregiver('Priya');
+    if (!coCaregiver.trim()) setCoCaregiver('Rohan');
+    setLanguageCode('en-IN');
+    setSecondParentLanguageCode('hi-IN');
+    setSampleSeedPending(true);
+    // Intentionally leave consentChecked untouched so the DPDP gate remains manual.
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!consentChecked) {
@@ -76,20 +95,57 @@ export const SignInScreen: React.FC = () => {
       Boolean(profile.consentAt) &&
       profile.consentPolicyVersion === CURRENT_CONSENT_POLICY_VERSION;
     window.setTimeout(() => {
-      updateProfile({
-        childName: childName.trim(),
-        dob: dob.trim(),
-        fatherName: coCaregiver.trim(),
-        motherName: primaryCaregiver.trim(),
-        primaryParentName: primaryCaregiver.trim() || coCaregiver.trim() || profile.primaryParentName,
-        languageCode,
-        secondParentLanguageCode,
-        appStartYear: Math.min(currentYear, Math.max(2000, Math.round(Number(appStartYear) || currentYear))),
-        consentAt: keepExistingConsent ? profile.consentAt : new Date().toISOString(),
-        consentPolicyVersion: CURRENT_CONSENT_POLICY_VERSION,
-        completeSetup: true,
-      });
-      setSubmitting(false);
+      void (async () => {
+        if (sampleSeedPending) {
+          const daysAgoIso = (days: number) => {
+            const d = new Date();
+            d.setDate(d.getDate() - days);
+            return d.toISOString();
+          };
+          await commitEntry({
+            format: 'text',
+            transcript: 'Aarav lifted his head steadily during tummy time on the living room mat.',
+            mediaBlobs: [],
+            mediaTypes: [],
+            milestoneId: 'q-2-1',
+            verificationStatus: 'verified',
+            createdAt: daysAgoIso(210),
+          });
+          await commitEntry({
+            format: 'text',
+            transcript: 'Aarav pointed at the window and said "baba" clearly for the first time.',
+            mediaBlobs: [],
+            mediaTypes: [],
+            milestoneId: 'q-3-2',
+            verificationStatus: 'verified',
+            createdAt: daysAgoIso(60),
+          });
+          await commitEntry({
+            format: 'text',
+            transcript: 'Aarav took his first independent step across the park grass!',
+            mediaBlobs: [],
+            mediaTypes: [],
+            milestoneId: 'q-3-3',
+            verificationStatus: 'verified',
+            createdAt: daysAgoIso(3),
+          });
+          await markQuestAchieved('q-3-3', 'verified');
+        }
+        updateProfile({
+          childName: childName.trim(),
+          dob: dob.trim(),
+          fatherName: coCaregiver.trim(),
+          motherName: primaryCaregiver.trim(),
+          primaryParentName: primaryCaregiver.trim() || coCaregiver.trim() || profile.primaryParentName,
+          languageCode,
+          secondParentLanguageCode,
+          appStartYear: Math.min(currentYear, Math.max(2000, Math.round(Number(appStartYear) || currentYear))),
+          consentAt: keepExistingConsent ? profile.consentAt : new Date().toISOString(),
+          consentPolicyVersion: CURRENT_CONSENT_POLICY_VERSION,
+          completeSetup: true,
+        });
+        setSubmitting(false);
+      })();
     }, 180);
   };
 
@@ -159,6 +215,15 @@ export const SignInScreen: React.FC = () => {
                 <p className="font-friendly text-sm font-medium text-on-surface-variant leading-relaxed">
                   Local-first setup for Jaya’s greetings and milestone age tips.
                 </p>
+                {!profile.hasCompletedProfileSetup && (
+                  <button
+                    type="button"
+                    onClick={handleFillSampleData}
+                    className="self-start mt-1 px-3 py-1 rounded-full bg-meadow-light/70 hover:bg-meadow-light border border-meadow-green/25 font-playful text-xs font-bold text-meadow-green transition-colors cursor-pointer"
+                  >
+                    Try with sample data (Aarav, 14m)
+                  </button>
+                )}
               </div>
               <LogWordmark className="text-3xl lg:hidden mt-1" />
             </div>

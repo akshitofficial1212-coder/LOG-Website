@@ -1,5 +1,9 @@
 # LOG — Your Child's Book
 
+**Track:** Family · **Resolution:** Keep a real record of my child's first years.
+
+> *"He said his first word at 2 months"* → LOG checks CDC, AAP, and ADA windows and asks: **did you mean 12 months, or save it as a Family Note?** Every child grows at their own pace, so **Early Bloomer** and **Family Note** are always one tap away.
+
 A parent's hands are full. The moment isn't.
 
 **[Watch the demo video](https://drive.google.com/file/d/1DcOSka4pcEj_HkvLbSMacKzBNBR04jDF/view?usp=sharing)**

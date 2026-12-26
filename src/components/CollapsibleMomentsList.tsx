@@ -268,7 +268,17 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
                   </div>
                 )}
 
-                <div className="flex items-center justify-end gap-2 pt-1">
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="font-friendly text-[10.5px] font-medium text-on-surface-variant/75">
+                    {isVoice
+                      ? entry.milestoneId
+                        ? 'Dictate → Prism → 105B → Bulbul'
+                        : 'Dictate → 105B → Bulbul'
+                      : entry.milestoneId
+                        ? '105B → Prism'
+                        : '105B'}
+                  </span>
+                  <div className="flex items-center gap-2">
                   {confirmDeleteId === entry.id ? (
                     <>
                       <button
@@ -299,6 +309,7 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
                       <span>Remove</span>
                     </button>
                   )}
+                  </div>
                 </div>
               </div>
             )}

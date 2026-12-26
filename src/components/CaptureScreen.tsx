@@ -614,6 +614,18 @@ export const CaptureScreen: React.FC = () => {
               )}
             </div>
 
+            {!engine.draft && !isListening && !isBusy && (
+              <div className="flex items-center gap-1.5 flex-wrap px-0.5">
+                <button
+                  type="button"
+                  onClick={() => void engine.submitTextCommand('Aarav took his first step today at the park')}
+                  className="px-2.5 py-1 rounded-full bg-surface-low/90 hover:bg-surface-container border border-outline-variant/80 font-friendly text-[11px] font-semibold text-ink-black/80 transition-colors cursor-pointer"
+                >
+                  Try: &ldquo;Aarav took his first step today at the park&rdquo;
+                </button>
+              </div>
+            )}
+
             {/* Why the last call failed, which voice spoke, and which build this is. */}
             <div className="flex items-center justify-between gap-2 text-[10.5px] leading-tight font-friendly text-ink-black/55 px-0.5">
               <span className="min-w-0 truncate">
