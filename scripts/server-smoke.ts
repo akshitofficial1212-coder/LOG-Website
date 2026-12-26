@@ -417,6 +417,59 @@ async function main() {
     delete process.env.DOC_AI_POLL_MS;
   });
 
+  await check('dub: creates job, uploads clip, polls, and returns dubbed audio', async () => {
+    reset();
+    process.env.DUB_POLL_MS = '10';
+    const queue: Array<() => Response> = [
+      () => json({ data: { job_id: 'dub-1', upload_url: 'https://api.sarvam.ai/mock-storage/dub-1' } }),
+      () => new Response('', { status: 201 }),
+      () => json({ status: 'started' }),
+      () => json({ status: 'completed' }),
+      () => json({ exports: { 'hi-IN': { audio_url: 'https://api.sarvam.ai/mock-cdn/dub-1.wav' } } }),
+      () => new Response(Buffer.from('RIFFfakewav'), { status: 200, headers: { 'Content-Type': 'audio/wav' } }),
+    ];
+    nextUpstream = () => (queue.shift() ?? (() => json({})))();
+    const res = await post('/api/sarvam/dub', {
+      audioBase64: Buffer.from('fake-webm-bytes').toString('base64'),
+      mimeType: 'audio/webm',
+      targetLang: 'hi-IN',
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.jobId, 'dub-1');
+    assert.equal(body.targetLang, 'hi-IN');
+    assert.equal(Buffer.from(body.audioBase64, 'base64').toString('utf8'), 'RIFFfakewav');
+    assert.equal(upstreamCalls[0].url, 'https://api.sarvam.ai/dubbing/jobs');
+    assert.equal(upstreamCalls[1].url, 'https://api.sarvam.ai/mock-storage/dub-1');
+    assert.ok(upstreamCalls[2].url.endsWith('/dubbing/jobs/dub-1/start'));
+    assert.ok(upstreamCalls[3].url.endsWith('/dubbing/jobs/dub-1/live-status'));
+    assert.ok(upstreamCalls[4].url.endsWith('/dubbing/jobs/dub-1/export-status'));
+    assert.equal(upstreamCalls[5].url, 'https://api.sarvam.ai/mock-cdn/dub-1.wav');
+    delete process.env.DUB_POLL_MS;
+  });
+
+  await check('dub: bad base64 is a 400, a failed dubbing job is a 502', async () => {
+    reset();
+    const bad = await post('/api/sarvam/dub', { audioBase64: 'not base64 !!!', targetLang: 'hi-IN' });
+    assert.equal(bad.status, 400);
+
+    process.env.DUB_POLL_MS = '10';
+    const queue: Array<() => Response> = [
+      () => json({ data: { job_id: 'dub-2', upload_url: 'https://api.sarvam.ai/mock-storage/dub-2' } }),
+      () => new Response('', { status: 201 }),
+      () => json({ status: 'started' }),
+      () => json({ status: 'failed' }),
+    ];
+    nextUpstream = () => (queue.shift() ?? (() => json({})))();
+    const failed = await post('/api/sarvam/dub', {
+      audioBase64: Buffer.from('fake-webm-bytes').toString('base64'),
+      targetLang: 'hi-IN',
+    });
+    assert.equal(failed.status, 502);
+    assert.equal((await failed.json()).error, 'SARVAM_DUB_FAILED');
+    delete process.env.DUB_POLL_MS;
+  });
+
   await check('document-ai: bad base64 is a 400, a failed job is a 502', async () => {
     reset();
     const bad = await post('/api/sarvam/document-ai', { fileBase64: 'not base64 !!!', mimeType: 'image/jpeg' });
@@ -435,6 +488,59 @@ async function main() {
     assert.equal(failed.status, 502);
     assert.equal((await failed.json()).error, 'SARVAM_DOC_AI_FAILED');
     delete process.env.DOC_AI_POLL_MS;
+  });
+
+  await check('dub: creates job, uploads clip, polls, and returns dubbed audio', async () => {
+    reset();
+    process.env.DUB_POLL_MS = '10';
+    const queue: Array<() => Response> = [
+      () => json({ data: { job_id: 'dub-1', upload_url: 'https://api.sarvam.ai/mock-storage/dub-1' } }),
+      () => new Response('', { status: 201 }),
+      () => json({ status: 'started' }),
+      () => json({ status: 'completed' }),
+      () => json({ exports: { 'hi-IN': { audio_url: 'https://api.sarvam.ai/mock-cdn/dub-1.wav' } } }),
+      () => new Response(Buffer.from('RIFFfakewav'), { status: 200, headers: { 'Content-Type': 'audio/wav' } }),
+    ];
+    nextUpstream = () => (queue.shift() ?? (() => json({})))();
+    const res = await post('/api/sarvam/dub', {
+      audioBase64: Buffer.from('fake-webm-bytes').toString('base64'),
+      mimeType: 'audio/webm',
+      targetLang: 'hi-IN',
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.jobId, 'dub-1');
+    assert.equal(body.targetLang, 'hi-IN');
+    assert.equal(Buffer.from(body.audioBase64, 'base64').toString('utf8'), 'RIFFfakewav');
+    assert.equal(upstreamCalls[0].url, 'https://api.sarvam.ai/dubbing/jobs');
+    assert.equal(upstreamCalls[1].url, 'https://api.sarvam.ai/mock-storage/dub-1');
+    assert.ok(upstreamCalls[2].url.endsWith('/dubbing/jobs/dub-1/start'));
+    assert.ok(upstreamCalls[3].url.endsWith('/dubbing/jobs/dub-1/live-status'));
+    assert.ok(upstreamCalls[4].url.endsWith('/dubbing/jobs/dub-1/export-status'));
+    assert.equal(upstreamCalls[5].url, 'https://api.sarvam.ai/mock-cdn/dub-1.wav');
+    delete process.env.DUB_POLL_MS;
+  });
+
+  await check('dub: bad base64 is a 400, a failed dubbing job is a 502', async () => {
+    reset();
+    const bad = await post('/api/sarvam/dub', { audioBase64: 'not base64 !!!', targetLang: 'hi-IN' });
+    assert.equal(bad.status, 400);
+
+    process.env.DUB_POLL_MS = '10';
+    const queue: Array<() => Response> = [
+      () => json({ data: { job_id: 'dub-2', upload_url: 'https://api.sarvam.ai/mock-storage/dub-2' } }),
+      () => new Response('', { status: 201 }),
+      () => json({ status: 'started' }),
+      () => json({ status: 'failed' }),
+    ];
+    nextUpstream = () => (queue.shift() ?? (() => json({})))();
+    const failed = await post('/api/sarvam/dub', {
+      audioBase64: Buffer.from('fake-webm-bytes').toString('base64'),
+      targetLang: 'hi-IN',
+    });
+    assert.equal(failed.status, 502);
+    assert.equal((await failed.json()).error, 'SARVAM_DUB_FAILED');
+    delete process.env.DUB_POLL_MS;
   });
 
   await check('translate: same source and target is a no-op, no upstream call', async () => {

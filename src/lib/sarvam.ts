@@ -970,7 +970,7 @@ export async function dubClipWithSarvam(
   signal?: AbortSignal,
 ): Promise<Blob | null> {
   if (!audioBlob || audioBlob.size === 0) return null;
-  const linked = linkAbort(signal, 60000);
+  const linked = linkAbort(signal, 145000);
   try {
     const audioBase64 = await blobToBase64(audioBlob);
     if (linked.signal.aborted) return null;

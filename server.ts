@@ -1619,10 +1619,11 @@ export async function createApp(options: { withFrontend?: boolean } = {}): Promi
         return;
       }
 
+      const dubPollMs = Math.max(5, Number.parseInt(process.env.DUB_POLL_MS || '2000', 10) || 2000);
       const deadline = Date.now() + 50_000;
       let status = 'queued';
       while (Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 2000));
+        await new Promise((resolve) => setTimeout(resolve, dubPollMs));
         const live = await fetchWithTimeout(
           `${SARVAM_BASE_URL}/dubbing/jobs/${encodeURIComponent(jobId)}/live-status`,
           { headers: { 'api-subscription-key': key } },

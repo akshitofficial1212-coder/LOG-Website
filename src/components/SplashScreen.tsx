@@ -2,24 +2,26 @@ import React, { useEffect } from 'react';
 import { useLog } from '../context/LogContext';
 import { LogWordmark } from './LogWordmark';
 import { APP_IMAGES } from '../lib/images';
+import { getInitialScreenAfterSplash } from '../lib/guardrails';
 
 const SPLASH_DURATION_MS = 900;
 
 export const SplashScreen: React.FC = () => {
-  const { setScreen, theme, markIstGreetingSeen } = useLog();
+  const { profile, setScreen, theme, markIstGreetingSeen } = useLog();
+  const nextScreen = getInitialScreenAfterSplash(profile.hasCompletedProfileSetup);
 
   const handleEnterApp = () => {
     markIstGreetingSeen();
-    setScreen('capture');
+    setScreen(nextScreen);
   };
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       markIstGreetingSeen();
-      setScreen('capture');
+      setScreen(nextScreen);
     }, SPLASH_DURATION_MS);
     return () => window.clearTimeout(timer);
-  }, [markIstGreetingSeen, setScreen]);
+  }, [markIstGreetingSeen, nextScreen, setScreen]);
 
   const isDark = theme === 'dark' || theme === 'starry';
 

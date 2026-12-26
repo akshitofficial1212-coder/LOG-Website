@@ -1,0 +1,39 @@
+1
+00:00:00,000 --> 00:00:10,000
+First run opens Family Profile so parents review consent before recording.
+
+2
+00:00:10,000 --> 00:00:15,000
+This is LOG — a private child journal that listens.
+
+3
+00:00:15,000 --> 00:00:28,000
+Hey Jaya, log that Aarav took his first step today at the park.
+
+4
+00:00:28,000 --> 00:00:38,000
+Dictate cleans the transcript, Sarvam 105B drafts the entry, and Prism tags the milestone.
+
+5
+00:00:38,000 --> 00:00:48,000
+Attach a photo or scan a vaccination card with Document AI.
+
+6
+00:00:48,000 --> 00:00:54,000
+Save it straight into the Quest Map.
+
+7
+00:00:54,000 --> 00:01:06,000
+Saved voice clips can be dubbed with Content Studio right inside the player.
+
+8
+00:01:06,000 --> 00:01:18,000
+In Passport, one tap on Weekly letter copies the Cowork prompt and JSON summary.
+
+9
+00:01:18,000 --> 00:01:26,000
+Age guardrails catch implausible dates before saving.
+
+10
+00:01:26,000 --> 00:01:30,000
+One tap shares the keepsake with family.

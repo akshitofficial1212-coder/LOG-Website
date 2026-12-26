@@ -107,11 +107,11 @@ export const SignInScreen: React.FC = () => {
           <div className="absolute top-[max(1rem,env(safe-area-inset-top))] sm:top-6 left-[max(1rem,env(safe-area-inset-left))] sm:left-6 z-10">
             <button
               type="button"
-              onClick={() => setScreen(profile.hasCompletedProfileSetup ? 'quests' : 'splash')}
+              onClick={() => setScreen(profile.hasCompletedProfileSetup ? 'quests' : 'capture')}
               className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-2xl bg-cream-card/90 surface-frosted border border-outline-variant font-playful text-sm font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>{profile.hasCompletedProfileSetup ? 'Back to Map' : 'Back'}</span>
+              <span>{profile.hasCompletedProfileSetup ? 'Back to Map' : 'Skip for now'}</span>
             </button>
           </div>
 

@@ -53,7 +53,9 @@ const MomentAudioPlayer: React.FC<{ blob: Blob }> = ({ blob }) => {
     }
     setDubbing(true);
     try {
-      const targetLang = profile.secondParentLanguageCode || profile.languageCode || 'en-IN';
+      const targetLang =
+        profile.secondParentLanguageCode ||
+        (profile.languageCode && profile.languageCode !== 'en-IN' ? 'en-IN' : 'hi-IN');
       const result = await dubClipWithSarvam(blob, targetLang);
       if (result) {
         setDubbedBlob(result);

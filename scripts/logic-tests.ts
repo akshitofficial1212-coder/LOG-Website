@@ -17,6 +17,7 @@ import {
   matchMilestoneFromText,
   evaluateMilestoneVerification,
   evaluateToothToggle,
+  getInitialScreenAfterSplash,
 } from '../src/lib/guardrails';
 import { MILESTONE_ACTS, MILESTONE_CATALOG, TEETH_CATALOG, getMilestoneById } from '../src/data/milestones';
 import { computePassportYearStats } from '../src/lib/passportMetrics';
@@ -255,6 +256,11 @@ check('passport: an empty year is still a valid page', () => {
   const stats = computePassportYearStats(profile, [], progressMap, 2030);
   assert.equal(stats.totalEntries, 0);
   assert.equal(stats.completionPct, 0);
+});
+
+check('funnel: first-run profile routes to profile setup, completed profile routes to capture', () => {
+  assert.equal(getInitialScreenAfterSplash(false), 'profile');
+  assert.equal(getInitialScreenAfterSplash(true), 'capture');
 });
 
 // ------------------------------------------------------------ language copy

@@ -50,7 +50,7 @@ Node 20+, and a Sarvam API key.
 npm install
 cp .env.example .env        # add SARVAM_API_KEY
 npm run lint                # tsc --noEmit
-npm test                    # 26 agent + 40 logic + 32 server checks
+npm test                    # 26 agent + 41 logic + 36 server checks
 npm run dev                 # http://localhost:3000
 ```
 
@@ -65,16 +65,6 @@ Production: `npm run build && npm start`.
 | `API_ALLOWED_ORIGINS` | unset | origins allowed to call the proxy |
 
 No key yet? The app still runs on the browser's speech APIs and local text parsing.
-
-**Install as an app:** host it on HTTPS, open it in Chrome, tap **Install app** next to the build stamp. It opens fullscreen with its own icon and keeps the microphone permission and the photo vault between launches. The service worker caches the shell; `/api/*` is never cached.
-
-## The five questions
-
-- **Does it work?** Yes, end to end: speak → transcript → tool call → draft → save → spoken reply → Quest Map → Passport. `npm test` drives the real Express app with a mocked Sarvam and walks a three-step tool loop. What I could not test here is a phone in my hand — the photo step needs one pick the first time, then the vault answers.
-- **Sarvam depth.** Sarvam powers the whole loop: speech in, finished text, milestone matching, semantic search, translation, Document AI reading, the Token Factory agent, Bulbul voice out, plus Content Studio dubbing and a Cowork weekly letter agent. Take Sarvam out and there is no app — not a badge, the engine.
-- **Usefulness.** It solves the thing that stops parents journaling: the moment happens when your hands are busy. Voice-first, eleven languages, no forms, and a passport you would actually show someone.
-- **Originality.** A voice-first child journal is not new. An agent that edits your draft through tools, and a guardrail that argues with you about the age of a milestone, is. That dialog — *"Mirror Buddy or Mirror Moment?"* — is the part nobody else has.
-- **Polish.** Type-checked, 98 automated checks, a production build under 500 kB, a build stamp on screen, every failure showing a plain reason instead of a shrug. `FIXES.md` records every bug found in review and what changed.
 
 ## Honest edges
 
