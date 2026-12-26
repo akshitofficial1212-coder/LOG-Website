@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { getMilestoneById } from '../data/milestones';
 import {
+  autoSyncGalleryVault,
   clearGalleryHandle,
   clearGalleryVault,
   connectGalleryFolder,
@@ -9,6 +10,7 @@ import {
   importFilesToGalleryVault,
   isGalleryFolderSupported,
   PICKER_CANCEL_MIN_WAIT_MS,
+  resumeGalleryPermissionOnGesture,
   shouldCancelPendingPicker,
   type GalleryPermissionState,
 } from '../lib/galleryScanner';
@@ -131,6 +133,9 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [galleryFolderName, setGalleryFolderName] = useState<string | null>(null);
   const [galleryBlockedInIframe, setGalleryBlockedInIframe] = useState(false);
   const [galleryVaultCount, setGalleryVaultCount] = useState(0);
+  const galleryPermissionStateRef = useRef<GalleryPermissionState>('none');
+  const galleryBlockedInIframeRef = useRef(false);
+  const galleryHydratedRef = useRef(false);
   const theme: AppThemeMode = themeOverride === 'auto' ? istInfo.theme : themeOverride;
 
   const setThemeOverride = useCallback((mode: ThemeOverride) => {
@@ -271,24 +276,63 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // IndexedDB unavailable or empty
       });
     void checkSarvamStatus().then(setSarvamConfigured);
+    let cancelled = false;
+    const applyGalleryStatus = (status: Awaited<ReturnType<typeof getConnectedGalleryStatus>>) => {
+      galleryHydratedRef.current = true;
+      galleryPermissionStateRef.current = status.permissionState;
+      galleryBlockedInIframeRef.current = Boolean(status.blockedInIframe);
+      if (cancelled) return;
+      setGalleryConnected(status.connected);
+      setGalleryPermissionState(status.permissionState);
+      setGalleryFolderName(status.folderName);
+      setGalleryBlockedInIframe(Boolean(status.blockedInIframe));
+      setGalleryVaultCount(status.vaultCount);
+    };
+    const refreshGalleryStatus = () => {
+      void getConnectedGalleryStatus().then(applyGalleryStatus).catch(() => {});
+    };
     const syncGallery = () => {
-      void getConnectedGalleryStatus().then((status) => {
-        setGalleryConnected(status.connected);
-        setGalleryPermissionState(status.permissionState);
-        setGalleryFolderName(status.folderName);
-        setGalleryBlockedInIframe(Boolean(status.blockedInIframe));
-        setGalleryVaultCount(status.vaultCount);
-      });
+      // Silent first: when the browser still grants the folder ("Allow on every
+      // visit"), the newest photos are copied into the vault with no prompt.
+      void autoSyncGalleryVault()
+        .catch(() => null)
+        .then(() => getConnectedGalleryStatus())
+        .then(applyGalleryStatus)
+        .catch(() => {});
     };
     const onVisibility = () => {
       if (document.visibilityState === 'visible') syncGallery();
     };
+    // First tap after hydration: if the folder permission lapsed to 'prompt',
+    // re-ask once synchronously inside the gesture (avoiding clicks on explicit
+    // gallery buttons). With "Allow on every visit" autoSyncGalleryVault()
+    // already handles later visits silently.
+    let gestureHandled = false;
+    const onFirstGesture = (event: PointerEvent) => {
+      if (gestureHandled || !galleryHydratedRef.current) return;
+      if (galleryBlockedInIframeRef.current || galleryPermissionStateRef.current !== 'prompt') return;
+      const target = event.target as Element | null;
+      if (target?.closest?.('[data-gallery-action="true"]')) return;
+      gestureHandled = true;
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      void resumeGalleryPermissionOnGesture().then(() => {
+        refreshGalleryStatus();
+      });
+    };
+    window.addEventListener('pointerdown', onFirstGesture, true);
+    // While the tab stays open, keep the vault fresh every two minutes.
+    const syncTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') syncGallery();
+    }, 120_000);
     syncGallery();
     window.addEventListener('focus', syncGallery);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
+      cancelled = true;
       window.removeEventListener('focus', syncGallery);
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      window.clearInterval(syncTimer);
     };
   }, [gallerySupported]);
 
@@ -522,10 +566,15 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const clearVault = useCallback(async () => {
     await clearGalleryVault();
+    await clearGalleryHandle();
+    galleryPermissionStateRef.current = 'none';
     setGalleryVaultCount(0);
+    setGalleryConnected(false);
+    setGalleryPermissionState('none');
+    setGalleryFolderName(null);
     pushToast({
       title: 'Saved photos cleared',
-      subtitle: 'Your journal entries and memories were not affected.',
+      subtitle: 'Auto-sync paused and journal entries were not affected.',
       tone: 'meadow',
     });
   }, [pushToast]);
@@ -533,6 +582,8 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const connectGallery = useCallback(async () => {
     const res = await connectGalleryFolder();
     if (res.connected) {
+      galleryPermissionStateRef.current = 'granted';
+      galleryBlockedInIframeRef.current = false;
       setGalleryConnected(true);
       setGalleryPermissionState('granted');
       setGalleryFolderName(res.folderName);
@@ -555,6 +606,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
       }
     } else if (res.blockedInIframe) {
+      galleryBlockedInIframeRef.current = true;
       setGalleryBlockedInIframe(true);
       pushToast({
         title: 'Preview restricts folder picker',
@@ -562,6 +614,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         tone: 'gold',
       });
     } else if (res.denied) {
+      galleryPermissionStateRef.current = 'denied';
       setGalleryConnected(false);
       setGalleryPermissionState('denied');
       pushToast({
@@ -771,6 +824,8 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await clearAllLogData();
     await clearGalleryVault();
     await clearGalleryHandle();
+    galleryPermissionStateRef.current = 'none';
+    galleryBlockedInIframeRef.current = false;
     setGalleryVaultCount(0);
     setGalleryConnected(false);
     setGalleryPermissionState('none');

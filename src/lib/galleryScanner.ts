@@ -209,6 +209,20 @@ function openHandlesDb(): Promise<IDBDatabase> {
   return handlesDbPromise;
 }
 
+let cachedGalleryHandle: GalleryDirectoryHandleLike | null = null;
+let cachedPermissionState: GalleryPermissionState = 'none';
+let handleCacheHydrated = false;
+let activeSyncPromise: Promise<{
+  ok: boolean;
+  total: number;
+  quotaExceeded?: boolean;
+  permissionLost?: boolean;
+  folderMissing?: boolean;
+}> | null = null;
+let lastSilentSyncAtMs = 0;
+let syncGeneration = 0;
+const SILENT_SYNC_COOLDOWN_MS = 15_000;
+
 async function saveGalleryHandle(handle: GalleryDirectoryHandleLike): Promise<void> {
   const db = await openHandlesDb();
   await new Promise<void>((resolve, reject) => {
@@ -217,23 +231,35 @@ async function saveGalleryHandle(handle: GalleryDirectoryHandleLike): Promise<vo
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error('Failed to save gallery handle'));
   });
+  cachedGalleryHandle = handle;
+  cachedPermissionState = 'granted';
+  handleCacheHydrated = true;
 }
 
 async function loadGalleryHandle(): Promise<GalleryDirectoryHandleLike | null> {
+  if (handleCacheHydrated) return cachedGalleryHandle;
   try {
     const db = await openHandlesDb();
-    return await new Promise<GalleryDirectoryHandleLike | null>((resolve, reject) => {
+    const handle = await new Promise<GalleryDirectoryHandleLike | null>((resolve, reject) => {
       const tx = db.transaction(GALLERY_STORE_NAME, 'readonly');
       const req = tx.objectStore(GALLERY_STORE_NAME).get(GALLERY_HANDLE_KEY);
       req.onsuccess = () => resolve((req.result as GalleryDirectoryHandleLike | undefined) ?? null);
       req.onerror = () => reject(req.error ?? new Error('Failed to read gallery handle'));
     });
+    cachedGalleryHandle = handle;
+    handleCacheHydrated = true;
+    return handle;
   } catch {
     return null;
   }
 }
 
 export async function clearGalleryHandle(): Promise<void> {
+  syncGeneration += 1;
+  cachedGalleryHandle = null;
+  cachedPermissionState = 'none';
+  handleCacheHydrated = true;
+  lastSilentSyncAtMs = 0;
   try {
     const db = await openHandlesDb();
     await new Promise<void>((resolve, reject) => {
@@ -361,6 +387,7 @@ export async function getGalleryVaultCount(): Promise<number> {
 }
 
 export async function clearGalleryVault(): Promise<void> {
+  syncGeneration += 1;
   sessionPickedPhotos.length = 0;
   try {
     const db = await openHandlesDb();
@@ -563,18 +590,60 @@ async function collectImagesRecursive(
   }
 }
 
-async function syncFolderToVault(handle: GalleryDirectoryHandleLike): Promise<number> {
-  const collected: Array<{ file: File; searchPath: string }> = [];
-  try {
-    await collectImagesRecursive(handle, 0, '', collected, { seenEntries: 0 });
-    collected.sort((a, b) => b.file.lastModified - a.file.lastModified);
-    const res = await writeItemsToVault(collected.slice(0, MAX_FOLDER_SYNC_TO_VAULT), {
-      materializeBlob: true,
-    });
-    return res.total;
-  } catch {
-    return getGalleryVaultCount();
+async function syncFolderToVaultDetailed(handle: GalleryDirectoryHandleLike): Promise<{
+  ok: boolean;
+  total: number;
+  quotaExceeded?: boolean;
+  permissionLost?: boolean;
+  folderMissing?: boolean;
+}> {
+  if (activeSyncPromise) {
+    return activeSyncPromise;
   }
+  const run = (async () => {
+    const gen = syncGeneration;
+    const collected: Array<{ file: File; searchPath: string }> = [];
+    try {
+      await collectImagesRecursive(handle, 0, '', collected, { seenEntries: 0 });
+      if (gen !== syncGeneration) {
+        return { ok: false, total: 0 };
+      }
+      collected.sort((a, b) => b.file.lastModified - a.file.lastModified);
+      const res = await writeItemsToVault(collected.slice(0, MAX_FOLDER_SYNC_TO_VAULT), {
+        materializeBlob: true,
+      });
+      if (gen !== syncGeneration) {
+        return { ok: false, total: 0 };
+      }
+      if (res.quotaExceeded) {
+        return { ok: false, total: res.total, quotaExceeded: true };
+      }
+      lastSilentSyncAtMs = Date.now();
+      return { ok: true, total: res.total };
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : '';
+      const permissionLost = name === 'NotAllowedError' || name === 'SecurityError';
+      const folderMissing = name === 'NotFoundError';
+      if (permissionLost) {
+        cachedPermissionState = 'prompt';
+      }
+      return {
+        ok: false,
+        total: await getGalleryVaultCount(),
+        permissionLost,
+        folderMissing,
+      };
+    } finally {
+      activeSyncPromise = null;
+    }
+  })();
+  activeSyncPromise = run;
+  return run;
+}
+
+async function syncFolderToVault(handle: GalleryDirectoryHandleLike): Promise<number> {
+  const res = await syncFolderToVaultDetailed(handle);
+  return res.total;
 }
 
 function selectCandidates(
@@ -803,6 +872,7 @@ export async function getConnectedGalleryStatus(): Promise<GalleryStatus> {
   }
 
   const folderGranted = permissionState === 'granted';
+  cachedPermissionState = permissionState;
   return {
     supported: true,
     connected: folderGranted,
@@ -812,6 +882,59 @@ export async function getConnectedGalleryStatus(): Promise<GalleryStatus> {
     vaultCount,
     ready: folderGranted || vaultCount > 0,
   };
+}
+
+/**
+ * Silent vault sync — the "sync automatically" path.
+ *
+ * When the parent chose "Allow on every visit" in Chrome's folder prompt, the
+ * permission survives a reload: queryPermission() answers 'granted' with no
+ * prompt at all. Then the newest photos can be copied into the vault on app
+ * open, on focus and on a timer without asking anyone anything.
+ *
+ * Returns the vault count when a silent sync actually succeeded, or null when
+ * unsupported, inside a restricted iframe, lapsed, cooled down, or the folder
+ * read failed. It never calls requestPermission — that needs a tap.
+ */
+export async function autoSyncGalleryVault(): Promise<number | null> {
+  if (!isGalleryFolderSupported() || isEmbeddedCrossOriginIframe()) return null;
+  if (lastSilentSyncAtMs > 0 && Date.now() - lastSilentSyncAtMs < SILENT_SYNC_COOLDOWN_MS) {
+    return null;
+  }
+  const handle = await loadGalleryHandle();
+  if (!handle || typeof handle.queryPermission !== 'function') return null;
+  try {
+    const perm = await handle.queryPermission({ mode: 'read' });
+    cachedPermissionState = perm === 'granted' ? 'granted' : perm === 'denied' ? 'denied' : 'prompt';
+    if (perm !== 'granted') return null;
+    const res = await syncFolderToVaultDetailed(handle);
+    return res.ok ? res.total : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The one-tap re-grant. Browsers only allow requestPermission() synchronously
+ * inside a user gesture, so we read the cached handle without awaiting IndexedDB
+ * first — preserving transient user activation. Returns true only when a lapsed
+ * prompt was granted AND the sync succeeded.
+ */
+export async function resumeGalleryPermissionOnGesture(): Promise<boolean> {
+  if (!isGalleryFolderSupported() || isEmbeddedCrossOriginIframe()) return false;
+  if (!handleCacheHydrated || !cachedGalleryHandle) return false;
+  if (cachedPermissionState !== 'prompt') return false;
+  const handle = cachedGalleryHandle;
+  if (typeof handle.requestPermission !== 'function') return false;
+  try {
+    const next = await handle.requestPermission({ mode: 'read' });
+    cachedPermissionState = next === 'granted' ? 'granted' : next === 'denied' ? 'denied' : 'prompt';
+    if (next !== 'granted') return false;
+    const res = await syncFolderToVaultDetailed(handle);
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 /**

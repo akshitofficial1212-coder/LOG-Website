@@ -843,6 +843,7 @@ export const CaptureScreen: React.FC = () => {
                 <div className="flex items-stretch">
                   <button
                     type="button"
+                    data-gallery-action="true"
                     onClick={() => void approvePhotosOnce()}
                     className={`flex-1 min-w-0 min-h-[40px] px-3 py-1.5 flex items-center gap-2.5 font-playful text-[12.5px] font-semibold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--hd-pine)] ${
                       galleryVaultCount > 0
@@ -882,6 +883,7 @@ export const CaptureScreen: React.FC = () => {
                   {galleryVaultCount > 0 && (
                     <button
                       type="button"
+                      data-gallery-action="true"
                       onClick={() => void clearVault()}
                       aria-label="Clear saved photos vault"
                       title="Clear saved photos vault (keeps your journal entries)"
@@ -895,9 +897,10 @@ export const CaptureScreen: React.FC = () => {
                 {gallerySupported && !galleryBlockedInIframe && galleryVaultCount > 0 && (
                   <button
                     type="button"
+                    data-gallery-action="true"
                     onClick={() => void connectGallery()}
                     className="w-full min-h-[40px] px-3 py-1.5 flex items-center gap-2.5 font-playful text-[12.5px] font-semibold bg-transparent text-[var(--hd-ink)] hover:bg-[var(--hd-card-hover)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--hd-pine)]"
-                    title="Refresh newly added photos from a folder on this PC into your local vault"
+                    title="Photos sync automatically while this folder is allowed"
                   >
                     <span
                       className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${
@@ -914,7 +917,7 @@ export const CaptureScreen: React.FC = () => {
                         : 'Refresh from PC folder'}
                     </span>
                     <span className="font-friendly text-[11.5px] font-medium text-[var(--hd-ink-muted)] whitespace-nowrap shrink-0">
-                      Sync
+                      {galleryConnected ? 'Auto' : 'Sync'}
                     </span>
                   </button>
                 )}
