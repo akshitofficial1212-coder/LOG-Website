@@ -2399,7 +2399,7 @@ export function useJayaVoiceEngine({
             }
 
             if (!finalText) {
-              const sttFailed = Boolean(stt.error || dictated?.error);
+              const sttFailed = Boolean(stt.error);
               if (sttFailed) {
                 const msg =
                   'Could not reach the transcriber. Type the moment below and Jaya will pick it up.';

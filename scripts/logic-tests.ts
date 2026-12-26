@@ -28,7 +28,13 @@ import {
   getWakeGreetings,
   normalizeLanguageCode,
 } from '../src/lib/languageCopy';
-import { fetchWithRetry, splitIntoSpeechChunks, stripSpeechMarkdown } from '../src/lib/voicePipeline';
+import {
+  computeVoiceBandBins,
+  fetchWithRetry,
+  splitIntoSpeechChunks,
+  stepAdaptiveVad,
+  stripSpeechMarkdown,
+} from '../src/lib/voicePipeline';
 import { getAllowedToolNames, repairJsonArguments } from '../src/lib/sarvam';
 import {
   clearSarvamErrors,
@@ -604,6 +610,107 @@ check('sarvam errors: dub maps empty, timeout, rate limit, and missing key clean
     }),
     /not configured/i,
   );
+});
+
+check('VAD: voice band sums 300-3400 Hz, floor tracks room noise, single loud frame does not trigger', () => {
+  // 48 kHz / 512 FFT = 93.75 Hz per bin -> loBin = 3 (281 Hz), hiBin = 37 (3468 Hz)
+  const bins = computeVoiceBandBins(48000, 512, 256);
+  assert.equal(bins.loBin, 3);
+  assert.equal(bins.hiBin, 37);
+  assert.equal(bins.bandCount, 35);
+
+  // Floor rises slowly on loud-but-below-threshold frames (ambient fan getting louder)
+  let state = { noiseFloor: 10, spokeOnce: false, consecutiveSpeechFrames: 0, silentSince: 0 };
+  for (let i = 0; i < 40; i += 1) {
+    state = stepAdaptiveVad({
+      state,
+      avg: state.noiseFloor + 8, // below start threshold (+10), louder than current floor
+      nowMs: i * 16,
+      startedAtMs: 0,
+      minThreshold: 14,
+      silenceMs: 1200,
+    }).state;
+  }
+  assert.ok(state.noiseFloor > 12, `expected floor to rise above 12, got ${state.noiseFloor}`);
+  assert.ok(state.noiseFloor <= 60, `expected floor <= 60, got ${state.noiseFloor}`);
+
+  // Floor falls faster when the room quiets down
+  const elevatedFloor = state.noiseFloor;
+  const quietStep = stepAdaptiveVad({
+    state,
+    avg: 3,
+    nowMs: 1000,
+    startedAtMs: 0,
+    minThreshold: 14,
+    silenceMs: 1200,
+  });
+  const quietDrop = elevatedFloor - quietStep.state.noiseFloor;
+  const loudStep = stepAdaptiveVad({
+    state,
+    avg: elevatedFloor + 8,
+    nowMs: 1000,
+    startedAtMs: 0,
+    minThreshold: 14,
+    silenceMs: 1200,
+  });
+  const loudRise = loudStep.state.noiseFloor - elevatedFloor;
+  assert.ok(quietDrop > loudRise, 'floor must fall faster than it rises');
+
+  // Single loud frame (cough / door slam) must not start speech
+  const startState = { noiseFloor: 8, spokeOnce: false, consecutiveSpeechFrames: 0, silentSince: 0 };
+  const oneLoud = stepAdaptiveVad({
+    state: startState,
+    avg: 35,
+    nowMs: 100,
+    startedAtMs: 0,
+    minThreshold: 14,
+    silenceMs: 1200,
+  });
+  assert.equal(oneLoud.event, 'none');
+  assert.equal(oneLoud.state.spokeOnce, false);
+  assert.equal(oneLoud.state.consecutiveSpeechFrames, 1);
+
+  // Quiet frame resets debounce counter
+  const afterQuiet = stepAdaptiveVad({
+    state: oneLoud.state,
+    avg: 8,
+    nowMs: 116,
+    startedAtMs: 0,
+    minThreshold: 14,
+    silenceMs: 1200,
+  });
+  assert.equal(afterQuiet.state.consecutiveSpeechFrames, 0);
+  assert.equal(afterQuiet.state.spokeOnce, false);
+
+  // Two consecutive loud frames start speech; sustained silence ends it
+  const loud1 = stepAdaptiveVad({
+    state: afterQuiet.state,
+    avg: 35,
+    nowMs: 200,
+    startedAtMs: 0,
+    minThreshold: 14,
+    silenceMs: 1200,
+  });
+  const loud2 = stepAdaptiveVad({
+    state: loud1.state,
+    avg: 35,
+    nowMs: 216,
+    startedAtMs: 0,
+    minThreshold: 14,
+    silenceMs: 1200,
+  });
+  assert.equal(loud2.event, 'speech_start');
+  assert.equal(loud2.state.spokeOnce, true);
+
+  const silenceEnd = stepAdaptiveVad({
+    state: loud2.state,
+    avg: 4,
+    nowMs: 1500,
+    startedAtMs: 0,
+    minThreshold: 14,
+    silenceMs: 1200,
+  });
+  assert.equal(silenceEnd.event, 'silence_end');
 });
 
 async function main() {

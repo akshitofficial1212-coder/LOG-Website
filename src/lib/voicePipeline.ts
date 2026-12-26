@@ -146,18 +146,113 @@ export interface AdaptiveVadController {
   hasDetectedSpeech: () => boolean;
 }
 
+export interface AdaptiveVadStepState {
+  noiseFloor: number;
+  spokeOnce: boolean;
+  consecutiveSpeechFrames: number;
+  silentSince: number;
+}
+
+export type AdaptiveVadEvent = 'none' | 'speech_start' | 'silence_end' | 'no_speech_timeout';
+
+export interface AdaptiveVadStepInput {
+  state: AdaptiveVadStepState;
+  avg: number;
+  nowMs: number;
+  startedAtMs: number;
+  minThreshold: number;
+  silenceMs: number;
+  noSpeechTimeoutMs?: number;
+}
+
+export interface AdaptiveVadStepResult {
+  state: AdaptiveVadStepState;
+  event: AdaptiveVadEvent;
+  speechStartThreshold: number;
+  speechSustainThreshold: number;
+}
+
+export function computeVoiceBandBins(
+  sampleRate: number,
+  fftSize: number,
+  binCount: number,
+): { loBin: number; hiBin: number; bandCount: number } {
+  const maxBin = Math.max(0, binCount - 1);
+  const binHz = sampleRate > 0 && fftSize > 0 ? sampleRate / fftSize : 0;
+  const loBin = binHz > 0 ? Math.max(0, Math.floor(300 / binHz)) : 0;
+  const hiBin = binHz > 0 ? Math.min(maxBin, Math.ceil(3400 / binHz)) : maxBin;
+  const clampedLo = Math.min(loBin, hiBin);
+  return { loBin: clampedLo, hiBin, bandCount: Math.max(1, hiBin - clampedLo + 1) };
+}
+
+/**
+ * Pure per-frame step for the adaptive voice-band VAD:
+ * - updates the ambient noise floor on quiet frames (fast down, slow up, [2, 60])
+ * - requires 2 consecutive frames above start threshold to begin speech
+ * - emits silence_end once silence lasts longer than silenceMs after speech
+ */
+export function stepAdaptiveVad(input: AdaptiveVadStepInput): AdaptiveVadStepResult {
+  const { state, avg, nowMs, startedAtMs, minThreshold, silenceMs, noSpeechTimeoutMs } = input;
+  const speechStartThreshold = Math.max(minThreshold, state.noiseFloor + 10);
+  const speechSustainThreshold = Math.max(minThreshold - 4, state.noiseFloor + 5);
+
+  let noiseFloor = state.noiseFloor;
+  if (avg < speechStartThreshold) {
+    const nextFloor =
+      avg < noiseFloor ? noiseFloor * 0.85 + avg * 0.15 : noiseFloor * 0.992 + avg * 0.008;
+    noiseFloor = Math.min(60, Math.max(2, nextFloor));
+  }
+
+  let spokeOnce = state.spokeOnce;
+  let consecutiveSpeechFrames = state.consecutiveSpeechFrames;
+  let silentSince = state.silentSince;
+  let event: AdaptiveVadEvent = 'none';
+
+  if (!spokeOnce) {
+    if (avg > speechStartThreshold) {
+      consecutiveSpeechFrames += 1;
+      if (consecutiveSpeechFrames >= 2) {
+        spokeOnce = true;
+        silentSince = nowMs;
+        event = 'speech_start';
+      }
+    } else {
+      consecutiveSpeechFrames = 0;
+      if (noSpeechTimeoutMs && nowMs - startedAtMs > noSpeechTimeoutMs) {
+        event = 'no_speech_timeout';
+      }
+    }
+  } else if (avg > speechSustainThreshold) {
+    silentSince = nowMs;
+  } else if (nowMs - silentSince > silenceMs) {
+    event = 'silence_end';
+  }
+
+  return {
+    state: { noiseFloor, spokeOnce, consecutiveSpeechFrames, silentSince },
+    event,
+    speechStartThreshold,
+    speechSustainThreshold,
+  };
+}
+
 /**
  * Ambient-noise-calibrated Voice Activity Detector (VAD).
- * Samples the initial ~260ms of mic input to establish the room noise floor,
- * then dynamically adapts speech start/end thresholds so both quiet rooms and
- * background fan/street noise auto-stop reliably.
+ * Samples the initial ~260ms of mic input in the 300–3400 Hz voice band to seed
+ * the room noise floor, then tracks ambient changes continuously so quiet rooms
+ * and steady fan/AC noise auto-stop reliably.
  */
 export function startAdaptiveVadMonitor(
   stream: MediaStream,
   options: AdaptiveVadOptions,
 ): AdaptiveVadController {
   let stopped = false;
-  let spokeOnce = false;
+  let state: AdaptiveVadStepState = {
+    noiseFloor: 8,
+    spokeOnce: false,
+    consecutiveSpeechFrames: 0,
+    silentSince: Date.now(),
+  };
   let rafId: number | null = null;
   let audioCtx: AudioContext | null = null;
 
@@ -181,7 +276,7 @@ export function startAdaptiveVadMonitor(
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) {
-      return { stop, hasDetectedSpeech: () => spokeOnce };
+      return { stop, hasDetectedSpeech: () => state.spokeOnce };
     }
 
     const ctx = new AudioCtx();
@@ -195,18 +290,16 @@ export function startAdaptiveVadMonitor(
     ctx.createMediaStreamSource(stream).connect(analyser);
 
     const buf = new Uint8Array(analyser.frequencyBinCount);
-    const binHz = ctx.sampleRate > 0 ? ctx.sampleRate / analyser.fftSize : 0;
-    const loBin = binHz > 0 ? Math.max(0, Math.floor(300 / binHz)) : 0;
-    const hiBin =
-      binHz > 0 ? Math.min(buf.length - 1, Math.ceil(3400 / binHz)) : buf.length - 1;
-    const bandCount = Math.max(1, hiBin - loBin + 1);
+    const { loBin, hiBin, bandCount } = computeVoiceBandBins(
+      ctx.sampleRate,
+      analyser.fftSize,
+      buf.length,
+    );
     const startedAt = Date.now();
     const calibrationEndAt = startedAt + 260;
     const minThreshold = options.minSpeechThreshold ?? 14;
     let noiseSamples: number[] = [];
-    let noiseFloor = 8;
-    let consecutiveSpeechFrames = 0;
-    let silentSince = startedAt;
+    state.silentSince = startedAt;
     let lastLevelUpdate = 0;
 
     const tick = () => {
@@ -220,7 +313,7 @@ export function startAdaptiveVadMonitor(
 
       if (perfNow - lastLevelUpdate > 65) {
         lastLevelUpdate = perfNow;
-        options.onLevel?.(Math.min(1, Math.max(0, (avg - noiseFloor * 0.6) / 50)));
+        options.onLevel?.(Math.min(1, Math.max(0, (avg - state.noiseFloor * 0.6) / 50)));
       }
 
       if (now < calibrationEndAt) {
@@ -232,43 +325,34 @@ export function startAdaptiveVadMonitor(
       if (noiseSamples.length > 0) {
         noiseSamples.sort((a, b) => a - b);
         // Use median noise sample so a cough/bump during calibration won't skew the floor
-        noiseFloor = Math.min(60, noiseSamples[Math.floor(noiseSamples.length / 2)] ?? 8);
+        state = {
+          ...state,
+          noiseFloor: Math.min(60, noiseSamples[Math.floor(noiseSamples.length / 2)] ?? 8),
+        };
         noiseSamples = [];
       }
 
-      const speechStartThreshold = Math.max(minThreshold, noiseFloor + 10);
-      const speechSustainThreshold = Math.max(minThreshold - 4, noiseFloor + 5);
+      const step = stepAdaptiveVad({
+        state,
+        avg,
+        nowMs: now,
+        startedAtMs: startedAt,
+        minThreshold,
+        silenceMs: options.silenceMs,
+        noSpeechTimeoutMs: options.noSpeechTimeoutMs,
+      });
+      state = step.state;
 
-      // Continuously track ambient noise on quiet frames: fast down, slow up, capped at 60.
-      if (avg < speechStartThreshold) {
-        const nextFloor = avg < noiseFloor ? noiseFloor * 0.85 + avg * 0.15 : noiseFloor * 0.992 + avg * 0.008;
-        noiseFloor = Math.min(60, Math.max(2, nextFloor));
-      }
-
-      if (!spokeOnce) {
-        if (avg > speechStartThreshold) {
-          consecutiveSpeechFrames += 1;
-          if (consecutiveSpeechFrames >= 2) {
-            spokeOnce = true;
-            silentSince = now;
-            options.onSpeechStart?.();
-          }
-        } else {
-          consecutiveSpeechFrames = 0;
-          if (options.noSpeechTimeoutMs && now - startedAt > options.noSpeechTimeoutMs) {
-            stop();
-            options.onNoSpeechTimeout?.();
-            return;
-          }
-        }
-      } else {
-        if (avg > speechSustainThreshold) {
-          silentSince = now;
-        } else if (now - silentSince > options.silenceMs) {
-          stop();
-          options.onSilenceEnd?.();
-          return;
-        }
+      if (step.event === 'speech_start') {
+        options.onSpeechStart?.();
+      } else if (step.event === 'no_speech_timeout') {
+        stop();
+        options.onNoSpeechTimeout?.();
+        return;
+      } else if (step.event === 'silence_end') {
+        stop();
+        options.onSilenceEnd?.();
+        return;
       }
 
       rafId = requestAnimationFrame(tick);
@@ -281,6 +365,6 @@ export function startAdaptiveVadMonitor(
 
   return {
     stop,
-    hasDetectedSpeech: () => spokeOnce,
+    hasDetectedSpeech: () => state.spokeOnce,
   };
 }
