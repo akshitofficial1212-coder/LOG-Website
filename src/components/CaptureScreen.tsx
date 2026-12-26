@@ -22,7 +22,7 @@ import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { APP_IMAGES } from '../lib/images';
-import { parseDocumentWithSarvam } from '../lib/sarvam';
+import { getDocumentScanErrorCopy, parseDocumentWithSarvam } from '../lib/sarvam';
 import { shareMemoryWithFamily } from '../lib/shareMoment';
 import { clearJayaActivityLog, loadJayaActivityLog } from '../lib/storage';
 import type { JayaActivityEntry, MediaKind } from '../types/log';
@@ -95,6 +95,8 @@ export const CaptureScreen: React.FC = () => {
     approvePhotosOnce,
     clearVault,
     pushToast,
+    sarvamConfigured,
+    sarvamStatusChecked,
     jayaEngine: engine,
   } = useLog();
 
@@ -110,9 +112,10 @@ export const CaptureScreen: React.FC = () => {
     try {
       const result = await parseDocumentWithSarvam(file, profile.languageCode || 'en-IN');
       if (!result.ok) {
+        const copy = getDocumentScanErrorCopy(result.error);
         pushToast({
-          title: 'Could not read that document',
-          subtitle: 'Try a sharper photo, or type the details in.',
+          title: copy.title,
+          subtitle: copy.subtitle,
           tone: 'coral',
         });
         return;
@@ -120,10 +123,19 @@ export const CaptureScreen: React.FC = () => {
       if (engine.draft) {
         const existing = engine.draft.transcript.trim();
         engine.updateDraftTranscript(existing ? `${existing}\n${result.text}` : result.text);
+        pushToast({ title: 'Document read', subtitle: 'The text is in your note — check it, then save.', tone: 'meadow' });
       } else {
-        await engine.submitTextCommand(result.text);
+        const submitted = await engine.submitTextCommand(result.text);
+        if (submitted) {
+          pushToast({ title: 'Document read', subtitle: 'The text is in your note — check it, then save.', tone: 'meadow' });
+        } else {
+          pushToast({
+            title: 'Document read, waiting for Jaya',
+            subtitle: 'Jaya is busy right now. Try scanning again in a moment.',
+            tone: 'gold',
+          });
+        }
       }
-      pushToast({ title: 'Document read', subtitle: 'The text is in your note — check it, then save.', tone: 'meadow' });
     } finally {
       setDocScanBusy(false);
       if (docInputRef.current) docInputRef.current.value = '';
@@ -158,6 +170,11 @@ export const CaptureScreen: React.FC = () => {
 
   const isListening = voiceState === 'GREETED_LISTENING';
   const isBusy = voiceState === 'TRANSCRIBING' || voiceState === 'THINKING';
+  const isSavingDraft = engine.isSavingDraft;
+  const childNameTrimmed = profile.childName.trim();
+  const tryExampleText = childNameTrimmed
+    ? `${childNameTrimmed} took their first step today at the park`
+    : '';
   const isJayaAwake =
     isListening ||
     voiceState === 'TRANSCRIBING' ||
@@ -253,15 +270,17 @@ export const CaptureScreen: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  disabled={isSavingDraft}
                   onClick={() => void engine.commitDraftWithStatus('overridden')}
-                  className="min-h-[36px] px-3 rounded-lg bg-surface-low border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black hover:bg-surface-container cursor-pointer"
+                  className="min-h-[36px] px-3 rounded-lg bg-surface-low border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black hover:bg-surface-container disabled:opacity-50 cursor-pointer"
                 >
                   Save as Early Bloomer
                 </button>
                 <button
                   type="button"
+                  disabled={isSavingDraft}
                   onClick={() => void engine.commitDraftWithStatus('unverified_note')}
-                  className="min-h-[36px] px-3 rounded-lg bg-surface-low border border-outline-variant/80 font-friendly text-xs font-semibold text-on-surface-variant hover:text-ink-black hover:bg-surface-container cursor-pointer"
+                  className="min-h-[36px] px-3 rounded-lg bg-surface-low border border-outline-variant/80 font-friendly text-xs font-semibold text-on-surface-variant hover:text-ink-black hover:bg-surface-container disabled:opacity-50 cursor-pointer"
                 >
                   Save as Family Note
                 </button>
@@ -457,11 +476,12 @@ export const CaptureScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => docInputRef.current?.click()}
-                    disabled={docScanBusy}
+                    disabled={docScanBusy || isBusy}
+                    title={isBusy ? 'Wait for Jaya to finish before scanning a document' : undefined}
                     className="min-h-[36px] px-3 rounded-lg bg-surface-low/90 border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black inline-flex items-center gap-1.5 hover:bg-surface-container disabled:opacity-45 cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>{docScanBusy ? 'Reading…' : 'Scan document'}</span>
+                    <span>{docScanBusy ? 'Reading…' : isBusy ? 'Jaya busy…' : 'Scan document'}</span>
                   </button>
                   <input
                     ref={docInputRef}
@@ -476,18 +496,20 @@ export const CaptureScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={engine.discardDraft}
-                    className="min-h-[36px] px-2.5 rounded-lg font-friendly text-xs font-semibold text-on-surface-variant hover:text-coral-joy inline-flex items-center gap-1 cursor-pointer"
+                    disabled={isSavingDraft}
+                    className="min-h-[36px] px-2.5 rounded-lg font-friendly text-xs font-semibold text-on-surface-variant hover:text-coral-joy inline-flex items-center gap-1 disabled:opacity-45 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Discard</span>
                   </button>
                   <button
                     type="button"
+                    disabled={isSavingDraft}
                     onClick={() => void engine.commitDraftWithStatus()}
-                    className="min-h-[36px] px-4 rounded-lg bg-meadow-green text-on-meadow-green font-playful text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-95 cursor-pointer"
+                    className="min-h-[36px] px-4 rounded-lg bg-meadow-green text-on-meadow-green font-playful text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-95 disabled:opacity-60 cursor-pointer"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    <span>Save</span>
+                    <span>{isSavingDraft ? 'Saving…' : 'Save'}</span>
                   </button>
                 </div>
               </div>
@@ -618,23 +640,27 @@ export const CaptureScreen: React.FC = () => {
               )}
             </div>
 
-            {!engine.draft && !isListening && !isBusy && (
+            {!engine.draft && !isListening && !isBusy && tryExampleText && (
               <div className="flex items-center gap-1.5 flex-wrap px-0.5">
                 <button
                   type="button"
-                  onClick={() => void engine.submitTextCommand('Aarav took his first step today at the park')}
+                  onClick={() => void engine.submitTextCommand(tryExampleText)}
                   className="px-2.5 py-1 rounded-full bg-surface-low/90 hover:bg-surface-container border border-outline-variant/80 font-friendly text-[11px] font-semibold text-ink-black/80 transition-colors cursor-pointer"
                 >
-                  Try: &ldquo;Aarav took his first step today at the park&rdquo;
+                  Try: &ldquo;{tryExampleText}&rdquo;
                 </button>
               </div>
             )}
 
-            {/* Why the last call failed, which voice spoke, and which build this is. */}
+            {/* Why the last call failed, which voice spoke, and whether Sarvam is configured. */}
             <div className="flex items-center justify-between gap-2 text-[10.5px] leading-tight font-friendly text-ink-black/55 px-0.5">
               <span className="min-w-0 truncate">
                 {engine.lastSarvamError ? (
                   <span className="text-coral-joy font-semibold">{engine.lastSarvamError.message}</span>
+                ) : sarvamStatusChecked && !sarvamConfigured ? (
+                  <span className="text-on-sun-gold font-semibold">
+                    Sarvam AI not configured — using browser fallbacks
+                  </span>
                 ) : engine.voiceSource === 'sarvam' ? (
                   'Sarvam voice'
                 ) : engine.voiceSource === 'device' ? (

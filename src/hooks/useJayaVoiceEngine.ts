@@ -502,6 +502,8 @@ export function useJayaVoiceEngine({
   const voiceMemElapsedTimerRef = useRef<number | null>(null);
   const interimTextRef = useRef('');
   const busyRef = useRef(false);
+  const committingDraftRef = useRef(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
   const captureTokenRef = useRef(0);
   const activeSessionTokenRef = useRef(0);
   const utteranceTokenRef = useRef(0);
@@ -820,6 +822,12 @@ export function useJayaVoiceEngine({
       | { ok: true; saved: JournalEntry }
       | { ok: false; reason: 'no_draft' | 'verification_issue' | 'save_failed'; question?: string }
     > => {
+      if (committingDraftRef.current) {
+        return { ok: false, reason: 'no_draft' };
+      }
+      committingDraftRef.current = true;
+      setIsSavingDraft(true);
+      try {
       const initial = draftRef.current;
       const shouldSpeakVerification = options?.speakVerification ?? true;
       const mySessionToken = activeSessionTokenRef.current;
@@ -961,6 +969,10 @@ export function useJayaVoiceEngine({
         }
       }, 2200);
       return { ok: true, saved };
+      } finally {
+        committingDraftRef.current = false;
+        setIsSavingDraft(false);
+      }
     },
     [onCommitEntry, onNotice, pushToolEvent, speakAndCaption, startWakeListener],
   );
@@ -2534,8 +2546,8 @@ export function useJayaVoiceEngine({
   }, [stopVoiceMemoryMonitors]);
 
   const submitTextCommand = useCallback(
-    async (text: string) => {
-      if (busyRef.current) return;
+    async (text: string): Promise<boolean> => {
+      if (busyRef.current) return false;
       unlockJayaAudio();
       captureTokenRef.current += 1;
       utteranceTokenRef.current += 1;
@@ -2563,6 +2575,7 @@ export function useJayaVoiceEngine({
       setIsSpeaking(false);
       setVoiceRecorderOpen(false);
       await processUtterance(text, 'text');
+      return true;
     },
     [processUtterance, stopVoiceMemoryMonitors, stopWakeListener],
   );
@@ -3439,6 +3452,7 @@ export function useJayaVoiceEngine({
     updateDraftMilestone,
     toggleDraftFormat,
     commitDraftWithStatus,
+    isSavingDraft,
     applySuggestedCorrection,
     dismissVerificationToEdit,
     discardDraft,

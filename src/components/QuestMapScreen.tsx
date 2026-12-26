@@ -126,6 +126,8 @@ export const QuestMapScreen: React.FC = () => {
     toggleSideQuest,
     toggleTooth,
     markQuestAchieved,
+    hasSampleData,
+    clearSampleData,
   } = useLog();
 
   const [selectedQuest, setSelectedQuest] = useState<MilestoneDefinition | null>(null);
@@ -481,6 +483,20 @@ export const QuestMapScreen: React.FC = () => {
 
       {/* Transparent S-Curved Em-Dash Track & Tactile Circular Medallions over the Living Backdrop */}
       <main className="flex-1 px-4 sm:px-8 pt-2 pb-40 lg:pb-16">
+        {hasSampleData && (
+          <div className="max-w-4xl mx-auto mb-3 flex justify-center">
+            <div className="px-4 py-2 rounded-2xl bg-sun-gold-light/95 dark:bg-[#1E1B4B]/92 backdrop-blur-md border border-sun-gold/55 text-on-sun-gold dark:text-[#FDE68A] font-friendly text-xs font-semibold shadow-xs flex items-center gap-3 flex-wrap justify-center">
+              <span>Showing demo sample memories and quests.</span>
+              <button
+                type="button"
+                onClick={() => void clearSampleData()}
+                className="font-playful text-xs font-bold underline hover:opacity-80 cursor-pointer"
+              >
+                Clear sample data
+              </button>
+            </div>
+          </div>
+        )}
         {startQuestIndex > 0 && (
           <div className="max-w-4xl mx-auto mb-3 flex justify-center">
             <button
@@ -901,8 +917,15 @@ export const QuestMapScreen: React.FC = () => {
                     />
                   </div>
                   <div className="min-w-0">
-                    <p className="font-friendly text-xs font-semibold text-on-surface-variant">
-                      Act {selectedQuest.actNumber}, Quest {selectedQuest.code} (Avg {selectedQuest.avgWindowLabel})
+                    <p className="font-friendly text-xs font-semibold text-on-surface-variant flex items-center gap-1.5 flex-wrap">
+                      <span>
+                        Act {selectedQuest.actNumber}, Quest {selectedQuest.code} (Avg {selectedQuest.avgWindowLabel})
+                      </span>
+                      {progressMap[selectedQuest.id]?.isSample && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-sun-gold-light/90 border border-sun-gold/50 text-on-sun-gold text-[10px] font-bold">
+                          Demo
+                        </span>
+                      )}
                     </p>
                     <h2 id="quest-detail-title" className="font-storybook text-2xl font-bold text-ink-black mt-0.5">
                       {selectedQuest.title}

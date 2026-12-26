@@ -17,6 +17,7 @@ export interface JournalEntry {
   milestoneId?: string;
   verificationStatus?: VerificationStatus;
   verificationReason?: string;
+  isSample?: boolean;
 }
 
 export const CURRENT_CONSENT_POLICY_VERSION = '2026-12-26';
@@ -96,6 +97,7 @@ export interface MilestoneProgress {
   completedSideQuestIds: string[];
   loggedToothIds: string[];
   isCompleted?: boolean;
+  isSample?: boolean;
 }
 
 export function isMilestoneCompleted(progress?: MilestoneProgress | null): boolean {

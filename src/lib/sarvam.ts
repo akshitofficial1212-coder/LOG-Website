@@ -764,6 +764,87 @@ export interface DocumentParseResult {
   error?: SarvamErrorEntry;
 }
 
+export const MAX_DOCUMENT_BYTES = 8 * 1024 * 1024;
+
+function extractServerErrorCode(detail: string | undefined): string {
+  if (!detail) return '';
+  try {
+    const parsed = JSON.parse(detail) as { error?: unknown };
+    return typeof parsed.error === 'string' ? parsed.error : '';
+  } catch {
+    return detail;
+  }
+}
+
+export function getDocumentScanErrorCopy(error?: SarvamErrorEntry): { title: string; subtitle: string } {
+  const serverCode = extractServerErrorCode(error?.detail);
+  const combined = `${error?.code ?? ''} ${serverCode}`;
+  if (combined.includes('DOCUMENT_SIZE_OUT_OF_BOUNDS')) {
+    return {
+      title: 'File is too large',
+      subtitle: 'Pick a photo or PDF under 8 MB.',
+    };
+  }
+  if (combined.includes('INVALID_BASE64_DOCUMENT') || combined.includes('UNSUPPORTED_DOCUMENT_TYPE')) {
+    return {
+      title: 'Unsupported or damaged file',
+      subtitle: 'Choose a valid image (JPG, PNG, WebP) or PDF.',
+    };
+  }
+  if (combined.includes('SARVAM_API_KEY_NOT_CONFIGURED')) {
+    return {
+      title: 'Document scan unavailable',
+      subtitle: 'Sarvam AI is not configured on this server yet.',
+    };
+  }
+  if (error?.status === 429) {
+    return {
+      title: 'Too many scans right now',
+      subtitle: 'Wait a moment and try scanning again.',
+    };
+  }
+  if (error?.code === 'SARVAM_DOC_AI_TIMEOUT') {
+    return {
+      title: 'Scan timed out',
+      subtitle: 'Try a smaller photo, or type the details in.',
+    };
+  }
+  if (error && error.status === null) {
+    return {
+      title: 'Could not reach Sarvam',
+      subtitle: 'Check your connection, or type the details in.',
+    };
+  }
+  return {
+    title: 'Could not read that document',
+    subtitle: 'Try a sharper photo, or type the details in.',
+  };
+}
+
+export function getDubErrorCopy(error?: SarvamErrorEntry, reason?: 'empty' | 'aborted' | 'failed'): string {
+  if (reason === 'empty') {
+    return 'This recording is empty, so there is nothing to dub.';
+  }
+  const serverCode = extractServerErrorCode(error?.detail);
+  const combined = `${error?.code ?? ''} ${serverCode}`;
+  if (combined.includes('SARVAM_API_KEY_NOT_CONFIGURED')) {
+    return 'Sarvam AI is not configured on this server, so dubbing is unavailable.';
+  }
+  if (error?.code === 'SARVAM_DUB_TIMEOUT') {
+    return 'Dubbing timed out. Try again with a shorter clip.';
+  }
+  if (error?.status === 429) {
+    return 'Dubbing hit the rate limit (429). Try again in a moment.';
+  }
+  if (error?.status === 400 || error?.status === 422) {
+    return 'Sarvam could not process this audio clip. Try another recording.';
+  }
+  if (error?.message) {
+    return error.message;
+  }
+  return 'Could not dub this clip. Please try again.';
+}
+
 /**
  * Document AI (Sarvam Vision): a photo of a vaccination card, a growth chart or a
  * discharge slip becomes text for the draft. The server submits a parse job and
@@ -775,7 +856,25 @@ export async function parseDocumentWithSarvam(
   signal?: AbortSignal,
 ): Promise<DocumentParseResult> {
   const empty: DocumentParseResult = { ok: false, text: '', jobId: null };
-  if (!file || file.size === 0) return empty;
+  if (!file || file.size === 0) {
+    return {
+      ...empty,
+      error: reportSarvamError('doc', 400, 'INVALID_BASE64_DOCUMENT', JSON.stringify({ error: 'INVALID_BASE64_DOCUMENT' }), { optional: true }),
+    };
+  }
+  const mime = (file.type || '').toLowerCase();
+  if (mime && !mime.startsWith('image/') && mime !== 'application/pdf') {
+    return {
+      ...empty,
+      error: reportSarvamError('doc', 400, 'UNSUPPORTED_DOCUMENT_TYPE', JSON.stringify({ error: 'UNSUPPORTED_DOCUMENT_TYPE' }), { optional: true }),
+    };
+  }
+  if (file.size > MAX_DOCUMENT_BYTES) {
+    return {
+      ...empty,
+      error: reportSarvamError('doc', 400, 'DOCUMENT_SIZE_OUT_OF_BOUNDS', JSON.stringify({ error: 'DOCUMENT_SIZE_OUT_OF_BOUNDS' }), { optional: true }),
+    };
+  }
   const linked = linkAbort(signal, 60000);
   try {
     const fileBase64 = await blobToBase64(file);
@@ -799,6 +898,9 @@ export async function parseDocumentWithSarvam(
     const text = typeof data.text === 'string' ? data.text.trim() : '';
     return { ok: text.length > 0, text, jobId: typeof data.jobId === 'string' ? data.jobId : null };
   } catch {
+    if (linked.signal.aborted && !signal?.aborted) {
+      return { ...empty, error: reportSarvamError('doc', null, 'SARVAM_DOC_AI_TIMEOUT', '', { optional: true }) };
+    }
     return { ...empty, error: reportSarvamError('doc', null, 'SARVAM_DOC_AI_UNREACHABLE', '', { optional: true }) };
   } finally {
     linked.done();
@@ -963,17 +1065,31 @@ export async function translateWithSarvam(
   }
 }
 
-/** Content Studio: dub a saved voice clip into the target language, or null on failure. */
-export async function dubClipWithSarvam(
+export type DubClipResult =
+  | { ok: true; blob: Blob }
+  | { ok: false; reason: 'empty' | 'aborted' | 'failed'; error?: SarvamErrorEntry };
+
+/** Content Studio: dub a saved voice clip into the target language with structured error info. */
+export async function dubClipWithSarvamDetailed(
   audioBlob: Blob,
   targetLang: string,
   signal?: AbortSignal,
-): Promise<Blob | null> {
-  if (!audioBlob || audioBlob.size === 0) return null;
+): Promise<DubClipResult> {
+  if (!audioBlob || audioBlob.size === 0) {
+    return { ok: false, reason: 'empty' };
+  }
   const linked = linkAbort(signal, 145000);
   try {
     const audioBase64 = await blobToBase64(audioBlob);
-    if (linked.signal.aborted) return null;
+    if (linked.signal.aborted) {
+      return {
+        ok: false,
+        reason: signal?.aborted ? 'aborted' : 'failed',
+        error: signal?.aborted
+          ? undefined
+          : reportSarvamError('dub', null, 'SARVAM_DUB_TIMEOUT', '', { optional: true }),
+      };
+    }
     const res = await fetch('/api/sarvam/dub', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -986,19 +1102,43 @@ export async function dubClipWithSarvam(
     });
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
-      reportSarvamError('dub', res.status, 'SARVAM_DUB_ERROR', detail, { optional: true });
-      return null;
+      const error = reportSarvamError('dub', res.status, 'SARVAM_DUB_ERROR', detail, { optional: true });
+      return { ok: false, reason: 'failed', error };
     }
     const data = (await res.json()) as { audioBase64?: string; mimeType?: string };
-    if (!data.audioBase64) return null;
+    if (!data.audioBase64) {
+      const error = reportSarvamError('dub', 502, 'SARVAM_DUB_EMPTY', '', { optional: true });
+      return { ok: false, reason: 'failed', error };
+    }
     const bin = atob(data.audioBase64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-    return new Blob([bytes], { type: data.mimeType || 'audio/wav' });
+    return { ok: true, blob: new Blob([bytes], { type: data.mimeType || 'audio/wav' }) };
   } catch {
-    reportSarvamError('dub', null, 'SARVAM_DUB_UNREACHABLE', '', { optional: true });
-    return null;
+    if (signal?.aborted) return { ok: false, reason: 'aborted' };
+    if (linked.signal.aborted) {
+      return {
+        ok: false,
+        reason: 'failed',
+        error: reportSarvamError('dub', null, 'SARVAM_DUB_TIMEOUT', '', { optional: true }),
+      };
+    }
+    return {
+      ok: false,
+      reason: 'failed',
+      error: reportSarvamError('dub', null, 'SARVAM_DUB_UNREACHABLE', '', { optional: true }),
+    };
   } finally {
     linked.done();
   }
+}
+
+/** Content Studio: dub a saved voice clip into the target language, or null on failure. */
+export async function dubClipWithSarvam(
+  audioBlob: Blob,
+  targetLang: string,
+  signal?: AbortSignal,
+): Promise<Blob | null> {
+  const result = await dubClipWithSarvamDetailed(audioBlob, targetLang, signal);
+  return result.ok ? result.blob : null;
 }

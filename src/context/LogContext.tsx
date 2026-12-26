@@ -21,6 +21,7 @@ import { triggerHaptic } from '../lib/haptics';
 import {
   clearAllLogData,
   deleteJournalEntry,
+  deleteMilestoneProgress,
   exportLogSummaryJson,
   getAllEntries,
   getAllMilestoneProgress,
@@ -53,6 +54,8 @@ interface LogContextValue {
   progressMap: Record<string, MilestoneProgress>;
   availableYears: number[];
   sarvamConfigured: boolean;
+  sarvamStatusChecked: boolean;
+  hasSampleData: boolean;
   pendingQuestLog: { questId: string; title: string } | null;
   clearPendingQuestLog: () => void;
   openCaptureForQuest: (questId: string, title: string) => void;
@@ -67,8 +70,10 @@ interface LogContextValue {
     verificationStatus: VerificationStatus;
     verificationReason?: string;
     createdAt?: string;
+    isSample?: boolean;
   }) => Promise<JournalEntry>;
   removeEntry: (id: string) => Promise<void>;
+  clearSampleData: () => Promise<void>;
   toggleSideQuest: (questId: string, sideQuestId: string) => Promise<void>;
   toggleTooth: (questId: string, toothId: string, status?: VerificationStatus) => Promise<void>;
   markQuestAchieved: (questId: string, status?: VerificationStatus, reason?: string) => Promise<void>;
@@ -121,6 +126,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const progressMapRef = useRef<Record<string, MilestoneProgress>>({});
   const questWriteQueueRef = useRef<Record<string, Promise<void>>>({});
   const [sarvamConfigured, setSarvamConfigured] = useState(false);
+  const [sarvamStatusChecked, setSarvamStatusChecked] = useState(false);
   const [pendingQuestLog, setPendingQuestLog] = useState<{ questId: string; title: string } | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [istInfo, setIstInfo] = useState<IstThemeInfo>(() => getIstThemeInfo());
@@ -278,7 +284,13 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .catch(() => {
         // IndexedDB unavailable or empty
       });
-    void checkSarvamStatus().then(setSarvamConfigured);
+    void checkSarvamStatus()
+      .then((configured) => {
+        setSarvamConfigured(configured);
+      })
+      .finally(() => {
+        setSarvamStatusChecked(true);
+      });
     let cancelled = false;
     const applyGalleryStatus = (status: Awaited<ReturnType<typeof getConnectedGalleryStatus>>) => {
       galleryHydratedRef.current = true;
@@ -406,6 +418,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       reason?: string,
       linkedEntryId?: string,
       atIso?: string,
+      isSample?: boolean,
     ) => {
       const milestone = getMilestoneById(questId);
       if (!milestone) return;
@@ -422,6 +435,8 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         completedSideQuestIds: existing?.completedSideQuestIds ?? [],
         loggedToothIds: existing?.loggedToothIds ?? [],
         isCompleted: true,
+        ...(isSample && !wasCompleted ? { isSample: true } : {}),
+        ...(existing?.isSample && isSample ? { isSample: true } : {}),
       };
       progressMapRef.current = { ...progressMapRef.current, [questId]: updated };
       setProgressMap(progressMapRef.current);
@@ -452,6 +467,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       verificationStatus: VerificationStatus;
       verificationReason?: string;
       createdAt?: string;
+      isSample?: boolean;
     }) => {
       const saved = await saveJournalEntry({
         id: makeUniqueEntryId(),
@@ -464,6 +480,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         milestoneId: input.milestoneId,
         verificationStatus: input.verificationStatus,
         verificationReason: input.verificationReason,
+        isSample: input.isSample,
       });
 
       setEntries((prev) => [saved, ...prev.filter((e) => e.id !== saved.id)]);
@@ -475,6 +492,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           input.verificationReason,
           saved.id,
           saved.createdAt,
+          input.isSample,
         );
       } else {
         triggerHaptic('commit');
@@ -510,6 +528,53 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     removeEntryRef.current = removeEntry;
   }, [removeEntry]);
+
+  const hasSampleData = useMemo(
+    () => entries.some((e) => Boolean(e.isSample)) || Object.values(progressMap).some((p) => Boolean(p.isSample)),
+    [entries, progressMap],
+  );
+
+  const clearSampleData = useCallback(async () => {
+    const sampleEntries = entries.filter((e) => e.isSample);
+    const sampleEntryIds = new Set(sampleEntries.map((e) => e.id));
+    const remainingEntries = entries.filter((e) => !e.isSample);
+    const realQuestIds = new Set(
+      remainingEntries.map((e) => e.milestoneId).filter((id): id is string => Boolean(id)),
+    );
+
+    await Promise.all(sampleEntries.map((e) => deleteJournalEntry(e.id)));
+
+    const nextProgress = { ...progressMapRef.current };
+    const progressOps: Promise<unknown>[] = [];
+    for (const [questId, prog] of Object.entries(nextProgress)) {
+      if (!prog.isSample && !(prog.linkedEntryId && sampleEntryIds.has(prog.linkedEntryId))) {
+        continue;
+      }
+      if (realQuestIds.has(questId) || prog.completedSideQuestIds.length > 0 || prog.loggedToothIds.length > 0) {
+        const cleaned: MilestoneProgress = { ...prog };
+        delete cleaned.isSample;
+        if (cleaned.linkedEntryId && sampleEntryIds.has(cleaned.linkedEntryId)) {
+          cleaned.linkedEntryId = remainingEntries.find((e) => e.milestoneId === questId)?.id;
+        }
+        nextProgress[questId] = cleaned;
+        progressOps.push(enqueueQuestWrite(questId, cleaned));
+      } else {
+        delete nextProgress[questId];
+        progressOps.push(deleteMilestoneProgress(questId));
+      }
+    }
+    await Promise.all(progressOps);
+
+    progressMapRef.current = nextProgress;
+    setProgressMap(nextProgress);
+    setEntries(remainingEntries);
+    triggerHaptic('commit');
+    pushToast({
+      title: 'Sample data cleared',
+      subtitle: 'Removed demo memories and quest progress.',
+      tone: 'meadow',
+    });
+  }, [enqueueQuestWrite, entries, pushToast]);
 
   const triggerVaultImport = useCallback(() => {
     vaultImportRef.current?.click();
@@ -878,12 +943,15 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       progressMap,
       availableYears,
       sarvamConfigured,
+      sarvamStatusChecked,
+      hasSampleData,
       pendingQuestLog,
       clearPendingQuestLog,
       openCaptureForQuest,
       updateProfile,
       commitEntry,
       removeEntry,
+      clearSampleData,
       toggleSideQuest,
       toggleTooth,
       markQuestAchieved: (questId, status, reason) => markQuestAchieved(questId, status, reason),
@@ -926,12 +994,15 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       progressMap,
       availableYears,
       sarvamConfigured,
+      sarvamStatusChecked,
+      hasSampleData,
       pendingQuestLog,
       clearPendingQuestLog,
       openCaptureForQuest,
       updateProfile,
       commitEntry,
       removeEntry,
+      clearSampleData,
       toggleSideQuest,
       toggleTooth,
       markQuestAchieved,

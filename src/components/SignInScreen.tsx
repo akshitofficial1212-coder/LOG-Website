@@ -14,6 +14,10 @@ export const SignInScreen: React.FC = () => {
     setScreen,
     updateProfile,
     commitEntry,
+    hasSampleData,
+    clearSampleData,
+    sarvamConfigured,
+    sarvamStatusChecked,
   } = useLog();
 
   const [childName, setChildName] = useState(profile.childName);
@@ -109,6 +113,7 @@ export const SignInScreen: React.FC = () => {
             milestoneId: 'q-2-1',
             verificationStatus: 'verified',
             createdAt: daysAgoIso(210),
+            isSample: true,
           });
           await commitEntry({
             format: 'text',
@@ -118,6 +123,7 @@ export const SignInScreen: React.FC = () => {
             milestoneId: 'q-3-2',
             verificationStatus: 'verified',
             createdAt: daysAgoIso(60),
+            isSample: true,
           });
           await commitEntry({
             format: 'text',
@@ -127,6 +133,7 @@ export const SignInScreen: React.FC = () => {
             milestoneId: 'q-3-3',
             verificationStatus: 'verified',
             createdAt: daysAgoIso(3),
+            isSample: true,
           });
         }
         updateProfile({
@@ -221,6 +228,25 @@ export const SignInScreen: React.FC = () => {
                   >
                     Try with sample data (Aarav, 14m)
                   </button>
+                )}
+                {hasSampleData && (
+                  <div className="mt-1.5 rounded-xl bg-sun-gold-light/70 border border-sun-gold/45 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+                    <span className="font-friendly text-xs font-semibold text-on-sun-gold">
+                      Demo memories are currently loaded.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void clearSampleData()}
+                      className="font-playful text-xs font-bold text-on-sun-gold underline hover:opacity-80 cursor-pointer"
+                    >
+                      Clear sample data
+                    </button>
+                  </div>
+                )}
+                {sarvamStatusChecked && !sarvamConfigured && (
+                  <p className="mt-1 font-friendly text-xs font-semibold text-on-sun-gold">
+                    Sarvam AI is not configured on this server — voice and scan features will use browser fallbacks.
+                  </p>
                 )}
               </div>
               <LogWordmark className="text-3xl lg:hidden mt-1" />

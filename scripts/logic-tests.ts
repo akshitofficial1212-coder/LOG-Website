@@ -54,6 +54,7 @@ import { appendActionTrail, clearActionTrail, loadActionTrail } from '../src/lib
 import { getIstThemeInfo } from '../src/lib/istTheme';
 import { hasExplicitSaveIntent, sanitizeUntrustedSnippet } from '../src/lib/jayaSafety';
 import { resolveGalleryPermission, shouldSyncFolderToVault } from '../src/lib/galleryScanner';
+import { getDocumentScanErrorCopy, getDubErrorCopy } from '../src/lib/sarvam';
 import { SUPPORTED_LANGUAGES } from '../src/types/log';
 import type { FamilyProfile, JournalEntry, MilestoneProgress } from '../src/types/log';
 
@@ -531,6 +532,79 @@ async function asyncChecks() {
   passed += 1;
   console.log('ok  gallery: shouldSyncFolderToVault gates cooldown, empty folder, and metadata cursor');
 }
+
+check('sarvam errors: document scan maps size, invalid file, and missing key cleanly', () => {
+  const oversize = getDocumentScanErrorCopy({
+    scope: 'doc',
+    status: 400,
+    code: 'SARVAM_DOC_AI_ERROR',
+    detail: JSON.stringify({ error: 'DOCUMENT_SIZE_OUT_OF_BOUNDS' }),
+    message: 'bad request',
+    at: 0,
+  });
+  assert.equal(oversize.title, 'File is too large');
+  assert.match(oversize.subtitle, /8 MB/);
+
+  const invalid = getDocumentScanErrorCopy({
+    scope: 'doc',
+    status: 400,
+    code: 'SARVAM_DOC_AI_ERROR',
+    detail: JSON.stringify({ error: 'INVALID_BASE64_DOCUMENT' }),
+    message: 'bad request',
+    at: 0,
+  });
+  assert.equal(invalid.title, 'Unsupported or damaged file');
+
+  const noKey = getDocumentScanErrorCopy({
+    scope: 'doc',
+    status: 503,
+    code: 'SARVAM_DOC_AI_ERROR',
+    detail: JSON.stringify({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' }),
+    message: 'unavailable',
+    at: 0,
+  });
+  assert.equal(noKey.title, 'Document scan unavailable');
+
+  const generic = getDocumentScanErrorCopy(undefined);
+  assert.equal(generic.title, 'Could not read that document');
+});
+
+check('sarvam errors: dub maps empty, timeout, rate limit, and missing key cleanly', () => {
+  assert.match(getDubErrorCopy(undefined, 'empty'), /empty/i);
+  assert.match(
+    getDubErrorCopy({
+      scope: 'dub',
+      status: null,
+      code: 'SARVAM_DUB_TIMEOUT',
+      detail: '',
+      message: '',
+      at: 0,
+    }),
+    /timed out/i,
+  );
+  assert.match(
+    getDubErrorCopy({
+      scope: 'dub',
+      status: 429,
+      code: 'SARVAM_DUB_ERROR',
+      detail: '',
+      message: '',
+      at: 0,
+    }),
+    /rate limit/i,
+  );
+  assert.match(
+    getDubErrorCopy({
+      scope: 'dub',
+      status: 503,
+      code: 'SARVAM_DUB_ERROR',
+      detail: JSON.stringify({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' }),
+      message: '',
+      at: 0,
+    }),
+    /not configured/i,
+  );
+});
 
 async function main() {
   try {

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import type { JournalEntry, MediaKind } from '../types/log';
 import { useLog } from '../context/LogContext';
-import { dubClipWithSarvam } from '../lib/sarvam';
+import { dubClipWithSarvamDetailed, getDubErrorCopy } from '../lib/sarvam';
 
 function emitAudioPlayback(playing: boolean): void {
   if (typeof window === 'undefined') return;
@@ -28,11 +28,12 @@ function formatMomentDate(iso: string): string {
 }
 
 const MomentAudioPlayer: React.FC<{ blob: Blob }> = ({ blob }) => {
-  const { profile } = useLog();
+  const { profile, pushToast, sarvamConfigured, sarvamStatusChecked } = useLog();
   const [url, setUrl] = useState('');
   const [dubbedBlob, setDubbedBlob] = useState<Blob | null>(null);
   const [dubbing, setDubbing] = useState(false);
   const [useDubbed, setUseDubbed] = useState(false);
+  const [dubError, setDubError] = useState('');
 
   const activeBlob = useDubbed && dubbedBlob ? dubbedBlob : blob;
 
@@ -48,18 +49,30 @@ const MomentAudioPlayer: React.FC<{ blob: Blob }> = ({ blob }) => {
   const handleDub = async () => {
     if (dubbing) return;
     if (dubbedBlob) {
+      setDubError('');
       setUseDubbed((prev) => !prev);
       return;
     }
+    if (sarvamStatusChecked && !sarvamConfigured) {
+      const msg = 'Sarvam AI is not configured on this server, so dubbing is unavailable.';
+      setDubError(msg);
+      pushToast({ title: 'Could not dub this clip', subtitle: msg, tone: 'coral' });
+      return;
+    }
+    setDubError('');
     setDubbing(true);
     try {
       const targetLang =
         profile.secondParentLanguageCode ||
         (profile.languageCode && profile.languageCode !== 'en-IN' ? 'en-IN' : 'hi-IN');
-      const result = await dubClipWithSarvam(blob, targetLang);
-      if (result) {
-        setDubbedBlob(result);
+      const result = await dubClipWithSarvamDetailed(blob, targetLang);
+      if (result.ok) {
+        setDubbedBlob(result.blob);
         setUseDubbed(true);
+      } else if (result.reason !== 'aborted') {
+        const msg = getDubErrorCopy(result.error, result.reason);
+        setDubError(msg);
+        pushToast({ title: 'Could not dub this clip', subtitle: msg, tone: 'coral' });
       }
     } finally {
       setDubbing(false);
@@ -84,6 +97,11 @@ const MomentAudioPlayer: React.FC<{ blob: Blob }> = ({ blob }) => {
           {dubbing ? 'Dubbing…' : dubbedBlob ? (useDubbed ? 'Original' : 'Dubbed') : 'Dub this clip'}
         </button>
       </div>
+      {dubError && (
+        <p role="alert" className="font-friendly text-[11px] font-semibold text-coral-joy leading-snug">
+          {dubError}
+        </p>
+      )}
       <audio
         src={url}
         controls
@@ -233,6 +251,11 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
                   {entry.verificationStatus === 'unverified_note' && (
                     <span className="px-1.5 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-friendly text-[10px] font-bold">
                       Family Note
+                    </span>
+                  )}
+                  {entry.isSample && (
+                    <span className="px-1.5 py-0.5 rounded-md bg-sun-gold-light/90 border border-sun-gold/50 text-on-sun-gold font-friendly text-[10px] font-bold">
+                      Demo
                     </span>
                   )}
                 </div>

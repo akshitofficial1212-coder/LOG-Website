@@ -144,6 +144,7 @@ export async function saveJournalEntry(raw: Omit<JournalEntry, 'year'> & { year?
     ...(raw.milestoneId ? { milestoneId: raw.milestoneId } : {}),
     ...(raw.verificationStatus ? { verificationStatus: raw.verificationStatus } : {}),
     ...(raw.verificationReason ? { verificationReason: raw.verificationReason } : {}),
+    ...(raw.isSample ? { isSample: true } : {}),
   };
 
   return withDb(ENTRIES_STORE, 'readwrite', (tx) =>
@@ -188,6 +189,16 @@ export async function saveMilestoneProgress(progress: MilestoneProgress): Promis
       const req = tx.objectStore(PROGRESS_STORE).put(progress);
       req.onsuccess = () => resolve(progress);
       req.onerror = () => reject(req.error ?? new Error('Failed to save milestone progress'));
+    }),
+  );
+}
+
+export async function deleteMilestoneProgress(questId: string): Promise<void> {
+  return withDb(PROGRESS_STORE, 'readwrite', (tx) =>
+    new Promise((resolve, reject) => {
+      const req = tx.objectStore(PROGRESS_STORE).delete(questId);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error ?? new Error('Failed to delete milestone progress'));
     }),
   );
 }
