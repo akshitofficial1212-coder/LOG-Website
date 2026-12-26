@@ -17,6 +17,8 @@ Say it out loud — *"Hey Jaya, log that Aarav took his first step today at the 
 | --- | --- | --- |
 | ![Capture screen](docs/screenshots/capture.jpg) | ![Quest map](docs/screenshots/quest-map.jpg) | ![Yearly passport](docs/screenshots/passport.jpg) |
 
+**[Watch the demo video](https://drive.google.com/file/d/1upc9YA3iqgLyGk6gvnu2_z-TyFSOtlWi/view?usp=sharing)**
+
 ## Sarvam is the pipeline, not a footnote
 
 Six models, one conversation, every step with a local fallback so a bad day at the API never loses a memory.
@@ -87,4 +89,4 @@ src/lib/galleryScanner.ts         photo vault: folder → vault → this session
 server.ts                         the only holder of the key: proxy, limits, prompt
 ```
 
-90-second demo shot list: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · Change log: [`FIXES.md`](FIXES.md)
+[Demo video](https://drive.google.com/file/d/1upc9YA3iqgLyGk6gvnu2_z-TyFSOtlWi/view?usp=sharing) · 90-second demo shot list: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · Change log: [`FIXES.md`](FIXES.md)
