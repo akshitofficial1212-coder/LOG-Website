@@ -318,10 +318,11 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         cancelled = true;
       };
     }
-    // While the tab stays open on supported desktop browsers, keep the vault fresh every two minutes.
+    // While the tab stays open on supported desktop browsers, walk the folder every ten minutes
+    // (focus/visibility events stay gated by the 60s cooldown and metadata-only lastModified cursor).
     const syncTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible') syncGallery();
-    }, 120_000);
+    }, 600_000);
     syncGallery();
     window.addEventListener('focus', syncGallery);
     document.addEventListener('visibilitychange', onVisibility);
