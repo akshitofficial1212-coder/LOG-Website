@@ -542,7 +542,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
                   onSelectQuest(null);
                   openCaptureForQuest(q.id, q.title);
                 }}
-                className="flex-1 min-h-[48px] px-5 rounded-xl bg-coral-joy text-[#FFFDF8] font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer whitespace-nowrap"
+                className="flex-1 min-h-[48px] px-5 rounded-xl bg-coral-joy text-on-coral-joy font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer whitespace-nowrap"
               >
                 <Mic className="w-4 h-4" />
                 <span>Log with Jaya</span>
@@ -640,7 +640,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
                         onSelectSubQuest(null);
                         openCaptureForQuest(quest.id, `${quest.title}: ${sideQuest.title}`);
                       }}
-                      className="flex-1 min-h-[48px] px-4 rounded-xl bg-coral-joy text-[#FFFDF8] font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer whitespace-nowrap"
+                      className="flex-1 min-h-[48px] px-4 rounded-xl bg-coral-joy text-on-coral-joy font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer whitespace-nowrap"
                     >
                       <Mic className="w-4 h-4 shrink-0" />
                       <span>Log with Jaya</span>

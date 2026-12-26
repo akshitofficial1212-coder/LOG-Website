@@ -11,7 +11,7 @@ export const LogWordmark: React.FC<{ className?: string }> = ({ className = '' }
     className={`inline-flex items-baseline font-storybook font-black tracking-tight leading-none select-none ${className}`}
   >
     LOG
-    <span className="text-sun-gold" aria-hidden="true">
+    <span className="text-[#B45309] dark:text-sun-gold" aria-hidden="true">
       .
     </span>
   </span>

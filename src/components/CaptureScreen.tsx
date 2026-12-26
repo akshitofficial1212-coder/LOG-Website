@@ -361,8 +361,8 @@ export const CaptureScreen: React.FC = () => {
                     <button
                       type="button"
                       onClick={engine.isRecordingVoiceMemory ? engine.stopVoiceMemoryRecording : () => void engine.startVoiceMemoryRecording()}
-                      className={`min-h-[36px] px-3 rounded-lg font-friendly text-xs font-semibold text-[#FFFDF8] inline-flex items-center gap-1.5 cursor-pointer ${
-                        engine.isRecordingVoiceMemory ? 'bg-coral-joy' : 'bg-meadow-green'
+                      className={`min-h-[36px] px-3 rounded-lg font-friendly text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                        engine.isRecordingVoiceMemory ? 'bg-coral-joy text-on-coral-joy' : 'bg-meadow-green text-on-meadow-green'
                       }`}
                     >
                       {engine.isRecordingVoiceMemory ? <Square className="w-3.5 h-3.5 fill-current" /> : <Mic className="w-3.5 h-3.5" />}
@@ -622,7 +622,7 @@ export const CaptureScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={finishUtteranceRecording}
-                    className="min-h-[28px] min-w-[44px] px-2.5 py-1 rounded-lg bg-coral-joy text-[#FFFDF8] font-friendly text-xs font-bold inline-flex items-center justify-center cursor-pointer"
+                    className="min-h-[28px] min-w-[44px] px-2.5 py-1 rounded-lg bg-coral-joy text-on-coral-joy font-friendly text-xs font-bold inline-flex items-center justify-center cursor-pointer"
                   >
                     Stop
                   </button>
@@ -632,7 +632,7 @@ export const CaptureScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={engine.interruptSpeaking}
-                  className="min-h-[28px] min-w-[64px] px-2.5 py-1 rounded-lg bg-meadow-green text-[#FFFDF8] font-friendly text-xs font-bold inline-flex items-center justify-center cursor-pointer shrink-0"
+                  className="min-h-[28px] min-w-[64px] px-2.5 py-1 rounded-lg bg-meadow-green text-on-meadow-green font-friendly text-xs font-bold inline-flex items-center justify-center cursor-pointer shrink-0"
                 >
                   Interrupt
                 </button>

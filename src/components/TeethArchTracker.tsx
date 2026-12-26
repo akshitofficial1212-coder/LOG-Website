@@ -111,7 +111,7 @@ export const TeethArchTracker: React.FC<TeethArchTrackerProps> = ({
                 onToggleTooth(pendingTooth.tooth.questId, pendingTooth.tooth.id, 'overridden');
                 setPendingTooth(null);
               }}
-              className="min-h-[44px] px-3.5 rounded-xl bg-coral-joy text-[#FFFDF8] font-friendly text-xs font-semibold cursor-pointer"
+              className="min-h-[44px] px-3.5 rounded-xl bg-coral-joy text-on-coral-joy font-friendly text-xs font-semibold cursor-pointer"
             >
               Log as Early Bloomer
             </button>

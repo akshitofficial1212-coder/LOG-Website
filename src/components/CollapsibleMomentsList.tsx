@@ -178,7 +178,7 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
           <button
             type="button"
             onClick={onRecordMoment}
-            className="min-h-[40px] px-4 rounded-xl bg-coral-joy text-[#FFFDF8] font-friendly text-xs font-bold inline-flex items-center justify-center gap-1.5 self-center hover:opacity-95 cursor-pointer"
+            className="min-h-[40px] px-4 rounded-xl bg-coral-joy text-on-coral-joy font-friendly text-xs font-bold inline-flex items-center justify-center gap-1.5 self-center hover:opacity-95 cursor-pointer"
           >
             <Mic className="w-3.5 h-3.5" />
             <span>Record a moment</span>
@@ -317,7 +317,7 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
                           setConfirmDeleteId(null);
                           void onRemoveEntry(entry.id);
                         }}
-                        className="min-h-[34px] px-2.5 rounded-lg bg-coral-joy text-[#FFFDF8] font-friendly text-xs font-bold cursor-pointer"
+                        className="min-h-[34px] px-2.5 rounded-lg bg-coral-joy text-on-coral-joy font-friendly text-xs font-bold cursor-pointer"
                       >
                         Confirm delete
                       </button>

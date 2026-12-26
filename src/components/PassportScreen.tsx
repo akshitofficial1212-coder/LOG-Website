@@ -630,6 +630,7 @@ export const PassportScreen: React.FC = () => {
         >
           <div
             className="bp-book-scene relative flex items-center justify-center"
+            data-hide-micro={effectiveScale < 0.58 ? 'true' : undefined}
             style={{
               width: `${SPREAD_W}px`,
               height: `${PAGE_H}px`,

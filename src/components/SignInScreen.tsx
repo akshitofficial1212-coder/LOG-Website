@@ -473,7 +473,7 @@ export const SignInScreen: React.FC = () => {
                 type="submit"
                 disabled={submitting}
                 style={{ animationDelay: '265ms' }}
-                className="animate-stagger-item group mt-1 min-h-[52px] w-full px-6 rounded-xl bg-coral-joy text-[#FFFDF8] font-friendly text-base font-bold inline-flex items-center justify-center gap-2 shadow-sm hover-lift hover:opacity-95 disabled:opacity-75 transition-opacity duration-150 cursor-pointer whitespace-nowrap"
+                className="animate-stagger-item group mt-1 min-h-[52px] w-full px-6 rounded-xl bg-coral-joy text-on-coral-joy font-friendly text-base font-bold inline-flex items-center justify-center gap-2 shadow-sm hover-lift hover:opacity-95 disabled:opacity-75 transition-opacity duration-150 cursor-pointer whitespace-nowrap"
               >
                 {submitting ? (
                   <>
