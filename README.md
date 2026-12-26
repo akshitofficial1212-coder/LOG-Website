@@ -21,18 +21,21 @@ Say it out loud — *"Hey Jaya, log that Aarav took his first step today at the 
 
 ## Sarvam is the pipeline, not a footnote
 
-Six models, one conversation, every step with a local fallback so a bad day at the API never loses a memory.
+Every major step runs on Sarvam, with local fallbacks where it makes sense so a bad day at the API never loses a memory.
 
-| Step | Model | Endpoint | If it fails |
+| Step | Model / Product | Endpoint / Script | If it fails |
 | --- | --- | --- | --- |
 | Voice note → finished text | Dictate `dictate-v1` | `POST /v2/dictate` | `saaras:v4`, then the browser transcript |
 | Which milestone is this | Sarvam Prism | `POST /v2/systemone` | the keyword matcher |
 | Find a memory by meaning | EmbeddingGemma 2 | `POST /v2/embeddings` | literal search |
 | Speak another language | Mayura | `POST /translate` | the words as spoken |
-| The agent, with 11 tools | Sarvam 105B | `POST /v1/chat/completions` | — |
+| The agent, with 11 tools | Sarvam 105B (Token Factory) | `POST /v2/chat/completions` | — |
 | Jaya's voice | Bulbul v3 | `POST /text-to-speech` | the device voice, labelled |
+| Read a card, PDF, or photo note | Document AI (Sarvam Vision) | `POST /api/sarvam/document-ai` | manual note |
+| Dub a recap video | Content Studio | `npm run dub` (`scripts/dub-recap.ts`) | — |
+| Weekly family email | Cowork | [`docs/COWORK_WEEKLY_LETTER.md`](docs/COWORK_WEEKLY_LETTER.md) | — |
 
-The API key never reaches the browser. `server.ts` is the only thing that talks to Sarvam: it validates, caps, rate-limits (90 calls a minute per IP), and answers with a real reason when something fails.
+Cowork never reads `IndexedDB` on its own — the parent exports a JSON summary from chat history and hands it over. The API key never reaches the browser. `server.ts` is the only thing that talks to Sarvam: it validates, caps, rate-limits (90 calls a minute per IP), and answers with a real reason when something fails.
 
 ## What stays on your phone
 
@@ -46,7 +49,7 @@ Node 20+, and a Sarvam API key.
 npm install
 cp .env.example .env        # add SARVAM_API_KEY
 npm run lint                # tsc --noEmit
-npm test                    # 15 logic checks + 25 server-route checks
+npm test                    # 26 agent + 40 logic + 32 server checks
 npm run dev                 # http://localhost:3000
 ```
 
@@ -55,7 +58,7 @@ Production: `npm run build && npm start`.
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `SARVAM_API_KEY` | — | required; one key covers every model |
-| `SARVAM_CHAT_ENDPOINT` | `/v1/chat/completions` | `/v2/chat/completions` is the OpenAI-compatible path |
+| `SARVAM_CHAT_ENDPOINT` | `/v2/chat/completions` | Token Factory OpenAI-compatible path (`/v1/chat/completions` still works) |
 | `SARVAM_CHAT_MODEL` | `sarvam-105b` | `sarvam-105b-conversations` is tuned for voice agents |
 | `API_ALLOWED_ORIGINS` | unset | origins allowed to call the proxy |
 
@@ -66,10 +69,10 @@ No key yet? The app still runs on the browser's speech APIs and local text parsi
 ## The five questions
 
 - **Does it work?** Yes, end to end: speak → transcript → tool call → draft → save → spoken reply → Quest Map → Passport. `npm test` drives the real Express app with a mocked Sarvam and walks a three-step tool loop. What I could not test here is a phone in my hand — the photo step needs one pick the first time, then the vault answers.
-- **Sarvam depth.** Six models do the work: speech in, finished text, the decision, the search, the translation, the agent and the voice. Take Sarvam out and there is no app — not a badge, the engine.
+- **Sarvam depth.** Sarvam powers the whole loop: speech in, finished text, milestone matching, semantic search, translation, Document AI reading, the Token Factory agent, Bulbul voice out, plus Content Studio dubbing and a Cowork weekly letter agent. Take Sarvam out and there is no app — not a badge, the engine.
 - **Usefulness.** It solves the thing that stops parents journaling: the moment happens when your hands are busy. Voice-first, eleven languages, no forms, and a passport you would actually show someone.
 - **Originality.** A voice-first child journal is not new. An agent that edits your draft through tools, and a guardrail that argues with you about the age of a milestone, is. That dialog — *"Mirror Buddy or Mirror Moment?"* — is the part nobody else has.
-- **Polish.** Type-checked, 40 automated checks, a production build under 500 kB, a build stamp on screen, every failure showing a plain reason instead of a shrug. `FIXES.md` records every bug found in review and what changed.
+- **Polish.** Type-checked, 98 automated checks, a production build under 500 kB, a build stamp on screen, every failure showing a plain reason instead of a shrug. `FIXES.md` records every bug found in review and what changed.
 
 ## Honest edges
 
