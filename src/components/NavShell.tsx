@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BookOpen, Compass, UserRound } from 'lucide-react';
+import { BookOpen, Compass, UserRound, Users } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
 import { formatChildAge } from '../lib/guardrails';
@@ -15,6 +15,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'quests', label: 'Quest Map', icon: Compass },
+  { id: 'family', label: 'Family', icon: Users },
   { id: 'passport', label: 'Passport', icon: BookOpen },
 ];
 
@@ -286,47 +287,49 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </button>
         </div>
 
-        {NAV_ITEMS.slice(1).map(({ id, label, icon: Icon }) => {
-          const active = screen === id;
-          const activePillClass =
-            theme === 'starry'
-              ? 'bg-[#FDE68A]/20 text-[#FDE68A] ring-1 ring-[#FDE68A]/45'
-              : theme === 'dark'
-                ? 'bg-[#6EE7B7]/16 text-[#A7F3D0] ring-1 ring-[#6EE7B7]/35'
-                : screen === 'capture'
-                  ? 'bg-[#FFF3DE] text-[#8C3712] shadow-xs'
-                  : screen === 'passport'
-                    ? 'bg-[#FBF3DA]/94 text-[#1D5434] shadow-xs'
-                    : 'bg-[#FAF1D4]/94 text-[#23471E] shadow-xs';
-          const inactiveClass =
-            theme === 'starry'
-              ? 'text-[#E2E8F0]/82 hover:text-[#FFFDF8]'
-              : theme === 'dark'
-                ? 'text-[#D6D3CB]/82 hover:text-[#FFFDF8]'
-                : screen === 'capture'
-                  ? 'text-ink-black/75 hover:text-ink-black'
-                  : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]';
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setScreen(id)}
-              aria-current={active ? 'page' : undefined}
-              className="w-full min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer"
-            >
-              <span
-                className={`px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
-                  active ? activePillClass : inactiveClass
-                }`}
+        <div className="flex items-center justify-end min-w-0">
+          {NAV_ITEMS.slice(1).map(({ id, label, icon: Icon }) => {
+            const active = screen === id;
+            const activePillClass =
+              theme === 'starry'
+                ? 'bg-[#FDE68A]/20 text-[#FDE68A] ring-1 ring-[#FDE68A]/45'
+                : theme === 'dark'
+                  ? 'bg-[#6EE7B7]/16 text-[#A7F3D0] ring-1 ring-[#6EE7B7]/35'
+                  : screen === 'capture'
+                    ? 'bg-[#FFF3DE] text-[#8C3712] shadow-xs'
+                    : screen === 'passport'
+                      ? 'bg-[#FBF3DA]/94 text-[#1D5434] shadow-xs'
+                      : 'bg-[#FAF1D4]/94 text-[#23471E] shadow-xs';
+            const inactiveClass =
+              theme === 'starry'
+                ? 'text-[#E2E8F0]/82 hover:text-[#FFFDF8]'
+                : theme === 'dark'
+                  ? 'text-[#D6D3CB]/82 hover:text-[#FFFDF8]'
+                  : screen === 'capture'
+                    ? 'text-ink-black/75 hover:text-ink-black'
+                    : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]';
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setScreen(id)}
+                aria-current={active ? 'page' : undefined}
+                className="flex-1 min-w-0 min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer"
               >
-                <Icon className="w-5 h-5" strokeWidth={active ? 2.5 : 2} />
-                <span className="font-friendly text-xs font-semibold leading-none whitespace-nowrap">
-                  {label}
+                <span
+                  className={`px-2 sm:px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
+                    active ? activePillClass : inactiveClass
+                  }`}
+                >
+                  <Icon className="w-5 h-5" strokeWidth={active ? 2.5 : 2} />
+                  <span className="font-friendly text-xs font-semibold leading-none whitespace-nowrap">
+                    {label}
+                  </span>
                 </span>
-              </span>
-            </button>
-          );
-        })}
+              </button>
+            );
+          })}
+        </div>
       </nav>
     </div>
   );

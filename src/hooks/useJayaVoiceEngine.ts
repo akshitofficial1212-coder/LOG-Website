@@ -1695,7 +1695,8 @@ export function useJayaVoiceEngine({
                 targetScreen === 'quests' ||
                 targetScreen === 'capture' ||
                 targetScreen === 'passport' ||
-                targetScreen === 'profile'
+                targetScreen === 'profile' ||
+                targetScreen === 'family'
               ) {
                 onNavigateRef.current(targetScreen);
                 didDiscardOrNavigate = true;

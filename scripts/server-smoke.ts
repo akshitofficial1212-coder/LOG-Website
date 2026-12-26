@@ -29,7 +29,7 @@ function headerRecord(init?: RequestInit): Record<string, string> {
 
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-  if (!url.startsWith('https://api.sarvam.ai')) {
+  if (!url.startsWith('https://api.sarvam.ai') && !url.startsWith('https://apps.sarvam.ai')) {
     return realFetch(input as RequestInfo, init);
   }
   let body = '';
@@ -111,6 +111,13 @@ async function main() {
         ],
         ['/api/sarvam/embeddings', { texts: ['hello'] }],
         ['/api/sarvam/translate', { input: 'hello', target_language_code: 'hi-IN' }],
+        [
+          '/api/sarvam/family-page',
+          { kind: 'weave', voices: [{ speaker: 'Amma', text: 'She clapped today.' }] },
+        ],
+        ['/api/sarvam/nudge', { reason: 'quiet', context: 'Child Aarav, 11 months' }],
+        ['/api/sarvam/weekly-letter', { childName: 'Aarav', entries: [] }],
+        ['/api/sarvam/voice-call', { phoneNumber: '+919876543210' }],
       ];
       for (const [path, body] of bodies) {
         const res = await post(path, body);
@@ -393,6 +400,355 @@ async function main() {
     const sent = JSON.parse(upstreamCalls[0].body);
     assert.equal(sent.model, 'mayura:v1');
     assert.equal(upstreamCalls[0].url, 'https://api.sarvam.ai/translate');
+  });
+
+  // ------------------------------------------------------------- Family Circle
+  await check('family-page: 400 when no voice has any words', async () => {
+    reset();
+    const res = await post('/api/sarvam/family-page', {
+      kind: 'weave',
+      question: 'What did Aarav do this week?',
+      voices: [{ speaker: 'Amma', text: '   ' }],
+    });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, 'NO_FAMILY_VOICES');
+    assert.equal(upstreamCalls.length, 0, 'an empty weave never reaches Sarvam');
+  });
+
+  await check('family-page: 400 on a thread with a missing memory', async () => {
+    const res = await post('/api/sarvam/family-page', { kind: 'thread', childText: 'mama' });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, 'MISSING_MEMORY');
+  });
+
+  await check('family-page: weave sends the question and every voice as data, and returns the page', async () => {
+    reset();
+    nextUpstream = () =>
+      json({
+        choices: [
+          {
+            message: {
+              content:
+                '```json\n{"title":"The fan clap","page":"Priya heard the clap first. Lakshmi held her hand."}\n```',
+            },
+          },
+        ],
+      });
+    const res = await post('/api/sarvam/family-page', {
+      kind: 'weave',
+      languageCode: 'ta-IN',
+      childName: 'Aarav',
+      question: 'What did Aarav do this week that you want to remember?',
+      voices: [
+        { speaker: 'Priya', relation: 'Amma', languageCode: 'en-IN', text: 'She clapped when the fan started.' },
+        { speaker: 'Lakshmi', relation: 'Ajji', languageCode: 'ta-IN', text: 'அவள் என் கையைப் பிடித்தாள்.' },
+      ],
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.title, 'The fan clap');
+    assert.ok(body.page.includes('Lakshmi'));
+    assert.equal(upstreamCalls.length, 1);
+    assert.equal(upstreamCalls[0].url, 'https://api.sarvam.ai/v2/chat/completions');
+    const sent = JSON.parse(upstreamCalls[0].body);
+    assert.equal(sent.model, 'sarvam-105b');
+    assert.equal(sent.tools, undefined, 'the family page never sends Jaya tools');
+    assert.equal(sent.messages[0].role, 'system');
+    const userMessage: string = sent.messages[1].content;
+    assert.ok(userMessage.includes('Tamil'), 'the reply language is named');
+    assert.ok(userMessage.includes('What did Aarav do this week'), 'the question is sent');
+    assert.ok(userMessage.includes('<<<DATA>>>') && userMessage.includes('<<<END_DATA>>>'));
+    assert.ok(userMessage.includes('Priya (Amma): She clapped when the fan started.'));
+    assert.ok(userMessage.includes('Lakshmi (Ajji): அவள் என் கையைப் பிடித்தாள்.'));
+    assert.ok(sent.messages[0].content.includes('same weight'), 'the equal-voice rule stays in the prompt');
+  });
+
+  await check('family-page: voices are capped at 8 and each voice is cut at 600 characters', async () => {
+    reset();
+    nextUpstream = () =>
+      json({ choices: [{ message: { content: '{"title":"T","page":"P"}' } }] });
+    const voices = Array.from({ length: 12 }, (_, i) => ({
+      speaker: `Speaker ${i}`,
+      text: i === 0 ? 'y'.repeat(2000) : `voice number ${i}`,
+    }));
+    const res = await post('/api/sarvam/family-page', { kind: 'weave', question: 'Q', voices });
+    assert.equal(res.status, 200);
+    const sent = JSON.parse(upstreamCalls[0].body);
+    const userMessage: string = sent.messages[1].content;
+    assert.ok(userMessage.includes('Speaker 7'));
+    assert.ok(!userMessage.includes('Speaker 8'), 'the ninth voice is dropped');
+    assert.ok(!userMessage.includes('y'.repeat(601)), 'a long voice is cut at 600 characters');
+  });
+
+  await check('family-page: thread returns one sentence for the two childhoods', async () => {
+    reset();
+    nextUpstream = () =>
+      json({ choices: [{ message: { content: '{"thread":"Both firsts began with ma."}' } }] });
+    const res = await post('/api/sarvam/family-page', {
+      kind: 'thread',
+      languageCode: 'en-IN',
+      childName: 'Aarav',
+      question: 'What was your first word?',
+      childText: 'mama',
+      childAgeLabel: 'about 12 months',
+      elderName: 'Lakshmi',
+      elderRelation: 'Ajji',
+      elderText: 'amma',
+      elderAgeLabel: 'about 12 months',
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).thread, 'Both firsts began with ma.');
+    const sent = JSON.parse(upstreamCalls[0].body);
+    assert.ok(sent.messages[0].content.includes('two childhoods'));
+    assert.ok(sent.messages[1].content.includes('Child Aarav, about 12 months: mama'));
+    assert.ok(sent.messages[1].content.includes('Lakshmi (Ajji), about 12 months: amma'));
+  });
+
+  await check('family-page: an empty model reply is a 502, an upstream failure is a coded error', async () => {
+    reset();
+    nextUpstream = () => json({ choices: [{ message: { content: '   ' } }] });
+    const empty = await post('/api/sarvam/family-page', {
+      kind: 'weave',
+      voices: [{ speaker: 'Amma', text: 'She clapped.' }],
+    });
+    assert.equal(empty.status, 502);
+    assert.equal((await empty.json()).error, 'SARVAM_FAMILY_PAGE_EMPTY');
+
+    reset();
+    nextUpstream = () => new Response('{"error":"upstream"}', { status: 500 });
+    const failed = await post('/api/sarvam/family-page', {
+      kind: 'weave',
+      voices: [{ speaker: 'Amma', text: 'She clapped.' }],
+    });
+    assert.equal(failed.status, 500);
+    assert.equal((await failed.json()).error, 'SARVAM_FAMILY_PAGE_ERROR');
+  });
+
+  // ------------------------------------------- Jaya's nudge (Token Factory model)
+  await check('nudge: 400 without context; a good call uses the cheap Token Factory model', async () => {
+    reset();
+    const bad = await post('/api/sarvam/nudge', { childName: 'Aarav' });
+    assert.equal(bad.status, 400);
+    assert.equal((await bad.json()).error, 'MISSING_NUDGE_CONTEXT');
+    assert.equal(upstreamCalls.length, 0);
+
+    reset();
+    nextUpstream = () =>
+      json({
+        choices: [
+          {
+            message: {
+              content: '{"title":"Aarav is in the first-word window","body":"Tell Jaya what he says this week."}',
+            },
+          },
+        ],
+      });
+    const res = await post('/api/sarvam/nudge', {
+      reason: 'milestone-window',
+      context: 'Child Aarav, about 11 months old. The milestone “First Word” is open now.',
+      childName: 'Aarav',
+      languageCode: 'en-IN',
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.title, 'Aarav is in the first-word window');
+    assert.equal(body.body, 'Tell Jaya what he says this week.');
+    const sent = JSON.parse(upstreamCalls[0].body);
+    assert.equal(sent.model, 'glm5.3-flash', 'the nudge runs on the cheapest Token Factory model');
+    assert.ok(sent.messages[0].content.includes('Never guilt'));
+    assert.ok(sent.messages[1].content.includes('<<<DATA>>>'));
+    assert.ok(sent.messages[1].content.includes('Child Aarav'));
+  });
+
+  await check('nudge: a reply that is not JSON is a 502 with a code', async () => {
+    reset();
+    nextUpstream = () => json({ choices: [{ message: { content: 'no json here' } }] });
+    const res = await post('/api/sarvam/nudge', { context: 'Child Aarav, 11 months' });
+    assert.equal(res.status, 502);
+    assert.equal((await res.json()).error, 'SARVAM_NUDGE_EMPTY');
+  });
+
+  // --------------------------------------------------------------- Sunday letter
+  await check('weekly-letter: sends this week’s moments as data and returns the letter', async () => {
+    reset();
+    nextUpstream = () =>
+      json({
+        choices: [
+          {
+            message: {
+              content: '{"subject":"Aarav’s week","letter":"Aarav clapped on Monday. He said papa on Wednesday."}',
+            },
+          },
+        ],
+      });
+    const res = await post('/api/sarvam/weekly-letter', {
+      childName: 'Aarav',
+      ageLabel: '12 months',
+      weekRange: '21 Dec – 27 Dec',
+      languageCode: 'en-IN',
+      entries: [
+        { date: '22 Dec', text: 'Aarav clapped for the first time.' },
+        { date: '24 Dec', text: 'He said papa at the door.' },
+      ],
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.subject, 'Aarav’s week');
+    assert.ok(body.letter.includes('clapped'));
+    const sent = JSON.parse(upstreamCalls[0].body);
+    assert.equal(sent.model, 'sarvam-105b');
+    assert.ok(sent.messages[0].content.includes('120 to 180 words'));
+    assert.ok(sent.messages[1].content.includes('Moments saved this week: 2'));
+    assert.ok(sent.messages[1].content.includes('22 Dec: Aarav clapped for the first time.'));
+    assert.ok(sent.messages[1].content.includes('<<<END_DATA>>>'));
+  });
+
+  await check('weekly-letter: an empty week is written honestly and moments cap at 12', async () => {
+    reset();
+    nextUpstream = () =>
+      json({ choices: [{ message: { content: '{"subject":"A quiet week","letter":"A quiet week for Aarav."}' } }] });
+    const res = await post('/api/sarvam/weekly-letter', {
+      childName: 'Aarav',
+      weekRange: '21 Dec – 27 Dec',
+      entries: [],
+    });
+    assert.equal(res.status, 200);
+    const sent = JSON.parse(upstreamCalls[0].body);
+    assert.ok(sent.messages[1].content.includes('(no moments were saved this week)'));
+
+    reset();
+    nextUpstream = () =>
+      json({ choices: [{ message: { content: '{"subject":"S","letter":"L"}' } }] });
+    const entries = Array.from({ length: 20 }, (_, i) => ({ date: '22 Dec', text: `moment ${i}` }));
+    const capped = await post('/api/sarvam/weekly-letter', { childName: 'Aarav', entries });
+    assert.equal(capped.status, 200);
+    const sent2 = JSON.parse(upstreamCalls[0].body);
+    assert.ok(sent2.messages[1].content.includes('moment 11'));
+    assert.ok(!sent2.messages[1].content.includes('moment 12'));
+  });
+
+  // ------------------------------------------------------- Voice Agents (Jaya calls)
+  await check('voice-call: 503 with the exact missing variables when Voice Agents is not configured', async () => {
+    reset();
+    const saved = {
+      org: process.env.SARVAM_ORG_ID,
+      ws: process.env.SARVAM_WORKSPACE_ID,
+      app: process.env.SARVAM_VOICE_APP_ID,
+      conn: process.env.SARVAM_VOICE_CONNECTION_ID,
+      phone: process.env.SARVAM_VOICE_AGENT_NUMBER,
+    };
+    delete process.env.SARVAM_ORG_ID;
+    delete process.env.SARVAM_WORKSPACE_ID;
+    delete process.env.SARVAM_VOICE_APP_ID;
+    delete process.env.SARVAM_VOICE_CONNECTION_ID;
+    delete process.env.SARVAM_VOICE_AGENT_NUMBER;
+    try {
+      const res = await post('/api/sarvam/voice-call', { phoneNumber: '+919876543210' });
+      assert.equal(res.status, 503);
+      const body = await res.json();
+      assert.equal(body.error, 'VOICE_AGENT_NOT_CONFIGURED');
+      assert.deepEqual(body.missing, [
+        'SARVAM_ORG_ID',
+        'SARVAM_WORKSPACE_ID',
+        'SARVAM_VOICE_APP_ID',
+        'SARVAM_VOICE_CONNECTION_ID',
+        'SARVAM_VOICE_AGENT_NUMBER',
+      ]);
+      assert.equal(upstreamCalls.length, 0);
+    } finally {
+      if (saved.org) process.env.SARVAM_ORG_ID = saved.org;
+      if (saved.ws) process.env.SARVAM_WORKSPACE_ID = saved.ws;
+      if (saved.app) process.env.SARVAM_VOICE_APP_ID = saved.app;
+      if (saved.conn) process.env.SARVAM_VOICE_CONNECTION_ID = saved.conn;
+      if (saved.phone) process.env.SARVAM_VOICE_AGENT_NUMBER = saved.phone;
+    }
+  });
+
+  await check('voice-call: 400 on a bad number; a good one places the outbound call', async () => {
+    process.env.SARVAM_ORG_ID = 'org-1';
+    process.env.SARVAM_WORKSPACE_ID = 'ws-1';
+    process.env.SARVAM_VOICE_APP_ID = 'jaya-family';
+    process.env.SARVAM_VOICE_APP_VERSION = '2';
+    process.env.SARVAM_VOICE_CONNECTION_ID = 'conn-1';
+    process.env.SARVAM_VOICE_AGENT_NUMBER = '+918040000000';
+    try {
+      reset();
+      const bad = await post('/api/sarvam/voice-call', { phoneNumber: '12345' });
+      assert.equal(bad.status, 400);
+      assert.equal((await bad.json()).error, 'INVALID_PHONE_NUMBER');
+
+      reset();
+      nextUpstream = () => json({ attempt_id: 'attempt-9' });
+      const res = await post('/api/sarvam/voice-call', { phoneNumber: '+91 98765 43210' });
+      assert.equal(res.status, 200);
+      assert.equal((await res.json()).attemptId, 'attempt-9');
+      assert.equal(
+        upstreamCalls[0].url,
+        'https://apps.sarvam.ai/api/outbounds/v1/orgs/org-1/workspaces/ws-1/outbounds',
+      );
+      assert.equal(upstreamCalls[0].headers['x-api-key'], KEY);
+      const sent = JSON.parse(upstreamCalls[0].body);
+      assert.equal(sent.user_config.user_phone_number, '+919876543210');
+      assert.equal(sent.app_config.app_id, 'jaya-family');
+      assert.equal(sent.app_config.app_version, 2);
+      assert.equal(sent.app_config.connection_config.connection_id, 'conn-1');
+      assert.equal(sent.app_config.connection_config.agent_phone_number, '+918040000000');
+
+      reset();
+      nextUpstream = () => new Response('{"detail":"bad"}', { status: 422 });
+      const failed = await post('/api/sarvam/voice-call', { phoneNumber: '+919876543210' });
+      assert.equal(failed.status, 422);
+      assert.equal((await failed.json()).error, 'SARVAM_VOICE_CALL_ERROR');
+    } finally {
+      delete process.env.SARVAM_ORG_ID;
+      delete process.env.SARVAM_WORKSPACE_ID;
+      delete process.env.SARVAM_VOICE_APP_ID;
+      delete process.env.SARVAM_VOICE_APP_VERSION;
+      delete process.env.SARVAM_VOICE_CONNECTION_ID;
+      delete process.env.SARVAM_VOICE_AGENT_NUMBER;
+    }
+  });
+
+  // ------------------------------------------------------------ Token Factory models
+  await check('models: proxies the Token Factory list, without a key, and caches it', async () => {
+    reset();
+    nextUpstream = () =>
+      json({ data: [{ id: 'glm5.3-flash', name: 'GLM-5.3 Flash' }, { id: 'gemma4' }] });
+    const res = await realFetch(`${base}/api/sarvam/models`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.deepEqual(body.models, [
+      { id: 'glm5.3-flash', name: 'GLM-5.3 Flash' },
+      { id: 'gemma4', name: 'gemma4' },
+    ]);
+    assert.equal(upstreamCalls[0].url, 'https://api.sarvam.ai/v2/models');
+    assert.equal(upstreamCalls[0].headers['api-subscription-key'], undefined);
+
+    const again = await realFetch(`${base}/api/sarvam/models`);
+    assert.equal(again.status, 200);
+    assert.equal(upstreamCalls.length, 1, 'the second read comes from the cache');
+  });
+
+  await check('family-page: a Token Factory model can be chosen; an unknown one falls back to 105B', async () => {
+    reset();
+    nextUpstream = () => json({ choices: [{ message: { content: '{"title":"T","page":"P"}' } }] });
+    const chosen = await post('/api/sarvam/family-page', {
+      kind: 'weave',
+      voices: [{ speaker: 'Amma', text: 'She clapped.' }],
+      model: 'gemma4',
+    });
+    assert.equal(chosen.status, 200);
+    assert.equal(JSON.parse(upstreamCalls[0].body).model, 'gemma4');
+
+    reset();
+    nextUpstream = () => json({ choices: [{ message: { content: '{"title":"T","page":"P"}' } }] });
+    const unknown = await post('/api/sarvam/family-page', {
+      kind: 'weave',
+      voices: [{ speaker: 'Amma', text: 'She clapped.' }],
+      model: 'gpt-9-ultra',
+    });
+    assert.equal(unknown.status, 200);
+    assert.equal(JSON.parse(upstreamCalls[0].body).model, 'sarvam-105b');
   });
 
   await check('document-ai: parse job is submitted, polled, and its text returned', async () => {

@@ -1005,6 +1005,259 @@ export async function decideWithSarvam(
   }
 }
 
+// ------------------------------------------------------------- Family Circle
+
+export interface FamilyPageVoiceWire {
+  speaker: string;
+  relation: string;
+  languageCode: string;
+  text: string;
+}
+
+export interface FamilyWeaveRequest {
+  kind: 'weave';
+  languageCode: string;
+  childName: string;
+  question: string;
+  voices: FamilyPageVoiceWire[];
+  /** Token Factory: which model weaves the page. Defaults to Sarvam 105B. */
+  model?: string;
+}
+
+export interface FamilyThreadRequest {
+  kind: 'thread';
+  languageCode: string;
+  childName: string;
+  question: string;
+  childText: string;
+  childAgeLabel: string;
+  elderName: string;
+  elderRelation: string;
+  elderText: string;
+  elderAgeLabel: string;
+}
+
+export type FamilyWeaveResult =
+  | { ok: true; title: string; page: string }
+  | { ok: false; error?: SarvamErrorEntry };
+
+export type FamilyThreadResult = { ok: true; thread: string } | { ok: false; error?: SarvamErrorEntry };
+
+async function postFamilyPage<T>(
+  body: FamilyWeaveRequest | FamilyThreadRequest,
+  signal?: AbortSignal,
+): Promise<{ ok: true; data: T } | { ok: false; error?: SarvamErrorEntry }> {
+  const linked = linkAbort(signal, 25000);
+  try {
+    const res = await fetch('/api/sarvam/family-page', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: linked.signal,
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      const error = reportSarvamError('family', res.status, 'SARVAM_FAMILY_PAGE_ERROR', detail, {
+        optional: true,
+      });
+      return { ok: false, error };
+    }
+    return { ok: true, data: (await res.json()) as T };
+  } catch {
+    if (!signal?.aborted) {
+      const error = reportSarvamError('family', null, 'SARVAM_FAMILY_PAGE_UNREACHABLE', '', { optional: true });
+      return { ok: false, error };
+    }
+    return { ok: false };
+  } finally {
+    linked.done();
+  }
+}
+
+/** Family Page: one question, every voice, one page woven by Sarvam. */
+export async function weaveFamilyPageWithSarvam(
+  request: FamilyWeaveRequest,
+  signal?: AbortSignal,
+): Promise<FamilyWeaveResult> {
+  const result = await postFamilyPage<{ title?: string; page?: string }>(request, signal);
+  if (!result.ok) return { ok: false, error: result.error };
+  const page = typeof result.data.page === 'string' ? result.data.page.trim() : '';
+  if (!page) return { ok: false };
+  const title = typeof result.data.title === 'string' ? result.data.title.trim() : '';
+  return { ok: true, title, page };
+}
+
+/** Then & Now: one sentence that joins the child's moment and the elder's memory. */
+export async function writeFamilyThreadWithSarvam(
+  request: FamilyThreadRequest,
+  signal?: AbortSignal,
+): Promise<FamilyThreadResult> {
+  const result = await postFamilyPage<{ thread?: string }>(request, signal);
+  if (!result.ok) return { ok: false, error: result.error };
+  const thread = typeof result.data.thread === 'string' ? result.data.thread.trim() : '';
+  if (!thread) return { ok: false };
+  return { ok: true, thread };
+}
+
+// ------------------------------------------------------ Jaya's nudge + letter
+
+async function postSarvamJson<T>(
+  path: string,
+  body: unknown,
+  scope: 'family' | 'nudge' | 'letter' | 'voice',
+  errorCode: string,
+  signal?: AbortSignal,
+  timeoutMs = 25000,
+): Promise<{ ok: true; data: T } | { ok: false; error?: SarvamErrorEntry }> {
+  const linked = linkAbort(signal, timeoutMs);
+  try {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: linked.signal,
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      const error = reportSarvamError(scope, res.status, errorCode, detail, { optional: true });
+      return { ok: false, error };
+    }
+    return { ok: true, data: (await res.json()) as T };
+  } catch {
+    if (!signal?.aborted) {
+      const error = reportSarvamError(scope, null, `${errorCode}_UNREACHABLE`, '', { optional: true });
+      return { ok: false, error };
+    }
+    return { ok: false };
+  } finally {
+    linked.done();
+  }
+}
+
+export interface NudgeRequest {
+  reason: string;
+  context: string;
+  childName: string;
+  languageCode: string;
+}
+
+export type NudgeResult = { ok: true; title: string; body: string } | { ok: false; error?: SarvamErrorEntry };
+
+/** Token Factory writes the one-line nudge; the caller keeps the local copy as fallback. */
+export async function writeNudgeWithSarvam(request: NudgeRequest, signal?: AbortSignal): Promise<NudgeResult> {
+  const result = await postSarvamJson<{ title?: string; body?: string }>(
+    '/api/sarvam/nudge',
+    request,
+    'nudge',
+    'SARVAM_NUDGE_ERROR',
+    signal,
+    15000,
+  );
+  if (!result.ok) return { ok: false, error: result.error };
+  const title = typeof result.data.title === 'string' ? result.data.title.trim() : '';
+  const body = typeof result.data.body === 'string' ? result.data.body.trim() : '';
+  if (!title || !body) return { ok: false };
+  return { ok: true, title, body };
+}
+
+export interface WeeklyLetterRequest {
+  childName: string;
+  ageLabel: string;
+  weekRange: string;
+  entries: Array<{ date: string; text: string }>;
+  languageCode: string;
+}
+
+export type WeeklyLetterResult =
+  | { ok: true; subject: string; letter: string }
+  | { ok: false; error?: SarvamErrorEntry };
+
+/** The Sunday letter, written by Sarvam 105B from this week's memories. */
+export async function writeWeeklyLetterWithSarvam(
+  request: WeeklyLetterRequest,
+  signal?: AbortSignal,
+): Promise<WeeklyLetterResult> {
+  const result = await postSarvamJson<{ subject?: string; letter?: string }>(
+    '/api/sarvam/weekly-letter',
+    request,
+    'letter',
+    'SARVAM_LETTER_ERROR',
+    signal,
+  );
+  if (!result.ok) return { ok: false, error: result.error };
+  const letter = typeof result.data.letter === 'string' ? result.data.letter.trim() : '';
+  if (!letter) return { ok: false };
+  const subject = typeof result.data.subject === 'string' ? result.data.subject.trim() : '';
+  return { ok: true, subject, letter };
+}
+
+export interface VoiceCallRequest {
+  phoneNumber: string;
+  contextNote?: string;
+}
+
+export type VoiceCallResult =
+  | { ok: true; attemptId: string }
+  | { ok: false; code: string; error?: SarvamErrorEntry };
+
+/**
+ * Voice Agents: Jaya rings a family member with this week's question.
+ * The server holds the org / workspace / agent ids; the browser only sends a number.
+ */
+export async function startVoiceCallWithSarvam(
+  request: VoiceCallRequest,
+  signal?: AbortSignal,
+): Promise<VoiceCallResult> {
+  const linked = linkAbort(signal, 15000);
+  try {
+    const res = await fetch('/api/sarvam/voice-call', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal: linked.signal,
+    });
+    const data = (await res.json().catch(() => ({}))) as { attemptId?: string; error?: string };
+    if (!res.ok) {
+      const code = typeof data.error === 'string' ? data.error : 'SARVAM_VOICE_CALL_ERROR';
+      const error = reportSarvamError('voice', res.status, code, '', { optional: true });
+      return { ok: false, code, error };
+    }
+    if (!data.attemptId) return { ok: false, code: 'VOICE_CALL_NO_ATTEMPT' };
+    return { ok: true, attemptId: data.attemptId };
+  } catch {
+    if (!signal?.aborted) {
+      const error = reportSarvamError('voice', null, 'SARVAM_VOICE_CALL_UNREACHABLE', '', { optional: true });
+      return { ok: false, code: 'SARVAM_VOICE_CALL_UNREACHABLE', error };
+    }
+    return { ok: false, code: 'aborted' };
+  } finally {
+    linked.done();
+  }
+}
+
+export interface TokenFactoryModel {
+  id: string;
+  name: string;
+}
+
+/** GET /api/sarvam/models — the Token Factory model list (id + name), or null. */
+export async function listTokenFactoryModels(signal?: AbortSignal): Promise<TokenFactoryModel[] | null> {
+  const linked = linkAbort(signal, 8000);
+  try {
+    const res = await fetch('/api/sarvam/models', { signal: linked.signal });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { models?: unknown };
+    if (!Array.isArray(data.models)) return null;
+    return data.models
+      .filter((m): m is { id: string; name?: string } => Boolean(m) && typeof (m as { id?: unknown }).id === 'string')
+      .map((m) => ({ id: m.id, name: typeof m.name === 'string' && m.name ? m.name : m.id }));
+  } catch {
+    return null;
+  } finally {
+    linked.done();
+  }
+}
+
 /** EmbeddingGemma 2 vectors, or null when unavailable. */
 export async function embedTextsWithSarvam(
   texts: string[],

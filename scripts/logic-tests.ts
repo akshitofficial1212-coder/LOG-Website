@@ -63,6 +63,57 @@ import { resolveGalleryPermission, shouldSyncFolderToVault } from '../src/lib/ga
 import { getDocumentScanErrorCopy, getDubErrorCopy } from '../src/lib/sarvam';
 import { SUPPORTED_LANGUAGES } from '../src/types/log';
 import type { FamilyProfile, JournalEntry, MilestoneProgress } from '../src/types/log';
+import {
+  ageBandForMonths,
+  cleanVoiceText,
+  fillQuestion,
+  formatWeekRange,
+  getWeekKey,
+  localThread,
+  localWeave,
+  parseFamilyPageJson,
+  parseThreadJson,
+  pickElderQuestion,
+  pickWeeklyQuestion,
+  toVoicePayload,
+  upsertVoice,
+  voicesForWeek,
+  type FamilyVoice,
+} from '../src/lib/familyCircle';
+import {
+  addFamilyMember,
+  addFamilyPage,
+  addFamilyVoice,
+  addThenNowPage,
+  JAYA_PENS,
+  loadFamilyMembers,
+  loadFamilyPages,
+  loadFamilyVoices,
+  loadJayaPen,
+  loadThenNowPages,
+  latestFamilyPageForWeek,
+  removeFamilyVoice,
+  saveJayaPen,
+} from '../src/lib/familyCircleStore';
+import { FAMILY_QUESTIONS, THEN_NOW_QUESTIONS } from '../src/data/familyQuestions';
+import {
+  buildNudgeRequest,
+  daysSince,
+  isQuietHour,
+  localDateKey,
+  milestoneInWindow,
+  nudgeAllowedToday,
+  pickNudgeCandidate,
+  saveLastNudge,
+  type NudgeInput,
+} from '../src/lib/nudges';
+import {
+  buildWeeklyLetterEntries,
+  entriesForWeek,
+  localWeeklyLetter,
+  parseWeeklyLetterJson,
+} from '../src/lib/weeklyLetter';
+import { notificationState, showNudgeNotification } from '../src/lib/notifications';
 
 let passed = 0;
 const failures: string[] = [];
@@ -711,6 +762,366 @@ check('VAD: voice band sums 300-3400 Hz, floor tracks room noise, single loud fr
     silenceMs: 1200,
   });
   assert.equal(silenceEnd.event, 'silence_end');
+});
+
+// ------------------------------------------------------------ Family Circle
+check('family: week key is the ISO week of the local date', () => {
+  assert.equal(getWeekKey('2026-12-26T10:00:00+05:30'), '2026-W52');
+  assert.equal(getWeekKey('2025-12-29T09:00:00+05:30'), '2026-W01');
+  assert.equal(getWeekKey('not a date'), '');
+});
+
+check('family: week range reads Monday to Sunday', () => {
+  const range = formatWeekRange('2026-W52');
+  assert.ok(range.includes('21 Dec'), `expected 21 Dec in ${range}`);
+  assert.ok(range.includes('27 Dec'), `expected 27 Dec in ${range}`);
+  assert.equal(formatWeekRange('nope'), '');
+});
+
+check('family: the weekly question is fixed for the week and moves on', () => {
+  const a = pickWeeklyQuestion('2026-W52', 12);
+  const b = pickWeeklyQuestion('2026-W52', 12);
+  assert.equal(a.id, b.id);
+  const seen = new Set<string>();
+  for (let w = 1; w <= 12; w += 1) {
+    seen.add(pickWeeklyQuestion(`2026-W${String(w).padStart(2, '0')}`, 12).id);
+  }
+  assert.ok(seen.size >= 3, `expected the question to rotate, saw ${seen.size}`);
+});
+
+check('family: every age band has enough questions and none leak the placeholder', () => {
+  for (const band of ['0-6m', '6-24m', '2-6y', '6y+'] as const) {
+    const pool = FAMILY_QUESTIONS.filter((q) => q.bands.includes(band));
+    assert.ok(pool.length >= 3, `${band} has only ${pool.length} questions`);
+  }
+  for (const q of FAMILY_QUESTIONS) {
+    const filled = fillQuestion(q.text, 'Aarav');
+    assert.ok(!filled.includes('{child}'), `${q.id} left a placeholder`);
+    assert.ok(filled.includes('Aarav'), `${q.id} dropped the child name`);
+  }
+  assert.ok(fillQuestion(FAMILY_QUESTIONS[0].text, ' ').includes('your little one'));
+});
+
+check('family: age band boundaries', () => {
+  assert.equal(ageBandForMonths(null), null);
+  assert.equal(ageBandForMonths(0), '0-6m');
+  assert.equal(ageBandForMonths(5.9), '0-6m');
+  assert.equal(ageBandForMonths(6), '6-24m');
+  assert.equal(ageBandForMonths(23.9), '6-24m');
+  assert.equal(ageBandForMonths(24), '2-6y');
+  assert.equal(ageBandForMonths(71.9), '2-6y');
+  assert.equal(ageBandForMonths(72), '6y+');
+});
+
+const sampleVoices: FamilyVoice[] = [
+  {
+    id: 'v1',
+    questionId: 'fq-remember',
+    weekKey: '2026-W52',
+    speakerId: 'member-mother',
+    speakerName: 'Priya',
+    relation: 'Amma',
+    text: 'She clapped for the first time when the fan started.',
+    languageCode: 'en-IN',
+    createdAt: '2026-12-22T10:00:00.000Z',
+  },
+  {
+    id: 'v2',
+    questionId: 'fq-remember',
+    weekKey: '2026-W52',
+    speakerId: 'member-ajji',
+    speakerName: 'Lakshmi',
+    relation: 'Ajji',
+    text: 'அவள் இன்று காலையில் என் கையைப் பிடித்து நடந்தாள்.',
+    languageCode: 'ta-IN',
+    createdAt: '2026-12-22T10:05:00.000Z',
+  },
+  {
+    id: 'v3',
+    questionId: 'fq-remember',
+    weekKey: '2026-W51',
+    speakerId: 'member-mother',
+    speakerName: 'Priya',
+    relation: 'Amma',
+    text: 'Last week only.',
+    languageCode: 'en-IN',
+    createdAt: '2026-12-15T10:00:00.000Z',
+  },
+];
+
+check('family: only this week’s voices belong to this week’s page', () => {
+  const forWeek = voicesForWeek(sampleVoices, '2026-W52', 'fq-remember');
+  assert.equal(forWeek.length, 2);
+  assert.ok(forWeek.every((v) => v.weekKey === '2026-W52'));
+});
+
+check('family: one voice per speaker per week — a second answer replaces the first', () => {
+  const next: FamilyVoice = { ...sampleVoices[0], id: 'v1b', text: 'A newer answer.' };
+  const merged = upsertVoice(sampleVoices, next);
+  assert.equal(merged.filter((v) => v.speakerId === 'member-mother' && v.weekKey === '2026-W52').length, 1);
+  assert.equal(merged.find((v) => v.id === 'v1b')?.text, 'A newer answer.');
+  assert.equal(merged.filter((v) => v.weekKey === '2026-W51').length, 1, 'other weeks stay untouched');
+});
+
+check('family: local weave keeps every voice, in the order they spoke', () => {
+  const weave = localWeave(sampleVoices.slice(0, 2));
+  assert.ok(weave.page.includes('Priya: “She clapped'));
+  assert.ok(weave.page.includes('Lakshmi: “அவள் இன்று'));
+  assert.ok(weave.page.indexOf('Priya') < weave.page.indexOf('Lakshmi'));
+  assert.ok(weave.title.length > 0);
+  assert.equal(localWeave([]).page, '');
+});
+
+check('family: the payload sent to the server is capped and cleaned', () => {
+  const many: FamilyVoice[] = Array.from({ length: 12 }, (_, i) => ({
+    ...sampleVoices[0],
+    id: `m${i}`,
+    speakerId: `s${i}`,
+    speakerName: `Speaker ${i}`,
+    text: 'x'.repeat(2000),
+  }));
+  const payload = toVoicePayload(many);
+  assert.equal(payload.length, 8);
+  assert.equal(payload[0].text.length, 600);
+  assert.equal(cleanVoiceText('  a \n\n  b  '), 'a b');
+});
+
+check('family: parseFamilyPageJson reads JSON, fenced JSON and plain prose', () => {
+  const json = parseFamilyPageJson('{"title":"The fan clap","page":"Priya heard it first."}');
+  assert.deepEqual(json, { title: 'The fan clap', page: 'Priya heard it first.' });
+
+  const fenced = parseFamilyPageJson('```json\n{"title":"T","page":"P"}\n```');
+  assert.deepEqual(fenced, { title: 'T', page: 'P' });
+
+  const prose = parseFamilyPageJson('Priya heard it first, and Lakshmi held her hand.');
+  assert.equal(prose?.title, '');
+  assert.ok(prose?.page.includes('Lakshmi'));
+
+  assert.equal(parseFamilyPageJson('   '), null);
+});
+
+check('family: parseThreadJson reads a JSON thread and a bare sentence', () => {
+  assert.equal(parseThreadJson('{"thread":"Both firsts began with ma."}'), 'Both firsts began with ma.');
+  assert.equal(parseThreadJson('“Two first words, one family.”'), 'Two first words, one family.');
+  assert.equal(parseThreadJson(''), null);
+});
+
+check('family: the local thread names both childhoods and stays one sentence', () => {
+  const line = localThread('Aarav', 'about 12 months', 'Lakshmi', 'about 12 months');
+  assert.ok(line.includes('Aarav') && line.includes('Lakshmi'));
+  assert.ok(line.includes('about 12 months'));
+  assert.equal(line.split('.').filter((s) => s.trim()).length, 1);
+  assert.ok(!line.includes('?'));
+});
+
+check('family: Then & Now anchors on the child’s milestone', () => {
+  assert.equal(pickElderQuestion('2026-W52', 'q-3-2').id, 'tn-first-word');
+  assert.equal(pickElderQuestion('2026-W52', 'q-3-3').id, 'tn-first-steps');
+  const fallback = pickElderQuestion('2026-W52', undefined);
+  assert.ok(THEN_NOW_QUESTIONS.some((q) => q.id === fallback.id));
+  assert.ok(THEN_NOW_QUESTIONS.every((q) => q.text.trim().length > 10));
+});
+
+check('family: store round-trip — members, voices, pages and pairs persist locally', () => {
+  localStorageStub.clear();
+  const members = loadFamilyMembers(profile);
+  assert.equal(members.length, 1);
+  assert.equal(members[0].name, 'Priya');
+  assert.equal(members[0].relation, 'Amma');
+
+  addFamilyMember(
+    { id: 'member-ajji', name: 'Lakshmi', relation: 'Ajji', languageCode: 'ta-IN' },
+    loadFamilyMembers(profile),
+  );
+  assert.equal(loadFamilyMembers(profile).length, 2);
+  assert.ok(loadFamilyMembers(profile).some((m) => m.name === 'Lakshmi'));
+
+  addFamilyVoice(sampleVoices[0]);
+  addFamilyVoice(sampleVoices[1]);
+  assert.equal(loadFamilyVoices().length, 2);
+  removeFamilyVoice('v2');
+  assert.equal(loadFamilyVoices().length, 1);
+
+  addFamilyPage({
+    id: 'page-1',
+    questionId: 'fq-remember',
+    weekKey: '2026-W52',
+    title: 'The fan clap',
+    page: 'Priya: “She clapped.”',
+    voiceIds: ['v1'],
+    createdAt: '2026-12-22T11:00:00.000Z',
+    source: 'ai',
+  });
+  assert.equal(loadFamilyPages().length, 1);
+  assert.equal(latestFamilyPageForWeek('2026-W52', 'fq-remember')?.title, 'The fan clap');
+  assert.equal(latestFamilyPageForWeek('2026-W52', 'fq-laugh'), null);
+
+  addThenNowPage({
+    id: 'tn-1',
+    questionId: 'tn-first-word',
+    question: 'What was your first word?',
+    childText: 'mama',
+    childAgeLabel: 'about 12 months',
+    elderName: 'Lakshmi',
+    elderRelation: 'Ajji',
+    elderText: 'amma',
+    elderAgeLabel: 'about 12 months',
+    thread: 'Both first words began with ma.',
+    createdAt: '2026-12-22T11:05:00.000Z',
+    source: 'ai',
+  });
+  assert.equal(loadThenNowPages().length, 1);
+  localStorageStub.clear();
+});
+
+// ------------------------------------------------------- Jaya's nudge (Token Factory)
+check('nudge: date key is local and daysSince counts whole days', () => {
+  assert.equal(localDateKey('2026-12-26T10:00:00+05:30'), '2026-12-26');
+  assert.equal(daysSince('2026-12-20T00:00:00', '2026-12-26'), 6);
+  assert.equal(daysSince('2026-12-26T00:00:00', '2026-12-26'), 0);
+});
+
+check('nudge: quiet hours are 21:00 to 08:00', () => {
+  assert.equal(isQuietHour(new Date(2026, 11, 26, 22, 0)), true);
+  assert.equal(isQuietHour(new Date(2026, 11, 26, 7, 59)), true);
+  assert.equal(isQuietHour(new Date(2026, 11, 26, 8, 0)), false);
+  assert.equal(isQuietHour(new Date(2026, 11, 26, 20, 59)), false);
+});
+
+const allDone: Record<string, MilestoneProgress> = Object.fromEntries(
+  MILESTONE_CATALOG.map((m) => [
+    m.id,
+    {
+      questId: m.id,
+      achievedAt: '2026-01-01T00:00:00.000Z',
+      ageAtAchievementMonths: 1,
+      status: 'verified' as const,
+      completedSideQuestIds: [],
+      loggedToothIds: [],
+      isCompleted: true,
+    },
+  ]),
+);
+
+function nudgeInput(extra: Partial<NudgeInput> = {}): NudgeInput {
+  return {
+    childName: 'Aarav',
+    ageMonths: 36,
+    todayKey: '2026-12-26',
+    weekKey: '2026-W52',
+    voicesThisWeek: 1,
+    hasPageThisWeek: true,
+    lastEntryAt: '2026-12-24T10:00:00.000Z',
+    progressMap: allDone,
+    hasThenNow: true,
+    ...extra,
+  };
+}
+
+check('nudge: an open milestone window is the first nudge', () => {
+  const due = milestoneInWindow(3.5, {});
+  assert.equal(due?.id, 'q-2-1');
+  assert.equal(milestoneInWindow(36, allDone), null);
+  const candidate = pickNudgeCandidate(nudgeInput({ ageMonths: 3.5, progressMap: {} }));
+  assert.equal(candidate?.reason, 'milestone-window');
+  assert.ok(candidate?.title.includes('Cooing'));
+  assert.ok(candidate?.context.includes('Cooing'));
+});
+
+check('nudge: the unanswered weekly question comes next', () => {
+  const candidate = pickNudgeCandidate(nudgeInput({ voicesThisWeek: 0 }));
+  assert.equal(candidate?.reason, 'weekly-question');
+  assert.ok(candidate?.body.includes('Aarav'));
+  assert.equal(buildNudgeRequest(candidate!, 'Aarav', 'en-IN').reason, 'weekly-question');
+});
+
+check('nudge: voices in but no page, a quiet week, then Then & Now', () => {
+  assert.equal(
+    pickNudgeCandidate(nudgeInput({ voicesThisWeek: 2, hasPageThisWeek: false }))?.reason,
+    'family-page',
+  );
+  assert.equal(
+    pickNudgeCandidate(nudgeInput({ lastEntryAt: '2026-12-20T10:00:00.000Z' }))?.reason,
+    'quiet',
+  );
+  assert.equal(pickNudgeCandidate(nudgeInput({ hasThenNow: false }))?.reason, 'then-now');
+  assert.equal(pickNudgeCandidate(nudgeInput()), null);
+});
+
+check('nudge: one nudge a day — the storage gate', () => {
+  localStorageStub.clear();
+  assert.equal(nudgeAllowedToday('2026-12-26'), true);
+  saveLastNudge({ dateKey: '2026-12-26', reason: 'quiet' });
+  assert.equal(nudgeAllowedToday('2026-12-26'), false);
+  assert.equal(nudgeAllowedToday('2026-12-27'), true);
+  localStorageStub.clear();
+});
+
+check('notifications: unavailable in a plain node process, and never throws', () => {
+  assert.equal(notificationState(), 'unsupported');
+  assert.equal(showNudgeNotification('Title', 'Body'), false);
+});
+
+// ------------------------------------------------------------- Sunday letter (105B)
+const weekEntriesFixture: JournalEntry[] = [
+  entry('l1', '2026-12-22T10:00:00.000Z', { transcript: 'Aarav clapped for the first time.' }),
+  entry('l2', '2026-12-24T10:00:00.000Z', { transcript: 'He said papa at the door.' }),
+  entry('l3', '2026-12-15T10:00:00.000Z', { transcript: 'Last week only.' }),
+];
+
+check('letter: the week’s entries are filtered and oldest first', () => {
+  const list = entriesForWeek(weekEntriesFixture, '2026-W52');
+  assert.equal(list.length, 2);
+  assert.equal(list[0].id, 'l1');
+  assert.equal(list[1].id, 'l2');
+  assert.equal(entriesForWeek(weekEntriesFixture, '2026-W51').length, 1);
+});
+
+check('letter: the payload caps at 12 moments and 400 characters', () => {
+  const many = Array.from({ length: 20 }, (_, i) =>
+    entry(`m${i}`, '2026-12-22T10:00:00.000Z', { transcript: 'x'.repeat(900) }),
+  );
+  const payload = buildWeeklyLetterEntries(many);
+  assert.equal(payload.length, 12);
+  assert.equal(payload[0].text.length, 400);
+  assert.ok(payload[0].date.length > 0);
+});
+
+check('letter: a local letter covers a quiet week and a busy one', () => {
+  const quiet = localWeeklyLetter('Aarav', []);
+  assert.ok(quiet.letter.toLowerCase().includes('quiet week'));
+  const busy = localWeeklyLetter('Aarav', weekEntriesFixture.slice(0, 2));
+  assert.ok(busy.letter.includes('Aarav clapped for the first time.'));
+  assert.ok(busy.letter.includes('He said papa at the door.'));
+  assert.ok(!busy.letter.includes('Last week only.'));
+  assert.equal(busy.subject, 'Aarav’s week');
+});
+
+check('letter: parseWeeklyLetterJson reads JSON, fenced JSON and prose', () => {
+  assert.deepEqual(parseWeeklyLetterJson('{"subject":"Aarav’s week","letter":"He clapped."}'), {
+    subject: 'Aarav’s week',
+    letter: 'He clapped.',
+  });
+  assert.deepEqual(parseWeeklyLetterJson('```json\n{"subject":"S","letter":"L"}\n```'), {
+    subject: 'S',
+    letter: 'L',
+  });
+  const prose = parseWeeklyLetterJson('A quiet week. Nothing written down.');
+  assert.equal(prose?.subject, '');
+  assert.ok(prose?.letter.includes('quiet week'));
+  assert.equal(parseWeeklyLetterJson('   '), null);
+});
+
+// ---------------------------------------------------------- Jaya's pen (Token Factory)
+check('pen: Jaya’s pen defaults to Sarvam 105B and only stores a known model', () => {
+  localStorageStub.clear();
+  assert.equal(loadJayaPen(), 'sarvam-105b');
+  assert.ok(JAYA_PENS.some((p) => p.id === 'glm5.3-flash'));
+  saveJayaPen('gemma4');
+  assert.equal(loadJayaPen(), 'gemma4');
+  saveJayaPen('not-a-model');
+  assert.equal(loadJayaPen(), 'sarvam-105b');
+  localStorageStub.clear();
 });
 
 async function main() {

@@ -24,6 +24,9 @@ const SignInScreen = lazy(() =>
 const SplashScreen = lazy(() =>
   import('./components/SplashScreen').then((m) => ({ default: m.SplashScreen })),
 );
+const FamilyCircleScreen = lazy(() =>
+  import('./components/FamilyCircleScreen').then((m) => ({ default: m.FamilyCircleScreen })),
+);
 
 function ScreenFallback() {
   return (
@@ -74,6 +77,12 @@ function LogRouter() {
       switch (screen) {
         case 'capture':
           return <CaptureScreen />;
+        case 'family':
+          return (
+            <Suspense fallback={<ScreenFallback />}>
+              <FamilyCircleScreen />
+            </Suspense>
+          );
         case 'quests':
         default:
           return (

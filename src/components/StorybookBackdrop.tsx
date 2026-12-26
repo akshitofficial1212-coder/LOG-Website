@@ -36,6 +36,11 @@ const SCENE_IMAGE: Record<
     alt: 'Animated sunny memory garden background',
     outdoor: true,
   },
+  family: {
+    ...APP_IMAGES.storybookTownMap,
+    alt: 'Animated storybook valley map background',
+    outdoor: true,
+  },
 };
 
 const SPARKLE_SPOTS = [

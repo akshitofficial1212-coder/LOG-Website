@@ -1,4 +1,4 @@
-export type AppScreen = 'splash' | 'profile' | 'quests' | 'capture' | 'passport';
+export type AppScreen = 'splash' | 'profile' | 'quests' | 'capture' | 'passport' | 'family';
 
 export type EntryFormat = 'text' | 'voice';
 export type MediaKind = 'image' | 'video';

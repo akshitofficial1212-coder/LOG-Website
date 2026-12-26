@@ -39,6 +39,14 @@ Every major step runs on Sarvam, with local fallbacks where it makes sense so a 
 | Dub a saved voice clip | Content Studio | `POST /api/sarvam/dub` (*Dub this clip* on saved clips) | original clip |
 | Weekly family letter | Cowork | *Weekly letter* button on Passport ([guide](docs/COWORK_WEEKLY_LETTER.md)) | — |
 | Call Jaya by phone | Voice Agents | `tel:` link in Family Profile when `JAYA_PHONE_NUMBER` is set | — |
+| Family Page: one question, every voice, one woven page | Sarvam 105B + Dictate + Mayura + Bulbul | `POST /api/sarvam/family-page` (`kind: "weave"`) | `localWeave()` keeps every voice as spoken |
+| Then & Now: two childhoods, one thread | Sarvam Prism (question pick) + 105B (`SARVAM_THREAD_MODEL` for Token Factory) | `POST /api/sarvam/family-page` (`kind: "thread"`) | `localThread()` + the milestone anchor |
+| Family voice answer → text | Dictate `dictate-v1` | `POST /api/sarvam/dictate` | Saaras `saaras:v4`, then the text box |
+| Old letter / diary page → the elder's memory | Document AI (Sarvam Vision) | `POST /api/sarvam/document-ai` | type or speak the memory |
+| Jaya's nudge: one personalised notification a day | Token Factory (`glm5.3-flash`) | `POST /api/sarvam/nudge` | the local nudge copy in `src/lib/nudges.ts` |
+| Sunday letter: the weekly family letter, written in-app | Sarvam 105B | `POST /api/sarvam/weekly-letter` | `localWeeklyLetter()` |
+| Jaya calls an elder with the week's question | Voice Agents (instant outbound) | `POST /api/sarvam/voice-call` | type or speak the answer in Then & Now |
+| Jaya's pen: which model writes the page | Token Factory model list | `GET /api/sarvam/models` → `POST /api/sarvam/family-page` (`model`) | Sarvam 105B |
 
 Cowork never reads `IndexedDB` on its own — the parent exports a JSON summary from chat history and hands it over. The API key never reaches the browser. `server.ts` is the only thing that talks to Sarvam: it validates, caps, rate-limits (90 calls a minute per IP), and answers with a real reason when something fails.
 
@@ -53,8 +61,9 @@ Node 20+, and a Sarvam API key.
 ```bash
 npm install
 cp .env.example .env        # add SARVAM_API_KEY
-npm run lint                # tsc --noEmit
-npm test                    # 103 automated checks (26 agent + 41 logic + 36 server)
+npm run typecheck           # tsc --noEmit
+npm run lint                # eslint src server.ts scripts
+npm test                    # 148 automated checks (26 agent + 72 logic + 50 server)
 npm run dev                 # http://localhost:3000
 ```
 
@@ -78,6 +87,25 @@ No key yet? The app still runs on the browser's speech APIs and local text parsi
 - iOS Safari asks for the microphone each session.
 - A hosted server is required in production: the key lives there, never in the client.
 
+## Family Circle — the two features that bring the whole family in
+
+One screen, the **Family** tab, two AI features, no group chat and no feed:
+
+- **Family Page** — one question a week; every voice in the family answers (voice or text,
+  in their own language); Jaya weaves the voices into one short page for the child's book.
+- **Then & Now** — one question asked to the elders about their own childhood, set beside
+  the child's own moment at the same age, with one sentence joining the two.
+
+Around those two features sit four small Sarvam jobs that make the rest of the stack work
+inside the app: **Jaya's nudge** (one personalised notification a day, written by a Token
+Factory model), the **Sunday letter** (the weekly family letter written in-app by 105B, no
+export), **Jaya calls** (Voice Agents place an outbound call to an elder), and **Jaya's pen**
+(the model picker: Sarvam 105B or an open-weight Token Factory model). See
+[`docs/NUDGES_LETTER_CALL.md`](docs/NUDGES_LETTER_CALL.md).
+
+Full write-up, the Sarvam map and the design rules: [`docs/FAMILY_CIRCLE.md`](docs/FAMILY_CIRCLE.md).
+Why these two and the market evidence: [`docs/AI_FEATURES_RESEARCH.md`](docs/AI_FEATURES_RESEARCH.md).
+
 ## The rest of the map
 
 ```text
@@ -85,6 +113,13 @@ src/hooks/useJayaVoiceEngine.ts   the agent loop: 8 steps, tools, the guardrail,
 src/lib/sarvam.ts                 every Sarvam call, typed errors, JSON repair, voice source
 src/lib/guardrails.ts             CDC / AAP / ADA age checks and the milestone matcher
 src/lib/galleryScanner.ts         photo vault: folder → vault → this session
+src/lib/familyCircle.ts           Family Page / Then & Now logic (pure, deterministic)
+src/lib/familyCircleStore.ts      family members, voices, pages and pairs on this device
+src/data/familyQuestions.ts       the weekly question bank and the elder questions
+src/lib/nudges.ts                 Jaya's nudge: rules, local copy, one-per-day gate
+src/lib/weeklyLetter.ts           the Sunday letter: this week's moments → a letter
+src/lib/notifications.ts          browser notification permission + one nudge
+src/components/FamilyCircleScreen.tsx the Family tab: this week's page + Then & Now
 server.ts                         the only holder of the key: proxy, limits, prompt
 ```
 
