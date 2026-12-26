@@ -2,7 +2,7 @@
 
 A parent's hands are full. The moment isn't.
 
-**[Watch the demo video](https://drive.google.com/file/d/1upc9YA3iqgLyGk6gvnu2_z-TyFSOtlWi/view?usp=sharing)**
+**[Watch the demo video](https://drive.google.com/file/d/1DcOSka4pcEj_HkvLbSMacKzBNBR04jDF/view?usp=sharing)**
 
 Aarav says his first word while you are washing a bottle. By the time you find your phone you are holding a baby, not a keyboard. Most parents start the year wanting to keep a proper baby book and fall behind by week two. So the notebook had to learn to listen.
 
@@ -92,4 +92,4 @@ src/lib/galleryScanner.ts         photo vault: folder → vault → this session
 server.ts                         the only holder of the key: proxy, limits, prompt
 ```
 
-[Demo video](https://drive.google.com/file/d/1upc9YA3iqgLyGk6gvnu2_z-TyFSOtlWi/view?usp=sharing) · 90-second demo shot list: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · Change log: [`FIXES.md`](FIXES.md)
+[Demo video](https://drive.google.com/file/d/1DcOSka4pcEj_HkvLbSMacKzBNBR04jDF/view?usp=sharing) · 90-second demo shot list: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · Change log: [`FIXES.md`](FIXES.md)
