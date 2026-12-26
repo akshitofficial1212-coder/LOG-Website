@@ -49,7 +49,7 @@ export const PrivacyTermsModal: React.FC<PrivacyTermsModalProps> = ({
         <div className="px-6 py-4 border-b border-outline-variant flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="w-5 h-5 text-meadow-green shrink-0" />
-            <h2 id="privacy-modal-title" className="font-playful text-lg font-bold text-ink-black">
+            <h2 id="privacy-modal-title" className="font-friendly text-lg font-bold text-ink-black">
               Privacy &amp; Terms
             </h2>
           </div>
@@ -65,7 +65,7 @@ export const PrivacyTermsModal: React.FC<PrivacyTermsModalProps> = ({
 
         <div className="p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain flex flex-col gap-5 font-friendly text-sm text-on-surface-variant leading-relaxed">
           <section className="flex flex-col gap-1.5">
-            <h3 className="font-playful text-base font-bold text-ink-black">
+            <h3 className="font-friendly text-base font-bold text-ink-black">
               What stays stored on this device
             </h3>
             <p>
@@ -82,7 +82,7 @@ export const PrivacyTermsModal: React.FC<PrivacyTermsModalProps> = ({
           </section>
 
           <section className="flex flex-col gap-1.5">
-            <h3 className="font-playful text-base font-bold text-ink-black">
+            <h3 className="font-friendly text-base font-bold text-ink-black">
               What leaves your device during Jaya voice processing
             </h3>
             <p>
@@ -107,7 +107,7 @@ export const PrivacyTermsModal: React.FC<PrivacyTermsModalProps> = ({
           </section>
 
           <section className="flex flex-col gap-1.5">
-            <h3 className="font-playful text-base font-bold text-ink-black">
+            <h3 className="font-friendly text-base font-bold text-ink-black">
               Parental consent &amp; notice record
             </h3>
             <p>
@@ -128,7 +128,7 @@ export const PrivacyTermsModal: React.FC<PrivacyTermsModalProps> = ({
           </section>
 
           <section className="flex flex-col gap-1.5">
-            <h3 className="font-playful text-base font-bold text-ink-black">
+            <h3 className="font-friendly text-base font-bold text-ink-black">
               Milestone guidance &amp; terms
             </h3>
             <p>

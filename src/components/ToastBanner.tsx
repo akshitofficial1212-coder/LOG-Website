@@ -24,7 +24,7 @@ export const ToastBanner: React.FC = () => {
           className={`animate-pop-in pointer-events-auto rounded-2xl border px-4 py-3 shadow-md flex items-start justify-between gap-2 ${TONE_CLASS[toast.tone]}`}
         >
           <div className="min-w-0">
-            <p className="font-playful text-sm font-bold leading-snug">{toast.title}</p>
+            <p className="font-friendly text-sm font-bold leading-snug">{toast.title}</p>
             {toast.subtitle && (
               <p className="font-friendly text-xs opacity-90 mt-0.5 leading-snug">{toast.subtitle}</p>
             )}

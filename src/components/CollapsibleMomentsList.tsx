@@ -83,7 +83,7 @@ const MomentAudioPlayer: React.FC<{ blob: Blob }> = ({ blob }) => {
 
   return (
     <div className="rounded-xl bg-meadow-light/65 dark:bg-white/10 border border-meadow-green/25 px-3 py-2 flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2 font-playful text-[11px] font-bold text-meadow-green dark:text-[#77f0b6]">
+      <div className="flex items-center justify-between gap-2 font-friendly text-xs font-bold text-meadow-green dark:text-[#77f0b6]">
         <div className="flex items-center gap-1.5">
           <Volume2 className="w-3.5 h-3.5 shrink-0" />
           <span>{useDubbed && dubbedBlob ? 'Dubbed recording' : 'Voice recording'}</span>
@@ -92,13 +92,13 @@ const MomentAudioPlayer: React.FC<{ blob: Blob }> = ({ blob }) => {
           type="button"
           onClick={() => void handleDub()}
           disabled={dubbing}
-          className="px-2 py-0.5 rounded-full bg-meadow-green/15 hover:bg-meadow-green/25 text-meadow-green dark:text-[#77f0b6] text-[10px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+          className="px-2 py-0.5 rounded-full bg-meadow-green/15 hover:bg-meadow-green/25 text-meadow-green dark:text-[#77f0b6] text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
         >
           {dubbing ? 'Dubbing…' : dubbedBlob ? (useDubbed ? 'Original' : 'Dubbed') : 'Dub this clip'}
         </button>
       </div>
       {dubError && (
-        <p role="alert" className="font-friendly text-[11px] font-semibold text-coral-joy leading-snug">
+        <p role="alert" className="font-friendly text-xs font-semibold text-coral-joy leading-snug">
           {dubError}
         </p>
       )}
@@ -178,7 +178,7 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
           <button
             type="button"
             onClick={onRecordMoment}
-            className="min-h-[40px] px-4 rounded-xl bg-coral-joy text-[#FFFDF8] font-playful text-xs font-bold inline-flex items-center justify-center gap-1.5 self-center hover:opacity-95 cursor-pointer"
+            className="min-h-[40px] px-4 rounded-xl bg-coral-joy text-[#FFFDF8] font-friendly text-xs font-bold inline-flex items-center justify-center gap-1.5 self-center hover:opacity-95 cursor-pointer"
           >
             <Mic className="w-3.5 h-3.5" />
             <span>Record a moment</span>
@@ -230,31 +230,31 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="font-playful text-[11px] font-bold text-ink-black">
+                  <span className="font-friendly text-xs font-bold text-ink-black">
                     {isVoice ? 'Voice' : 'Note'}
                   </span>
                   {dateLabel && (
-                    <span className="font-friendly text-[11px] font-semibold text-on-surface-variant">
+                    <span className="font-friendly text-xs font-semibold text-on-surface-variant">
                       · {dateLabel}
                     </span>
                   )}
                   {mediaCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-sun-gold-light/80 text-on-sun-gold font-friendly text-[10px] font-bold tabular-nums">
+                    <span className="px-1.5 py-0.5 rounded-md bg-sun-gold-light/80 text-on-sun-gold font-friendly text-xs font-bold tabular-nums">
                       {mediaCount} {mediaCount === 1 ? 'attachment' : 'attachments'}
                     </span>
                   )}
                   {entry.verificationStatus === 'overridden' && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-coral-joy/15 text-coral-joy font-friendly text-[10px] font-bold">
+                    <span className="px-1.5 py-0.5 rounded-md bg-coral-joy/15 text-coral-joy font-friendly text-xs font-bold">
                       Early Bloomer
                     </span>
                   )}
                   {entry.verificationStatus === 'unverified_note' && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-friendly text-[10px] font-bold">
+                    <span className="px-1.5 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-friendly text-xs font-bold">
                       Family Note
                     </span>
                   )}
                   {entry.isSample && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-sun-gold-light/90 border border-sun-gold/50 text-on-sun-gold font-friendly text-[10px] font-bold">
+                    <span className="px-1.5 py-0.5 rounded-md bg-sun-gold-light/90 border border-sun-gold/50 text-on-sun-gold font-friendly text-xs font-bold">
                       Demo
                     </span>
                   )}
@@ -292,7 +292,7 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
                 )}
 
                 <div className="flex items-center justify-between gap-2 pt-1">
-                  <span className="font-friendly text-[10.5px] font-medium text-on-surface-variant/75">
+                  <span className="font-friendly text-xs font-medium text-on-surface-variant/75">
                     {isVoice
                       ? entry.milestoneId
                         ? 'Dictate → Prism → 105B → Bulbul'
@@ -307,7 +307,7 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
-                        className="min-h-[34px] px-2.5 rounded-lg bg-surface-low text-ink-black font-friendly text-[11px] font-semibold cursor-pointer"
+                        className="min-h-[34px] px-2.5 rounded-lg bg-surface-low text-ink-black font-friendly text-xs font-semibold cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -317,7 +317,7 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
                           setConfirmDeleteId(null);
                           void onRemoveEntry(entry.id);
                         }}
-                        className="min-h-[34px] px-2.5 rounded-lg bg-coral-joy text-[#FFFDF8] font-playful text-[11px] font-bold cursor-pointer"
+                        className="min-h-[34px] px-2.5 rounded-lg bg-coral-joy text-[#FFFDF8] font-friendly text-xs font-bold cursor-pointer"
                       >
                         Confirm delete
                       </button>
@@ -326,7 +326,7 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(entry.id)}
-                      className="min-h-[34px] px-2.5 rounded-lg text-on-surface-variant hover:text-coral-joy hover:bg-coral-joy/10 font-friendly text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                      className="min-h-[34px] px-2.5 rounded-lg text-on-surface-variant hover:text-coral-joy hover:bg-coral-joy/10 font-friendly text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Remove</span>
@@ -344,7 +344,7 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
         <button
           type="button"
           onClick={onRecordMoment}
-          className="mt-0.5 min-h-[40px] w-full px-3 rounded-xl bg-coral-joy/12 hover:bg-coral-joy/20 border border-coral-joy/30 text-coral-joy font-playful text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          className="mt-0.5 min-h-[40px] w-full px-3 rounded-xl bg-coral-joy/12 hover:bg-coral-joy/20 border border-coral-joy/30 text-coral-joy font-friendly text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
         >
           <Mic className="w-3.5 h-3.5" />
           <span>Record another moment</span>

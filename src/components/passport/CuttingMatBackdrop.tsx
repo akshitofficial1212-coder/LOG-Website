@@ -77,7 +77,7 @@ export const CuttingMatBackdrop: React.FC = () => {
           })}
         </div>
 
-        <div className="relative w-full h-4 -mt-0.5 bp-font-mono text-[10px] sm:text-[11px] font-medium text-white/62 tabular-nums">
+        <div className="relative w-full h-4 -mt-0.5 bp-font-mono text-[11px] sm:text-[11px] font-medium text-white/62 tabular-nums">
           {columns.map((num) => (
             <span
               key={num}

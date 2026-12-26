@@ -13,11 +13,6 @@ export const SplashScreen: React.FC = () => {
     profile.consentAt,
   );
 
-  const handleEnterApp = () => {
-    markIstGreetingSeen();
-    setScreen(nextScreen);
-  };
-
   useEffect(() => {
     const timer = window.setTimeout(() => {
       markIstGreetingSeen();
@@ -83,7 +78,7 @@ export const SplashScreen: React.FC = () => {
       </div>
 
       {/* Desktop: Balanced 2-column atmospheric storybook arrival */}
-      <div className="hidden lg:grid lg:grid-cols-2 min-h-[100dvh] w-full items-stretch">
+      <div className="hidden lg:grid lg:grid-cols-2 min-h-[100svh] w-full items-stretch">
         <div className="flex flex-col items-center justify-center px-12 xl:px-20 text-center">
           <div className="max-w-md w-full rounded-[32px] bg-cream-card/84 backdrop-blur-md border border-outline-variant/80 px-10 py-11 shadow-xl flex flex-col items-center gap-6">
             <div className="flex flex-col items-center gap-2">
@@ -108,19 +103,10 @@ export const SplashScreen: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-col items-center gap-2.5 w-full">
-              <button
-                type="button"
-                onClick={handleEnterApp}
-                className="min-h-[44px] w-full max-w-xs px-6 py-2 rounded-xl bg-meadow-green text-on-meadow-green font-playful text-base font-bold inline-flex items-center justify-center gap-2 shadow-sm hover-lift hover:opacity-95 transition-opacity duration-150 cursor-pointer whitespace-nowrap"
-              >
-                <span>Start Capturing</span>
-              </button>
-            </div>
           </div>
         </div>
 
-        <div className="relative h-[100dvh] overflow-hidden flex items-center justify-center p-8 xl:p-12">
+        <div className="relative h-[100svh] overflow-hidden flex items-center justify-center p-8 xl:p-12">
           <div className="relative h-full w-full max-w-lg rounded-[36px] overflow-hidden shadow-2xl border-4 border-cream-card/90 bg-sun-gold-light/60">
             <img
               src={APP_IMAGES.loadingSplashFox.src}

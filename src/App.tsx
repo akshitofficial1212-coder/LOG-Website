@@ -88,7 +88,7 @@ function LogRouter() {
   })();
 
   return (
-    <div className="relative min-h-[100dvh] overflow-x-hidden print:overflow-visible">
+    <div className="relative min-h-[100svh] overflow-x-hidden print:overflow-visible">
       <StorybookBackdrop screen={screen} theme={theme} />
       <div key={screen} className="relative z-20 min-h-0 animate-route-enter print:overflow-visible">
         {page}

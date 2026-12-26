@@ -184,7 +184,7 @@ export async function generatePhotoPostcardBlob(
 
   ctx.fillStyle = '#1C1B19';
   ctx.font = 'bold 24px sans-serif';
-  ctx.fillText('✨ LOG Keepsake', 110, 1220);
+  ctx.fillText('LOG Keepsake', 120, 1220);
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => {

@@ -155,10 +155,10 @@ export const SignInScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[100dvh] flex flex-col">
+    <div className="min-h-[100svh] flex flex-col">
       <div className="flex-1 flex flex-col lg:grid lg:grid-cols-2 lg:items-stretch">
         {/* Illustrated Welcome Stage */}
-        <header className="relative h-56 sm:h-68 lg:h-auto lg:min-h-[100dvh] overflow-hidden shrink-0 flex flex-col justify-between">
+        <header className="relative h-56 sm:h-68 lg:h-auto lg:min-h-[100svh] overflow-hidden shrink-0 flex flex-col justify-between">
           {/* Mobile top fox cottage banner */}
           <img
             src={APP_IMAGES.signinCottageFox.src}
@@ -175,7 +175,7 @@ export const SignInScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setScreen('quests')}
-                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-2xl bg-cream-card/90 surface-frosted border border-outline-variant font-playful text-sm font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-2xl bg-cream-card/90 surface-frosted border border-outline-variant font-friendly text-sm font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back to Map</span>
@@ -220,15 +220,6 @@ export const SignInScreen: React.FC = () => {
                 <p className="font-friendly text-sm font-medium text-on-surface-variant leading-relaxed">
                   Local-first setup for Jaya’s greetings and milestone age tips.
                 </p>
-                {!profile.hasCompletedProfileSetup && (
-                  <button
-                    type="button"
-                    onClick={handleFillSampleData}
-                    className="self-start mt-1 px-3 py-1 rounded-full bg-meadow-light/70 hover:bg-meadow-light border border-meadow-green/25 font-playful text-xs font-bold text-meadow-green transition-colors cursor-pointer"
-                  >
-                    Try with sample data (Aarav, 14m)
-                  </button>
-                )}
                 {hasSampleData && (
                   <div className="mt-1.5 rounded-xl bg-sun-gold-light/70 border border-sun-gold/45 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
                     <span className="font-friendly text-xs font-semibold text-on-sun-gold">
@@ -237,7 +228,7 @@ export const SignInScreen: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void clearSampleData()}
-                      className="font-playful text-xs font-bold text-on-sun-gold underline hover:opacity-80 cursor-pointer"
+                      className="font-friendly text-xs font-bold text-on-sun-gold underline hover:opacity-80 cursor-pointer"
                     >
                       Clear sample data
                     </button>
@@ -252,13 +243,30 @@ export const SignInScreen: React.FC = () => {
               <LogWordmark className="text-3xl lg:hidden mt-1" />
             </div>
 
+            {!profile.hasCompletedProfileSetup && (
+              <div className="animate-stagger-item flex flex-col gap-3" style={{ animationDelay: '70ms' }}>
+                <button
+                  type="button"
+                  onClick={handleFillSampleData}
+                  className="min-h-[44px] w-full px-4 py-2.5 rounded-xl bg-transparent hover:bg-meadow-light/50 border border-meadow-green/60 font-friendly text-sm font-bold text-meadow-green transition-colors cursor-pointer"
+                >
+                  Try with sample data (Aarav, 14m)
+                </button>
+                <div className="flex items-center gap-3 text-xs font-friendly font-semibold text-on-surface-variant" aria-hidden="true">
+                  <span className="flex-1 h-px bg-outline-variant/80" />
+                  <span>or set up your own</span>
+                  <span className="flex-1 h-px bg-outline-variant/80" />
+                </div>
+              </div>
+            )}
+
             <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
               {/* Child Section */}
               <div
                 className="animate-stagger-item flex flex-col gap-1.5 transition-transform duration-200 focus-within:-translate-y-0.5"
                 style={{ animationDelay: '95ms' }}
               >
-                <label htmlFor="child-name" className="font-playful text-sm font-bold text-ink-black">
+                <label htmlFor="child-name" className="font-friendly text-sm font-bold text-ink-black">
                   Child’s Name{' '}
                   <span className="font-friendly text-xs font-semibold text-on-surface-variant">(Optional)</span>
                 </label>
@@ -268,7 +276,7 @@ export const SignInScreen: React.FC = () => {
                   value={childName}
                   onChange={(e) => setChildName(e.target.value)}
                   placeholder="Enter child’s name"
-                  className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base font-semibold text-ink-black placeholder:text-on-surface-variant/60 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
+                  className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base font-semibold text-ink-black placeholder:text-on-surface-variant/75 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
                 />
               </div>
 
@@ -278,7 +286,7 @@ export const SignInScreen: React.FC = () => {
               >
                 <div className="flex flex-col gap-1.5 transition-transform duration-150 focus-within:-translate-y-0.5">
                   <div className="flex items-baseline justify-between gap-2">
-                    <label htmlFor="child-dob" className="font-playful text-sm font-bold text-ink-black">
+                    <label htmlFor="child-dob" className="font-friendly text-sm font-bold text-ink-black">
                       Date of Birth
                     </label>
                     {ageLabel && (
@@ -298,7 +306,7 @@ export const SignInScreen: React.FC = () => {
                 </div>
 
                 <div className="flex flex-col gap-1.5 transition-transform duration-150 focus-within:-translate-y-0.5">
-                  <label htmlFor="start-year" className="font-playful text-sm font-bold text-ink-black">
+                  <label htmlFor="start-year" className="font-friendly text-sm font-bold text-ink-black">
                     Start Year
                   </label>
                   <input
@@ -330,7 +338,7 @@ export const SignInScreen: React.FC = () => {
                     value={primaryCaregiver}
                     onChange={(e) => setPrimaryCaregiver(e.target.value)}
                     placeholder="e.g. Priya, Mom, Dad, Nani"
-                    className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
+                    className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black placeholder:text-on-surface-variant/75 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
                   />
                 </div>
 
@@ -345,7 +353,7 @@ export const SignInScreen: React.FC = () => {
                     value={coCaregiver}
                     onChange={(e) => setCoCaregiver(e.target.value)}
                     placeholder="Partner, grandparent, or helper"
-                    className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
+                    className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black placeholder:text-on-surface-variant/75 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
                   />
                 </div>
               </div>
@@ -354,7 +362,7 @@ export const SignInScreen: React.FC = () => {
                 className="animate-stagger-item flex flex-col gap-1.5 transition-transform duration-150 focus-within:-translate-y-0.5"
                 style={{ animationDelay: '225ms' }}
               >
-                <label htmlFor="voice-lang" className="font-playful text-sm font-bold text-ink-black">
+                <label htmlFor="voice-lang" className="font-friendly text-sm font-bold text-ink-black">
                   Jaya Voice Language
                 </label>
                 <select
@@ -375,7 +383,7 @@ export const SignInScreen: React.FC = () => {
                 className="animate-stagger-item flex flex-col gap-1.5 transition-transform duration-150 focus-within:-translate-y-0.5"
                 style={{ animationDelay: '230ms' }}
               >
-                <label htmlFor="second-parent-lang" className="font-playful text-sm font-bold text-ink-black">
+                <label htmlFor="second-parent-lang" className="font-friendly text-sm font-bold text-ink-black">
                   Second Parent / Dub Language
                 </label>
                 <select
@@ -395,7 +403,7 @@ export const SignInScreen: React.FC = () => {
               {jayaPhoneNumber && (
                 <a
                   href={`tel:${jayaPhoneNumber.replace(/[^+\d]/g, '')}`}
-                  className="animate-stagger-item min-h-[44px] rounded-2xl bg-meadow-light/65 border border-meadow-green/25 px-4 py-2.5 flex items-center justify-between gap-2 font-playful text-sm font-bold text-meadow-green hover:bg-meadow-light transition-colors"
+                  className="animate-stagger-item min-h-[44px] rounded-2xl bg-meadow-light/65 border border-meadow-green/25 px-4 py-2.5 flex items-center justify-between gap-2 font-friendly text-sm font-bold text-meadow-green hover:bg-meadow-light transition-colors"
                   style={{ animationDelay: '235ms' }}
                 >
                   <span className="flex items-center gap-2">
@@ -445,7 +453,7 @@ export const SignInScreen: React.FC = () => {
                   </span>
                 </label>
                 {consentTimestampLabel && (
-                  <p className="pl-7 font-friendly text-[11px] font-semibold text-on-surface-variant">
+                  <p className="pl-7 font-friendly text-xs font-semibold text-on-surface-variant">
                     Recorded {consentTimestampLabel} (v
                     {profile.consentPolicyVersion || CURRENT_CONSENT_POLICY_VERSION})
                   </p>
@@ -465,7 +473,7 @@ export const SignInScreen: React.FC = () => {
                 type="submit"
                 disabled={submitting}
                 style={{ animationDelay: '265ms' }}
-                className="animate-stagger-item group mt-1 min-h-[52px] w-full px-6 rounded-xl bg-coral-joy text-[#FFFDF8] font-playful text-base font-bold inline-flex items-center justify-center gap-2 shadow-sm hover-lift hover:opacity-95 disabled:opacity-75 transition-opacity duration-150 cursor-pointer whitespace-nowrap"
+                className="animate-stagger-item group mt-1 min-h-[52px] w-full px-6 rounded-xl bg-coral-joy text-[#FFFDF8] font-friendly text-base font-bold inline-flex items-center justify-center gap-2 shadow-sm hover-lift hover:opacity-95 disabled:opacity-75 transition-opacity duration-150 cursor-pointer whitespace-nowrap"
               >
                 {submitting ? (
                   <>
@@ -490,7 +498,7 @@ export const SignInScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setPrivacyOpen(true)}
-              className="min-h-[44px] px-1 inline-flex items-center font-playful text-xs sm:text-sm font-semibold text-meadow-green underline hover:opacity-80 transition-opacity cursor-pointer"
+              className="min-h-[44px] px-1 inline-flex items-center font-friendly text-xs sm:text-sm font-semibold text-meadow-green underline hover:opacity-80 transition-opacity cursor-pointer"
             >
               Privacy &amp; Terms
             </button>

@@ -51,7 +51,7 @@ export const TeethArchTracker: React.FC<TeethArchTrackerProps> = ({
               onClick={() => handlePressTooth(tooth)}
               title={`${tooth.label} (Avg ${tooth.avgMonths[0]}–${tooth.avgMonths[1]}m)`}
               aria-label={`${tooth.label}${logged ? ' logged' : ''}`}
-              className={`min-h-[44px] sm:min-h-[46px] flex flex-col items-center justify-center border text-xs font-playful font-bold tabular-nums transition-colors duration-150 cursor-pointer ${
+              className={`min-h-[44px] sm:min-h-[46px] flex flex-col items-center justify-center border text-xs font-friendly font-bold tabular-nums transition-colors duration-150 cursor-pointer ${
                 tooth.arch === 'upper' ? 'rounded-t-md rounded-b-xl' : 'rounded-t-xl rounded-b-md'
               } ${
                 logged
@@ -71,7 +71,7 @@ export const TeethArchTracker: React.FC<TeethArchTrackerProps> = ({
   return (
     <div className="rounded-2xl bg-surface-lowest border border-outline-variant p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="font-playful text-base font-bold text-ink-black">
+        <span className="font-friendly text-base font-bold text-ink-black">
           Baby Teeth Tracker (#1–#20)
         </span>
         <span className="font-friendly text-xs font-semibold text-on-surface-variant tabular-nums">
@@ -89,7 +89,7 @@ export const TeethArchTracker: React.FC<TeethArchTrackerProps> = ({
           <div className="flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-on-sun-gold shrink-0 mt-0.5" />
             <div className="min-w-0">
-              <p className="font-playful text-xs font-bold text-on-sun-gold">
+              <p className="font-friendly text-xs font-bold text-on-sun-gold">
                 {pendingTooth.issue.headline}
               </p>
               <p className="font-friendly text-xs text-on-sun-gold/90 leading-relaxed">
@@ -101,7 +101,7 @@ export const TeethArchTracker: React.FC<TeethArchTrackerProps> = ({
             <button
               type="button"
               onClick={() => setPendingTooth(null)}
-              className="min-h-[44px] px-3.5 rounded-xl bg-cream-card border border-outline-variant font-playful text-xs font-semibold text-ink-black cursor-pointer"
+              className="min-h-[44px] px-3.5 rounded-xl bg-cream-card border border-outline-variant font-friendly text-xs font-semibold text-ink-black cursor-pointer"
             >
               Keep Unchecked
             </button>
@@ -111,7 +111,7 @@ export const TeethArchTracker: React.FC<TeethArchTrackerProps> = ({
                 onToggleTooth(pendingTooth.tooth.questId, pendingTooth.tooth.id, 'overridden');
                 setPendingTooth(null);
               }}
-              className="min-h-[44px] px-3.5 rounded-xl bg-coral-joy text-[#FFFDF8] font-playful text-xs font-semibold cursor-pointer"
+              className="min-h-[44px] px-3.5 rounded-xl bg-coral-joy text-[#FFFDF8] font-friendly text-xs font-semibold cursor-pointer"
             >
               Log as Early Bloomer
             </button>

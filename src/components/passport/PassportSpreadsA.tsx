@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Play, Sparkles } from 'lucide-react';
+import { Play, Sparkles, Star, X } from 'lucide-react';
 import type { PassportMediaCard, PassportYearStats } from '../../lib/passportMetrics';
 import type { MediaKind } from '../../types/log';
 import {
@@ -59,14 +59,14 @@ export const SpreadEyebrow: React.FC<{
 }> = ({ num, label, invert = false }) => (
   <div className="flex items-center gap-2.5 select-none">
     <span
-      className={`inline-flex items-center justify-center rounded-full px-2.5 py-[3px] bp-font-mono text-[10px] font-medium tracking-[0.06em] ${
+      className={`inline-flex items-center justify-center rounded-full px-2.5 py-[3px] bp-font-mono text-[11px] font-medium tracking-[0.06em] ${
         invert ? 'bg-[#f6f2ea] text-[#1B6B42]' : 'bg-[#191917] text-[#f6f2ea]'
       }`}
     >
       № {num}
     </span>
     <span
-      className={`bp-font-mono text-[10px] font-medium tracking-[0.14em] uppercase ${
+      className={`bp-font-mono text-[11px] font-medium tracking-[0.14em] uppercase ${
         invert ? 'text-[#f6f2ea]/90' : 'text-[#1c1b18]/80'
       }`}
     >
@@ -143,14 +143,14 @@ export const CoverFrontFace: React.FC<
 
       {/* Gold Foil Header */}
       <div className="relative z-10 flex items-start justify-between px-8 pl-[50px] pt-[28px]">
-        <span className="bp-font-mono text-[10px] font-medium tracking-[0.1em] bp-foil-text pt-1 uppercase">
+        <span className="bp-font-mono text-[11px] font-medium tracking-[0.1em] bp-foil-text pt-1 uppercase">
           LOG · EST. {stats.birthYear}
         </span>
         <div className="text-center leading-[0.94] bp-font-display text-[30px] tracking-[0.02em] bp-foil-text">
           <div>BABY</div>
           <div>PASSPORT</div>
         </div>
-        <span className="bp-font-mono text-[10.5px] font-medium tracking-[0.06em] bp-foil-text pt-1 tabular-nums">
+        <span className="bp-font-mono text-[11px] font-medium tracking-[0.06em] bp-foil-text pt-1 tabular-nums">
           {stats.selectedYear}
         </span>
       </div>
@@ -171,7 +171,7 @@ export const CoverFrontFace: React.FC<
         <span className="bp-font-sans text-[13px] font-extrabold tracking-[0.16em] bp-foil-text uppercase truncate max-w-full">
           {stats.childName} · {stats.ageSpanLabel}
         </span>
-        <span className="bp-font-mono text-[8.5px] tracking-[0.18em] text-[#F4CE54]/75 uppercase mt-1">
+        <span className="bp-font-mono text-[11px] tracking-[0.18em] text-[#F4CE54]/75 uppercase mt-1">
           YOUR CHILD&apos;S BOOK · ON DEVICE
         </span>
       </div>
@@ -224,7 +224,7 @@ export const Spread01Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
                   <span className="bp-font-display text-[68px] leading-none text-[#F4CE54]">
                     {stats.childInitials}
                   </span>
-                  <span className="bp-font-mono text-[8.5px] tracking-[0.16em] text-[#FFFDF8]/80 uppercase mt-2">
+                  <span className="bp-font-mono text-[11px] tracking-[0.16em] text-[#FFFDF8]/80 uppercase mt-2">
                     {stats.ageLabel}
                   </span>
                 </div>
@@ -233,14 +233,14 @@ export const Spread01Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
           </div>
 
           <div className="flex-1 pt-2 pl-2 min-w-0">
-            <div className="bp-font-mono text-[9.5px] tracking-[0.14em] text-[#5c5952] uppercase">
+            <div className="bp-font-mono text-[11px] tracking-[0.14em] text-[#5c5952] uppercase">
               DAYS CHERISHED
             </div>
             <div className="bp-font-display text-[40px] leading-none text-[#1B6B42] tabular-nums mt-1">
               {stats.distinctDaysCount}
             </div>
             <div className="w-full h-px bg-[#1c1b18]/10 my-4" />
-            <div className="bp-font-mono text-[9.5px] tracking-[0.14em] text-[#5c5952] uppercase">
+            <div className="bp-font-mono text-[11px] tracking-[0.14em] text-[#5c5952] uppercase">
               TOTAL MEMORIES
             </div>
             <div className="bp-font-display text-[40px] leading-none text-[#1c1b18] tabular-nums mt-1">
@@ -263,7 +263,7 @@ export const Spread01Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
         </div>
 
         {/* Bottom MRZ passport strip */}
-        <div className="rounded-[4px] bg-[#e6e3dc]/85 px-3 py-2.5 bp-font-mono text-[9.5px] leading-[1.6] tracking-[0.12em] text-[#3a3833] uppercase">
+        <div className="rounded-[4px] bg-[#e6e3dc]/85 px-3 py-2.5 bp-font-mono text-[11px] leading-[1.6] tracking-[0.12em] text-[#3a3833] uppercase">
           <div className="truncate">{stats.mrzLine1}</div>
           <div className="truncate">{stats.mrzLine2}</div>
         </div>
@@ -299,34 +299,34 @@ export const Spread01Right: React.FC<SpreadCommonProps> = ({
         </p>
 
         {/* 4x3 monthly ink stamps grid */}
-        <div className="grid grid-cols-4 gap-y-6 gap-x-3.5 mt-8 max-w-[385px]">
+        <div className="grid grid-cols-4 gap-y-5 gap-x-2.5 mt-7 max-w-[395px]">
           {stats.monthStamps.map((m) => (
             <div key={m.code} className="flex items-center justify-center">
               {m.state === 'empty' && (
-                <div className="w-[62px] h-[62px] rounded-full flex flex-col items-center justify-center opacity-25 text-[#6b6862]">
+                <div className="w-[72px] h-[72px] rounded-full flex flex-col items-center justify-center opacity-25 text-[#6b6862]">
                   <span className="bp-font-display text-[17px] leading-none">{m.code}</span>
-                  <span className="bp-font-mono text-[6px] tracking-[0.06em] mt-1">
+                  <span className="bp-font-mono text-[11px] tracking-normal mt-0.5 leading-none">
                     EMPTY
                   </span>
                 </div>
               )}
               {m.state === 'ring' && (
-                <div className="w-[66px] h-[66px] rounded-full border-[1.6px] border-[#1B6B42]/75 flex flex-col items-center justify-center text-[#1B6B42] bg-[#1B6B42]/[0.05]">
+                <div className="w-[72px] h-[72px] rounded-full border-[1.6px] border-[#1B6B42]/75 flex flex-col items-center justify-center text-[#1B6B42] bg-[#1B6B42]/[0.05]">
                   <span className="bp-font-display text-[16px] leading-none">{m.code}</span>
-                  <span className="bp-font-mono text-[6.5px] tracking-[0.05em] mt-1 font-medium tabular-nums">
+                  <span className="bp-font-mono text-[11px] tracking-tight mt-0.5 font-medium tabular-nums leading-none">
                     {m.count} {m.count === 1 ? 'NOTE' : 'NOTES'}
                   </span>
                 </div>
               )}
               {m.state === 'peak' && (
-                <div className="relative w-[76px] h-[76px] flex items-center justify-center">
-                  <div className="absolute inset-[-4px] rounded-full border-[2.5px] border-[#ea4e69] opacity-90" />
-                  <div className="absolute inset-[-1px] rounded-full border-[1.2px] border-[#ea4e69]/70 rotate-12" />
-                  <div className="w-[68px] h-[68px] rounded-full bg-[#1B6B42] text-[#FFFDF8] flex flex-col items-center justify-center shadow-sm">
+                <div className="relative w-[80px] h-[80px] flex items-center justify-center">
+                  <div className="absolute inset-[-3px] rounded-full border-[2.5px] border-[#ea4e69] opacity-90" />
+                  <div className="absolute inset-[0px] rounded-full border-[1.2px] border-[#ea4e69]/70 rotate-12" />
+                  <div className="w-[74px] h-[74px] rounded-full bg-[#1B6B42] text-[#FFFDF8] flex flex-col items-center justify-center shadow-sm">
                     <span className="bp-font-display text-[18px] leading-none tracking-[0.02em]">
                       {m.code}
                     </span>
-                    <span className="bp-font-mono text-[6.5px] tracking-[0.05em] mt-1 font-medium tabular-nums">
+                    <span className="bp-font-mono text-[11px] tracking-tight mt-0.5 font-medium tabular-nums leading-none">
                       {m.count} {m.count === 1 ? 'NOTE' : 'NOTES'}
                     </span>
                   </div>
@@ -339,20 +339,20 @@ export const Spread01Right: React.FC<SpreadCommonProps> = ({
         {/* Dynamic Photo-Earned Travel Stamps */}
         {stats.photoCount > 0 && (
           <div className="mt-4 flex items-center gap-2 flex-wrap max-w-[385px]">
-            <div className="px-2.5 py-1 rounded-full bg-[#1B6B42]/10 border border-[#1B6B42]/30 bp-font-mono text-[9px] text-[#1B6B42] font-bold tracking-wider">
-              ✨ {stats.photoCount} PHOTO {stats.photoCount === 1 ? 'STAMP' : 'STAMPS'}
+            <div className="px-2.5 py-1 rounded-full bg-[#1B6B42]/10 border border-[#1B6B42]/30 bp-font-mono text-[11px] text-[#1B6B42] font-bold tracking-wider">
+              {stats.photoCount} PHOTO {stats.photoCount === 1 ? 'STAMP' : 'STAMPS'}
             </div>
             {Array.from({ length: Math.min(8, stats.photoCount) }).map((_, i) => (
               <div
                 key={i}
-                className="w-6 h-6 rounded-full bg-[#F4CE54] border border-[#a87c1e] shadow-xs flex items-center justify-center text-[10px] font-bold text-[#3d2d07] animate-pop-in"
+                className="w-6 h-6 rounded-full bg-[#F4CE54] border border-[#a87c1e] shadow-xs flex items-center justify-center text-[#3d2d07] animate-pop-in"
                 title={`Photo Merit Stamp #${i + 1}`}
               >
-                ★
+                <Star className="w-3 h-3 fill-current" aria-hidden="true" />
               </div>
             ))}
             {stats.photoCount > 8 && (
-              <span className="bp-font-mono text-[9px] font-bold text-[#1B6B42]">
+              <span className="bp-font-mono text-[11px] font-bold text-[#1B6B42]">
                 +{stats.photoCount - 8} more
               </span>
             )}
@@ -374,7 +374,7 @@ export const Spread01Right: React.FC<SpreadCommonProps> = ({
             <div className="bp-font-display text-[18px] leading-none tracking-[0.06em]">
               HELLO
             </div>
-            <div className="bp-font-serif italic text-[10px] leading-tight mt-0.5">
+            <div className="bp-font-serif italic text-[11px] leading-tight mt-0.5">
               I am
             </div>
           </div>
@@ -383,7 +383,7 @@ export const Spread01Right: React.FC<SpreadCommonProps> = ({
               {stats.childName}
             </span>
           </div>
-          <div className="bg-[#d94d67] text-white text-center py-[3px] bp-font-mono text-[6.5px] tracking-[0.14em] uppercase">
+          <div className="bg-[#d94d67] text-white text-center py-[3px] bp-font-mono text-[11px] tracking-[0.14em] uppercase">
             CHAPTER · {stats.selectedYear}
           </div>
         </div>
@@ -426,13 +426,13 @@ export const Spread02Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
 
           {/* Photo / Voice / Text breakdown chips */}
           <div className="flex flex-wrap gap-2 mt-4">
-            <span className="px-2.5 py-1 rounded-full bg-[#FFFDF8]/88 text-[#1c1b18] bp-font-mono text-[9.5px] font-medium tabular-nums">
+            <span className="px-2.5 py-1 rounded-full bg-[#FFFDF8]/88 text-[#1c1b18] bp-font-mono text-[11px] font-medium tabular-nums">
               {stats.photoCount + stats.videoCount} MEDIA
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#FFFDF8]/88 text-[#1c1b18] bp-font-mono text-[9.5px] font-medium tabular-nums">
+            <span className="px-2.5 py-1 rounded-full bg-[#FFFDF8]/88 text-[#1c1b18] bp-font-mono text-[11px] font-medium tabular-nums">
               {stats.voiceCount} VOICE
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#FFFDF8]/88 text-[#1c1b18] bp-font-mono text-[9.5px] font-medium tabular-nums">
+            <span className="px-2.5 py-1 rounded-full bg-[#FFFDF8]/88 text-[#1c1b18] bp-font-mono text-[11px] font-medium tabular-nums">
               {stats.textCount} NOTES
             </span>
           </div>
@@ -449,7 +449,7 @@ export const Spread02Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
                 className="w-12 h-12 rounded-[4px] shrink-0"
               />
               <div className="min-w-0">
-                <div className="bp-font-mono text-[7.5px] text-[#5c5952] uppercase">FIRST PHOTO</div>
+                <div className="bp-font-mono text-[11px] text-[#5c5952] uppercase">FIRST PHOTO</div>
                 <div className="bp-font-sans text-[11px] font-bold text-[#1c1b18] truncate">
                   {stats.earliestPhotoDate}
                 </div>
@@ -464,7 +464,7 @@ export const Spread02Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
                 className="w-12 h-12 rounded-[4px] shrink-0"
               />
               <div className="min-w-0">
-                <div className="bp-font-mono text-[7.5px] text-[#5c5952] uppercase">LATEST</div>
+                <div className="bp-font-mono text-[11px] text-[#5c5952] uppercase">LATEST</div>
                 <div className="bp-font-sans text-[11px] font-bold text-[#1c1b18] truncate">
                   {stats.latestPhotoDate}
                 </div>
@@ -503,9 +503,10 @@ export const Spread02WallHeatmapPanel: React.FC<{
             e.stopPropagation();
             onClose();
           }}
-          className="px-2.5 py-1 rounded-full bg-[#1c1b18] text-white bp-font-mono text-[9px] tracking-[0.08em] cursor-pointer"
+          className="px-2.5 py-1 rounded-full bg-[#1c1b18] text-white bp-font-mono text-[11px] tracking-[0.06em] inline-flex items-center gap-1 cursor-pointer"
         >
-          CLOSE ✕
+          <span>Close</span>
+          <X className="w-3 h-3" aria-hidden="true" />
         </button>
       )}
     </div>
@@ -513,7 +514,7 @@ export const Spread02WallHeatmapPanel: React.FC<{
     <div className="flex-1 flex flex-col justify-evenly my-3">
       {stats.heatmapRows.map((row) => (
         <div key={row.month} className="flex items-center gap-2.5">
-          <span className="w-[26px] bp-font-mono text-[9px] text-[#55524c] shrink-0">
+          <span className="w-[26px] bp-font-mono text-[11px] text-[#55524c] shrink-0">
             {row.month}
           </span>
           <div className="relative flex-1 h-[24px] border-b border-black/[0.05]">
@@ -529,7 +530,7 @@ export const Spread02WallHeatmapPanel: React.FC<{
       ))}
     </div>
 
-    <div className="flex items-center justify-between pt-2 border-t border-black/[0.08] bp-font-mono text-[8.5px] tracking-[0.1em] text-[#55524c]">
+    <div className="flex items-center justify-between pt-2 border-t border-black/[0.08] bp-font-mono text-[11px] tracking-[0.1em] text-[#55524c]">
       <div className="flex items-center gap-1.5">
         <span>LESS</span>
         <span className="inline-flex gap-[2px]">
@@ -621,7 +622,7 @@ export const Spread02Right: React.FC<
                     <span className="w-[4px] h-[4px] rounded-full bg-[#f4c94e]" />
                     <span className="w-[4px] h-[4px] rounded-full bg-[#1B6B42]" />
                   </div>
-                  <span className="bp-font-mono text-[6px] text-[#5c5952] uppercase">
+                  <span className="bp-font-mono text-[11px] text-[#5c5952] uppercase">
                     {card.dateLabel}
                   </span>
                 </div>
@@ -638,20 +639,20 @@ export const Spread02Right: React.FC<
                     className="w-full h-[84px] flex flex-col items-center justify-center p-2.5 text-center rounded-[1px]"
                     style={{ backgroundColor: card.bg, color: card.textColor }}
                   >
-                    <span className="bp-font-mono text-[8px] opacity-80 uppercase tracking-[0.1em]">
+                    <span className="bp-font-mono text-[11px] opacity-80 uppercase tracking-[0.1em]">
                       {card.shortCode}
                     </span>
-                    <span className="bp-font-sans text-[10px] font-bold leading-snug line-clamp-3 mt-1">
+                    <span className="bp-font-sans text-[11px] font-bold leading-snug line-clamp-3 mt-1">
                       {card.caption}
                     </span>
                   </div>
                 )}
 
                 <div className="flex items-center justify-between pt-1.5 px-0.5 text-[#1c1b18]">
-                  <span className="bp-font-serif text-[10px] font-semibold leading-tight line-clamp-2 pr-1">
+                  <span className="bp-font-serif text-[11px] font-semibold leading-tight line-clamp-2 pr-1">
                     {card.title}
                   </span>
-                  <span className="text-[10px] opacity-65 shrink-0">↗</span>
+                  <span className="text-[11px] opacity-65 shrink-0">↗</span>
                 </div>
               </button>
             );
@@ -683,7 +684,7 @@ export const Spread02Right: React.FC<
               <span className="bp-font-display text-[15px] text-[#f4ce54] leading-none">
                 MEMORY WALL
               </span>
-              <span className="bp-font-mono text-[9px] tracking-[0.12em]">OPEN →</span>
+              <span className="bp-font-mono text-[11px] tracking-[0.12em]">OPEN →</span>
             </button>
           ) : (
             <div className="absolute inset-3 z-40 rounded-[12px] overflow-hidden shadow-[0_18px_36px_rgba(12,12,12,0.45)] border border-[#1c1b18]/15">
@@ -780,7 +781,7 @@ export const Spread03Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
 
         {/* Featured Milestone / Longest Story Excerpt */}
         <div className="mt-6 rounded-xl bg-[#FFFDF8] border border-[#1B6B42]/20 p-4 shadow-xs">
-          <div className="flex items-center justify-between bp-font-mono text-[8.5px] tracking-[0.12em] text-[#1B6B42] uppercase">
+          <div className="flex items-center justify-between bp-font-mono text-[11px] tracking-[0.12em] text-[#1B6B42] uppercase">
             <span>FEATURED CHAPTER NOTE</span>
             <span>{stats.featuredStoryDate}</span>
           </div>
@@ -800,7 +801,7 @@ export const Spread03Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
               Acts I–X developmental roadmap...
             </span>
           </div>
-          <div className="flex justify-between pr-12 pl-3 pt-2 bp-font-mono text-[9px] text-[#55524c] tabular-nums">
+          <div className="flex justify-between pr-12 pl-3 pt-2 bp-font-mono text-[11px] text-[#55524c] tabular-nums">
             <span className="flex flex-col items-start">
               <span className="w-px h-2 bg-[#1c1b18]/35 mb-1" />
               BIRTH
@@ -838,18 +839,18 @@ export const Spread03Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
             <div className="bp-font-display text-[80px] leading-[0.88] text-[#181816] tabular-nums">
               {stats.actsExploredCount}
             </div>
-            <div className="bp-font-mono text-[10px] tracking-[0.18em] text-[#55524c] mt-2 uppercase">
+            <div className="bp-font-mono text-[11px] tracking-[0.18em] text-[#55524c] mt-2 uppercase">
               ACTS EXPLORED (OF 10)
             </div>
           </div>
           <div className="border-t border-black/[0.08] px-6 py-4 text-left bg-[#faf9f6]">
-            <div className="bp-font-mono text-[8.5px] tracking-[0.14em] text-[#838079] uppercase">
+            <div className="bp-font-mono text-[11px] tracking-[0.14em] text-[#838079] uppercase">
               CHAPTER HIGHLIGHT
             </div>
             <div className="bp-font-sans text-[14px] font-bold text-[#1b1a18] mt-1 line-clamp-2">
               {stats.featuredStory}
             </div>
-            <div className="bp-font-mono text-[9px] font-medium text-[#1B6B42] mt-1.5 tabular-nums">
+            <div className="bp-font-mono text-[11px] font-medium text-[#1B6B42] mt-1.5 tabular-nums">
               {stats.unlockedMilestonesCount} OF {stats.totalMilestonesCount} QUESTS COMPLETE
             </div>
           </div>
@@ -859,7 +860,7 @@ export const Spread03Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
         <div className="mt-auto mb-[32px] relative -ml-7">
           <div className="flex items-end justify-between pr-3 pb-2 pl-[112px]">
             <div className="flex flex-col items-center">
-              <span className="rounded-full bg-[#191917] text-white bp-font-mono text-[9.5px] px-2.5 py-0.5 tabular-nums">
+              <span className="rounded-full bg-[#191917] text-white bp-font-mono text-[11px] px-2.5 py-0.5 tabular-nums">
                 {stats.completionPct}%
               </span>
               <span className="w-0 h-0 border-l-[4px] border-r-[4px] border-t-[5px] border-l-transparent border-r-transparent border-t-[#191917] mt-[1px]" />
@@ -886,7 +887,7 @@ export const Spread03Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
             </span>
           </div>
 
-          <div className="flex justify-between pl-14 pr-2 pt-2 bp-font-mono text-[9px] text-[#55524c] tabular-nums">
+          <div className="flex justify-between pl-14 pr-2 pt-2 bp-font-mono text-[11px] text-[#55524c] tabular-nums">
             <span className="flex flex-col items-center">
               <span className="w-px h-2 bg-[#1c1b18]/35 mb-1" />11Y
             </span>

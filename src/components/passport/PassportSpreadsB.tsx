@@ -109,7 +109,7 @@ const PocketRadioPlayer: React.FC<{
   if (!activeClip) {
     return (
       <div className="rounded-xl bg-[#272622] border border-white/10 p-3.5 text-[#f6f2ea]/80">
-        <div className="bp-font-mono text-[9px] tracking-[0.14em] text-[#77f0b6] uppercase">
+        <div className="bp-font-mono text-[11px] tracking-[0.14em] text-[#77f0b6] uppercase">
           POCKET RADIO · NO CLIPS YET
         </div>
         <p className="bp-font-sans text-[11px] mt-1 leading-snug">
@@ -149,7 +149,7 @@ const PocketRadioPlayer: React.FC<{
 
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="bp-font-mono text-[8.5px] tracking-[0.14em] text-[#77f0b6] uppercase">
+          <div className="bp-font-mono text-[11px] tracking-[0.14em] text-[#77f0b6] uppercase">
             TRACK {safeIdx + 1}/{clips.length} · {activeClip.dateLabel}
           </div>
           <div className="bp-font-sans text-[12px] font-bold truncate mt-0.5">
@@ -219,7 +219,7 @@ const PocketRadioPlayer: React.FC<{
             style={{ width: `${pct}%` }}
           />
         </div>
-        <span className="bp-font-mono text-[8.5px] text-white/75 tabular-nums shrink-0">
+        <span className="bp-font-mono text-[11px] text-white/75 tabular-nums shrink-0">
           {formatSecs(currentTime)} / {formatSecs(duration)}
         </span>
       </div>
@@ -274,7 +274,7 @@ export const Spread04Left: React.FC<
         <div className="rounded-xl bg-[#FFFDF8]/90 border border-black/15 p-4 shadow-xs">
           <div className="flex items-baseline justify-between gap-2">
             <div>
-              <div className="bp-font-mono text-[8.5px] tracking-[0.14em] text-[#5c5952] uppercase">
+              <div className="bp-font-mono text-[11px] tracking-[0.14em] text-[#5c5952] uppercase">
                 ADA PRIMARY TEETH ARCH
               </div>
               <div className="bp-font-serif text-[16px] font-semibold text-[#1c1b18]">
@@ -339,13 +339,13 @@ export const Spread04Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
           <h2 className="bp-font-serif text-[30px] leading-tight text-[#1a1917]">
             Milestones along the way.
           </h2>
-          <div className="bp-font-mono text-[9px] tracking-[0.14em] text-[#5c5952] mt-1.5 uppercase">
+          <div className="bp-font-mono text-[11px] tracking-[0.14em] text-[#5c5952] mt-1.5 uppercase">
             WHEN {stats.childName.toUpperCase()} UNLOCKED EACH LEAP IN {stats.selectedYear}
           </div>
         </div>
 
         {/* Month header rule */}
-        <div className="flex justify-between mt-6 pb-1.5 border-b border-black/15 bp-font-mono text-[9px] text-[#524f49]">
+        <div className="flex justify-between mt-6 pb-1.5 border-b border-black/15 bp-font-mono text-[11px] text-[#524f49]">
           {['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'].map((m, i) => (
             <span key={i}>{m}</span>
           ))}
@@ -379,14 +379,14 @@ export const Spread04Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
                     className="h-[42px] flex flex-col items-center justify-center relative rounded-[1px]"
                     style={{ backgroundColor: pin.color }}
                   >
-                    <span className="absolute top-0.5 left-1 bp-font-mono text-[6px] text-[#1a1917]/80">
+                    <span className="absolute top-0.5 left-1 bp-font-mono text-[11px] text-[#1a1917]/80">
                       {pin.dateLabel}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-white/80 bp-font-mono text-[9px] font-bold text-[#1c1b18] mt-1">
+                    <span className="px-2 py-0.5 rounded-full bg-white/80 bp-font-mono text-[11px] font-bold text-[#1c1b18] mt-1">
                       Q{pin.code}
                     </span>
                   </div>
-                  <div className="text-center bp-font-sans text-[7.5px] font-bold text-[#1c1b18] pt-1 leading-tight truncate">
+                  <div className="text-center bp-font-sans text-[11px] font-bold text-[#1c1b18] pt-1 leading-tight truncate">
                     {pin.shortTitle}
                   </div>
                 </div>
@@ -485,7 +485,7 @@ export const Spread05Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
             </svg>
 
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
-              <span className="bp-font-mono text-[8px] tracking-[0.14em] text-white/85 uppercase">
+              <span className="bp-font-mono text-[11px] tracking-[0.14em] text-white/85 uppercase">
                 PEAK WINDOW
               </span>
               <span className="bp-font-display text-[17px] leading-tight text-[#F4CE54] mt-1">
@@ -522,7 +522,7 @@ export const Spread05Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
 
         {/* Crossed calendar tiles for longest streak */}
         <div className="mt-6">
-          <div className="bp-font-mono text-[9px] tracking-[0.14em] text-[#55524c] uppercase mb-2">
+          <div className="bp-font-mono text-[11px] tracking-[0.14em] text-[#55524c] uppercase mb-2">
             {stats.longestStreak.rangeLabel}
           </div>
           <div className="flex items-center gap-2 min-h-[38px]">
@@ -531,7 +531,7 @@ export const Spread05Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
                 key={`${t.dayNum}-${idx}`}
                 className="relative w-[36px] h-[36px] bg-[#f4da58] border border-black/20 flex items-center justify-center"
               >
-                <span className="absolute top-[2px] left-[3px] bp-font-mono text-[7px] text-[#1a1917]/85 tabular-nums">
+                <span className="absolute top-[2px] left-[3px] bp-font-mono text-[11px] text-[#1a1917]/85 tabular-nums">
                   {t.dayNum}
                 </span>
                 <svg viewBox="0 0 28 28" className="w-5 h-5 mt-1" aria-hidden="true">
@@ -554,7 +554,7 @@ export const Spread05Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
 
         {/* Weekly bar chart */}
         <div className="mt-auto mb-2">
-          <div className="bp-font-mono text-[9px] tracking-[0.14em] text-[#55524c] uppercase mb-3">
+          <div className="bp-font-mono text-[11px] tracking-[0.14em] text-[#55524c] uppercase mb-3">
             YOUR TYPICAL WEEK
           </div>
           <div className="flex items-end justify-between gap-2.5 h-[116px] border-b border-black/15 pb-1">
@@ -569,7 +569,7 @@ export const Spread05Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
               </div>
             ))}
           </div>
-          <div className="flex justify-between gap-2.5 pt-1.5 bp-font-mono text-[9px] text-[#55524c]">
+          <div className="flex justify-between gap-2.5 pt-1.5 bp-font-mono text-[11px] text-[#55524c]">
             {stats.weekdayBars.map((b) => (
               <span
                 key={b.day}
@@ -626,7 +626,7 @@ export const Spread06Left: React.FC<
             <span className="bp-font-display text-[19px] leading-none text-[#77f0b6]">
               VOICE MEMORIES
             </span>
-            <span className="bp-font-mono text-[10px] tracking-[0.12em] text-white/65 tabular-nums">
+            <span className="bp-font-mono text-[11px] tracking-[0.12em] text-white/65 tabular-nums">
               IN {stats.selectedYear}
             </span>
           </div>
@@ -692,19 +692,19 @@ export const Spread06Right: React.FC<SpreadCommonProps> = ({
           outlineOffset: '-2px',
         }}
       >
-        <div className="flex justify-between bp-font-mono text-[7.5px] text-white/90 mb-1">
+        <div className="flex justify-between bp-font-mono text-[11px] text-white/90 mb-1">
           <span>{stats.voiceClips.length} CLIPS</span>
           <span>{String(stats.selectedYear).slice(-2)}</span>
         </div>
         <div className="w-full h-[64px] bg-[#12492d] flex flex-col items-center justify-center text-center px-1">
           <Volume2 className="w-5 h-5 text-[#F4CE54]" />
-          <span className="bp-font-mono text-[7px] text-[#F4CE54] mt-1">KEEPSAKE</span>
+          <span className="bp-font-mono text-[11px] text-[#F4CE54] mt-1">KEEPSAKE</span>
         </div>
         <div className="flex items-end justify-between mt-1.5">
           <span className="bp-font-display text-[13px] leading-none text-white">
             VOICES
           </span>
-          <span className="bp-font-mono text-[7px] text-white/75">{stats.selectedYear}</span>
+          <span className="bp-font-mono text-[11px] text-white/75">{stats.selectedYear}</span>
         </div>
       </div>
 
@@ -717,13 +717,13 @@ export const Spread06Right: React.FC<SpreadCommonProps> = ({
           <span className="bp-font-display text-[18px] leading-none text-[#1c1b18] tracking-[0.04em]">
             ADMIT ONE
           </span>
-          <span className="bp-font-mono text-[8px] font-medium text-[#c0392b] uppercase">
+          <span className="bp-font-mono text-[11px] font-medium text-[#c0392b] uppercase">
             {quote1?.dateLabel ?? stats.selectedYear}
           </span>
         </div>
 
         <div className="flex-1 flex flex-col justify-center py-2">
-          <div className="bp-font-mono text-[7.5px] tracking-[0.12em] text-[#1B6B42] uppercase truncate">
+          <div className="bp-font-mono text-[11px] tracking-[0.12em] text-[#1B6B42] uppercase truncate">
             {quote1?.label ?? 'FAMILY MEMORY'}
           </div>
           <p className="bp-font-sans text-[12.5px] font-semibold text-[#1c1b18] leading-snug line-clamp-4 mt-1.5">
@@ -734,7 +734,7 @@ export const Spread06Right: React.FC<SpreadCommonProps> = ({
         </div>
 
         <div className="border-t border-black/15 pt-2 flex flex-col items-center gap-1">
-          <span className="bp-font-mono text-[6.5px] tracking-[0.14em] text-[#55524c]">
+          <span className="bp-font-mono text-[11px] tracking-[0.14em] text-[#55524c]">
             PRIVATE FAMILY KEEPSAKE
           </span>
           <BarcodeGraphic className="w-full h-[20px]" bars={34} />
@@ -754,13 +754,13 @@ export const Spread06Right: React.FC<SpreadCommonProps> = ({
           <span className="bp-font-display text-[16px] leading-none text-[#1c1b18]">
             ADMIT ONE
           </span>
-          <span className="bp-font-mono text-[8px] font-medium text-[#1B6B42]">
+          <span className="bp-font-mono text-[11px] font-medium text-[#1B6B42]">
             {quote2?.dateLabel ?? stats.selectedYear}
           </span>
         </div>
 
         <div className="flex-1 flex flex-col justify-center py-1.5">
-          <div className="bp-font-mono text-[7px] tracking-[0.1em] text-[#3b4768] uppercase truncate">
+          <div className="bp-font-mono text-[11px] tracking-[0.1em] text-[#3b4768] uppercase truncate">
             {quote2?.label ?? 'CHAPTER NOTE'}
           </div>
           <p className="bp-font-sans text-[11.5px] font-semibold text-[#1c1b18] leading-snug line-clamp-4 mt-1">
@@ -771,7 +771,7 @@ export const Spread06Right: React.FC<SpreadCommonProps> = ({
         </div>
 
         <div className="border-t border-black/15 pt-1.5 flex flex-col items-center gap-1">
-          <span className="bp-font-mono text-[6px] tracking-[0.1em] text-[#454a52] uppercase">
+          <span className="bp-font-mono text-[11px] tracking-[0.1em] text-[#454a52] uppercase">
             LOG · {stats.selectedYear}
           </span>
           <BarcodeGraphic className="w-full h-[18px]" bars={30} />
@@ -824,7 +824,7 @@ export const Spread07Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
         {/* Languages & On-Device Privacy Postmark */}
         <div className="mt-auto rounded-[6px] border border-black/10 bg-[#ece9e2]/80 p-4">
           <div className="flex items-center justify-between mb-2">
-            <span className="bp-font-mono text-[8.5px] tracking-[0.14em] text-[#55524c] uppercase">
+            <span className="bp-font-mono text-[11px] tracking-[0.14em] text-[#55524c] uppercase">
               LANGUAGES &amp; PRIVACY
             </span>
             <span className="inline-flex gap-1.5">
@@ -838,11 +838,11 @@ export const Spread07Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
               <div className="bp-font-sans text-[13px] font-bold text-[#1c1b18]">
                 {stats.languageLabel}
               </div>
-              <div className="bp-font-mono text-[8px] text-[#55524c] uppercase mt-0.5">
+              <div className="bp-font-mono text-[11px] text-[#55524c] uppercase mt-0.5">
                 100% STORED ON THIS DEVICE
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-md bg-[#1B6B42] text-[#FFFDF8] bp-font-mono text-[8px] font-medium">
+            <span className="px-2.5 py-1 rounded-md bg-[#1B6B42] text-[#FFFDF8] bp-font-mono text-[11px] font-medium">
               PRIVATE
             </span>
           </div>
@@ -870,7 +870,7 @@ export const Spread07Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
         </div>
 
         <div className="border-t border-black/10 mt-6 pt-4">
-          <div className="bp-font-mono text-[9px] tracking-[0.16em] text-[#77736b] uppercase">
+          <div className="bp-font-mono text-[11px] tracking-[0.16em] text-[#77736b] uppercase">
             NEXT MILESTONE AHEAD
           </div>
           {stats.nextMilestone ? (
@@ -878,7 +878,7 @@ export const Spread07Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
               <div className="bp-font-sans text-[17px] font-bold text-[#1c1b18] mt-1.5 leading-snug">
                 Quest {stats.nextMilestone.code}: {stats.nextMilestone.title}
               </div>
-              <div className="bp-font-mono text-[9.5px] text-[#1B6B42] mt-1">
+              <div className="bp-font-mono text-[11px] text-[#1B6B42] mt-1">
                 AVG WINDOW · {stats.nextMilestone.avgWindowLabel}
               </div>
               <p className="bp-font-serif italic text-[15px] text-[#55524c] mt-2 line-clamp-3 leading-snug">
@@ -927,7 +927,7 @@ export const BackCoverPrintLeft: React.FC<SpreadCommonProps> = ({ stats, theme }
         <DotMatrixFoxLogo variant="deboss" starry={isStarry} />
       </div>
       <div className="absolute bottom-[36px] left-0 right-0 flex justify-center pr-[20px]">
-        <span className="bp-font-mono text-[8.5px] tracking-[0.18em] bp-foil-text uppercase">
+        <span className="bp-font-mono text-[11px] tracking-[0.18em] bp-foil-text uppercase">
           {stats.childName} · LOG PASSPORT {stats.selectedYear}
         </span>
       </div>

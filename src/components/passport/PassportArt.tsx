@@ -266,7 +266,7 @@ export const YearSealedStamp: React.FC<{ year: number; className?: string }> = (
     <span className="bp-font-display text-[28px] leading-[0.95] tracking-[0.02em] my-0.5 tabular-nums">
       YEAR {year}
     </span>
-    <span className="bp-font-mono text-[8.5px] tracking-[0.26em] font-medium opacity-85">
+    <span className="bp-font-mono text-[11px] tracking-[0.26em] font-medium opacity-85">
       SEALED
     </span>
   </div>
@@ -311,7 +311,7 @@ export const GrowingNextSeal: React.FC<{ year: number; className?: string }> = (
         <circle cx="60" cy="60" r="39" fill="none" stroke="rgba(255,248,200,0.6)" strokeWidth="0.8" strokeDasharray="2 2" />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-[#3d2d07]">
-        <span className="bp-font-mono text-[7.5px] font-medium tracking-[0.2em]">GROWING</span>
+        <span className="bp-font-mono text-[11px] font-medium tracking-[0.2em]">GROWING</span>
         <span className="bp-font-display text-[22px] leading-none tracking-[0.01em] mt-0.5 tabular-nums">
           {year}
         </span>

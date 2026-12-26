@@ -30,11 +30,11 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   }, [setScreen]);
 
   return (
-    <div className="min-h-[100dvh] flex flex-col lg:flex-row">
+    <div className="min-h-[100svh] flex flex-col lg:flex-row">
       {/* Desktop Left Rail */}
       <aside
         aria-label="Primary LOG navigation"
-        className={`hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-[100dvh] overflow-y-auto overscroll-contain border-r surface-frosted text-ink-black ${
+        className={`hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-[100svh] overflow-y-auto overscroll-contain border-r surface-frosted text-ink-black ${
           theme === 'starry'
             ? 'bg-night-indigo/72 border-white/12'
             : theme === 'dark'
@@ -61,7 +61,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 type="button"
                 onClick={() => setScreen(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`w-full min-h-[48px] px-4 py-3 rounded-2xl flex items-center gap-3.5 font-playful text-base font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`w-full min-h-[48px] px-4 py-3 rounded-2xl flex items-center gap-3.5 font-friendly text-base font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-meadow-light/95 text-meadow-green shadow-xs'
                     : 'text-ink-black/80 hover:bg-cream-card/60 hover:text-ink-black'
@@ -102,7 +102,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 />
               </span>
             </button>
-            <span className="font-friendly text-[11px] font-semibold text-on-surface-variant">
+            <span className="font-friendly text-xs font-semibold text-on-surface-variant">
               {jayaListening ? 'Listening…' : 'Hey Jaya'}
             </span>
           </div>
@@ -123,7 +123,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <div className="absolute inset-0 bg-gradient-to-t from-surface-lowest via-transparent to-transparent" />
             </div>
             <div className="px-4 pb-3.5 pt-1 flex flex-col gap-1">
-              <p className="font-playful text-sm font-bold text-ink-black truncate">
+              <p className="font-friendly text-sm font-bold text-ink-black truncate">
                 {profile.childName || 'Little One'}
               </p>
               {ageLabel && (
@@ -138,7 +138,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <button
             type="button"
             onClick={() => setScreen('profile')}
-            className="w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center justify-center gap-1.5 font-playful text-xs font-semibold text-ink-black/80 hover:bg-cream-card/60 hover:text-ink-black transition-colors cursor-pointer"
+            className="w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center justify-center gap-1.5 font-friendly text-xs font-semibold text-ink-black/80 hover:bg-cream-card/60 hover:text-ink-black transition-colors cursor-pointer"
           >
             <UserRound className="w-3.5 h-3.5 shrink-0" />
             <span>Family Profile</span>
@@ -230,7 +230,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 }`}
               >
                 <Icon className="w-5 h-5" strokeWidth={active ? 2.5 : 2} />
-                <span className="font-playful text-[11px] font-semibold leading-none whitespace-nowrap">
+                <span className="font-friendly text-xs font-semibold leading-none whitespace-nowrap">
                   {label}
                 </span>
               </span>
@@ -304,7 +304,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 }`}
               >
                 <Icon className="w-5 h-5" strokeWidth={active ? 2.5 : 2} />
-                <span className="font-playful text-[11px] font-semibold leading-none whitespace-nowrap">
+                <span className="font-friendly text-xs font-semibold leading-none whitespace-nowrap">
                   {label}
                 </span>
               </span>
@@ -336,7 +336,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             }`}
           >
             <UserRound className="w-5 h-5" strokeWidth={screen === 'profile' ? 2.5 : 2} />
-            <span className="font-playful text-[11px] font-semibold leading-none whitespace-nowrap">
+            <span className="font-friendly text-xs font-semibold leading-none whitespace-nowrap">
               Profile
             </span>
           </span>
