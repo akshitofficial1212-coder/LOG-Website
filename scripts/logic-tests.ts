@@ -53,6 +53,7 @@ import {
 import { appendActionTrail, clearActionTrail, loadActionTrail } from '../src/lib/actionTrail';
 import { getIstThemeInfo } from '../src/lib/istTheme';
 import { hasExplicitSaveIntent, sanitizeUntrustedSnippet } from '../src/lib/jayaSafety';
+import { resolveGalleryPermission, shouldSyncFolderToVault } from '../src/lib/galleryScanner';
 import { SUPPORTED_LANGUAGES } from '../src/types/log';
 import type { FamilyProfile, JournalEntry, MilestoneProgress } from '../src/types/log';
 
@@ -483,14 +484,60 @@ async function asyncChecks() {
   globalThis.fetch = originalFetch;
   passed += 1;
   console.log('ok  retry: 503 is retried, 400 is not, retries stop');
+
+  // Pure gallery auto-sync decision tests
+  assert.equal(await resolveGalleryPermission(null), 'none');
+  assert.equal(await resolveGalleryPermission({}), 'granted');
+  assert.equal(await resolveGalleryPermission({ queryPermission: async () => 'granted' }), 'granted');
+  assert.equal(await resolveGalleryPermission({ queryPermission: async () => 'prompt' }), 'prompt');
+  assert.equal(await resolveGalleryPermission({ queryPermission: async () => 'denied' }), 'denied');
+  assert.equal(
+    await resolveGalleryPermission({
+      queryPermission: async () => {
+        throw new Error('blocked');
+      },
+    }),
+    'prompt',
+  );
+  passed += 1;
+  console.log('ok  gallery: resolveGalleryPermission handles granted, prompt, denied, missing, and errors');
+
+  const now = 1_000_000;
+  assert.equal(
+    shouldSyncFolderToVault({ newestFolderMs: 5000, newestVaultMs: 4000, lastSyncAtMs: now - 10_000, nowMs: now }),
+    false,
+    'must skip inside 60s cooldown',
+  );
+  assert.equal(
+    shouldSyncFolderToVault({ newestFolderMs: 0, newestVaultMs: 0, lastSyncAtMs: 0, nowMs: now }),
+    false,
+    'must skip empty folder',
+  );
+  assert.equal(
+    shouldSyncFolderToVault({ newestFolderMs: 5000, newestVaultMs: 0, lastSyncAtMs: 0, nowMs: now }),
+    true,
+    'must sync when vault is empty and folder has photos',
+  );
+  assert.equal(
+    shouldSyncFolderToVault({ newestFolderMs: 5000, newestVaultMs: 5000, lastSyncAtMs: now - 120_000, nowMs: now }),
+    false,
+    'must skip blob read when newest folder photo is not newer than vault',
+  );
+  assert.equal(
+    shouldSyncFolderToVault({ newestFolderMs: 6000, newestVaultMs: 5000, lastSyncAtMs: now - 120_000, nowMs: now }),
+    true,
+    'must sync when folder has a newer photo after cooldown',
+  );
+  passed += 1;
+  console.log('ok  gallery: shouldSyncFolderToVault gates cooldown, empty folder, and metadata cursor');
 }
 
 async function main() {
   try {
     await asyncChecks();
   } catch (err) {
-    failures.push('retry: 503 is retried, 400 is not, retries stop');
-    console.log(`FAIL retry — ${(err as Error).message}`);
+    failures.push('async checks');
+    console.log(`FAIL async checks — ${(err as Error).message}`);
   }
   console.log(`\n${passed} logic checks passed${failures.length ? `, ${failures.length} FAILED` : ''}`);
   if (failures.length) {

@@ -97,6 +97,7 @@ interface LogContextValue {
   galleryBlockedInIframe: boolean;
   galleryVaultCount: number;
   connectGallery: () => Promise<void>;
+  resumeGalleryPrompt: () => void;
   approvePhotosOnce: (options?: { attachIfReady?: boolean }) => Promise<void>;
   triggerVaultImport: () => void;
   clearVault: () => Promise<void>;
@@ -136,6 +137,8 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const galleryPermissionStateRef = useRef<GalleryPermissionState>('none');
   const galleryBlockedInIframeRef = useRef(false);
   const galleryHydratedRef = useRef(false);
+  const syncingGalleryRef = useRef(false);
+  const gesturePromptedRef = useRef(false);
   const theme: AppThemeMode = themeOverride === 'auto' ? istInfo.theme : themeOverride;
 
   const setThemeOverride = useCallback((mode: ThemeOverride) => {
@@ -292,35 +295,30 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       void getConnectedGalleryStatus().then(applyGalleryStatus).catch(() => {});
     };
     const syncGallery = () => {
+      if (syncingGalleryRef.current) return;
+      syncingGalleryRef.current = true;
       // Silent first: when the browser still grants the folder ("Allow on every
-      // visit"), the newest photos are copied into the vault with no prompt.
+      // visit"), newer photos are copied into the vault with no prompt (gated by
+      // a metadata-only lastModified cursor and 60s cooldown).
       void autoSyncGalleryVault()
         .catch(() => null)
         .then(() => getConnectedGalleryStatus())
         .then(applyGalleryStatus)
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          syncingGalleryRef.current = false;
+        });
     };
     const onVisibility = () => {
       if (document.visibilityState === 'visible') syncGallery();
     };
-    // First tap after hydration: if the folder permission lapsed to 'prompt',
-    // re-ask once synchronously inside the gesture (avoiding clicks on explicit
-    // gallery buttons). With "Allow on every visit" autoSyncGalleryVault()
-    // already handles later visits silently.
-    let gestureHandled = false;
-    const onFirstGesture = (event: PointerEvent) => {
-      if (gestureHandled || !galleryHydratedRef.current) return;
-      if (galleryBlockedInIframeRef.current || galleryPermissionStateRef.current !== 'prompt') return;
-      const target = event.target as Element | null;
-      if (target?.closest?.('[data-gallery-action="true"]')) return;
-      gestureHandled = true;
-      window.removeEventListener('pointerdown', onFirstGesture, true);
-      void resumeGalleryPermissionOnGesture().then(() => {
-        refreshGalleryStatus();
-      });
-    };
-    window.addEventListener('pointerdown', onFirstGesture, true);
-    // While the tab stays open, keep the vault fresh every two minutes.
+    if (!gallerySupported) {
+      refreshGalleryStatus();
+      return () => {
+        cancelled = true;
+      };
+    }
+    // While the tab stays open on supported desktop browsers, keep the vault fresh every two minutes.
     const syncTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible') syncGallery();
     }, 120_000);
@@ -331,7 +329,6 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       cancelled = true;
       window.removeEventListener('focus', syncGallery);
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pointerdown', onFirstGesture, true);
       window.clearInterval(syncTimer);
     };
   }, [gallerySupported]);
@@ -638,6 +635,26 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [jayaEngine, pushToast]);
 
+  // Runs only from an intentional gesture (opening the history drawer), once per
+  // app open, and only when a previously connected folder lapsed to 'prompt'.
+  const resumeGalleryPrompt = useCallback(() => {
+    if (!gallerySupported || gesturePromptedRef.current || !galleryHydratedRef.current) return;
+    if (galleryBlockedInIframeRef.current || galleryPermissionStateRef.current !== 'prompt') return;
+    gesturePromptedRef.current = true;
+    void resumeGalleryPermissionOnGesture()
+      .then(() => getConnectedGalleryStatus())
+      .then((status) => {
+        galleryPermissionStateRef.current = status.permissionState;
+        galleryBlockedInIframeRef.current = Boolean(status.blockedInIframe);
+        setGalleryConnected(status.connected);
+        setGalleryPermissionState(status.permissionState);
+        setGalleryFolderName(status.folderName);
+        setGalleryBlockedInIframe(Boolean(status.blockedInIframe));
+        setGalleryVaultCount(status.vaultCount);
+      })
+      .catch(() => {});
+  }, [gallerySupported]);
+
   const approvePhotosOnce = useCallback(async (options?: { attachIfReady?: boolean }) => {
     const isDesktop =
       typeof navigator !== 'undefined' &&
@@ -894,6 +911,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       galleryBlockedInIframe,
       galleryVaultCount,
       connectGallery,
+      resumeGalleryPrompt,
       approvePhotosOnce,
       triggerVaultImport,
       clearVault,
@@ -940,6 +958,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       galleryBlockedInIframe,
       galleryVaultCount,
       connectGallery,
+      resumeGalleryPrompt,
       approvePhotosOnce,
       triggerVaultImport,
       clearVault,

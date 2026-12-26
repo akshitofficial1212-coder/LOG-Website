@@ -221,7 +221,7 @@ let activeSyncPromise: Promise<{
 }> | null = null;
 let lastSilentSyncAtMs = 0;
 let syncGeneration = 0;
-const SILENT_SYNC_COOLDOWN_MS = 15_000;
+const SILENT_SYNC_COOLDOWN_MS = 60_000;
 
 async function saveGalleryHandle(handle: GalleryDirectoryHandleLike): Promise<void> {
   const db = await openHandlesDb();
@@ -384,6 +384,71 @@ export async function getGalleryVaultCount(): Promise<number> {
     idbCount = 0;
   }
   return idbCount > 0 ? idbCount : sessionPickedPhotos.length;
+}
+
+/**
+ * Metadata-only newest timestamp from the vault using the `lastModified` key
+ * cursor — never loads photo blobs into memory.
+ */
+async function getNewestVaultLastModified(): Promise<number> {
+  try {
+    const db = await openHandlesDb();
+    return await new Promise<number>((resolve) => {
+      const tx = db.transaction(VAULT_STORE_NAME, 'readonly');
+      const store = tx.objectStore(VAULT_STORE_NAME);
+      if (!store.indexNames.contains('lastModified')) {
+        resolve(0);
+        return;
+      }
+      const req = store.index('lastModified').openKeyCursor(null, 'prev');
+      req.onsuccess = () => {
+        const cursor = req.result;
+        const key = cursor ? Number(cursor.key) : 0;
+        resolve(Number.isFinite(key) && key > 0 ? key : 0);
+      };
+      req.onerror = () => resolve(0);
+    });
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Pure permission resolver so silent-sync eligibility can be unit-tested
+ * without IndexedDB or the File System Access API.
+ */
+export async function resolveGalleryPermission(
+  handle: Pick<GalleryDirectoryHandleLike, 'queryPermission'> | null | undefined,
+): Promise<GalleryPermissionState> {
+  if (!handle) return 'none';
+  if (typeof handle.queryPermission !== 'function') return 'granted';
+  try {
+    const state = await handle.queryPermission({ mode: 'read' });
+    if (state === 'granted') return 'granted';
+    if (state === 'denied') return 'denied';
+    return 'prompt';
+  } catch {
+    return 'prompt';
+  }
+}
+
+/**
+ * Pure gate deciding whether a silent sync should read/write vault blobs.
+ * Avoids expensive `objectStore.getAll()` blob reads when nothing in the
+ * folder is newer than the newest vaulted photo or inside the cooldown window.
+ */
+export function shouldSyncFolderToVault(input: {
+  newestFolderMs: number;
+  newestVaultMs: number;
+  lastSyncAtMs: number;
+  nowMs: number;
+  cooldownMs?: number;
+}): boolean {
+  const cooldown = input.cooldownMs ?? SILENT_SYNC_COOLDOWN_MS;
+  if (input.lastSyncAtMs > 0 && input.nowMs - input.lastSyncAtMs < cooldown) return false;
+  if (!Number.isFinite(input.newestFolderMs) || input.newestFolderMs <= 0) return false;
+  if (!Number.isFinite(input.newestVaultMs) || input.newestVaultMs <= 0) return true;
+  return input.newestFolderMs > input.newestVaultMs;
 }
 
 export async function clearGalleryVault(): Promise<void> {
@@ -590,9 +655,13 @@ async function collectImagesRecursive(
   }
 }
 
-async function syncFolderToVaultDetailed(handle: GalleryDirectoryHandleLike): Promise<{
+async function syncFolderToVaultDetailed(
+  handle: GalleryDirectoryHandleLike,
+  options?: { onlyIfNewer?: boolean },
+): Promise<{
   ok: boolean;
   total: number;
+  skipped?: boolean;
   quotaExceeded?: boolean;
   permissionLost?: boolean;
   folderMissing?: boolean;
@@ -609,6 +678,21 @@ async function syncFolderToVaultDetailed(handle: GalleryDirectoryHandleLike): Pr
         return { ok: false, total: 0 };
       }
       collected.sort((a, b) => b.file.lastModified - a.file.lastModified);
+      if (options?.onlyIfNewer) {
+        const newestFolderMs = collected[0]?.file.lastModified ?? 0;
+        const newestVaultMs = await getNewestVaultLastModified();
+        if (
+          !shouldSyncFolderToVault({
+            newestFolderMs,
+            newestVaultMs,
+            lastSyncAtMs: 0,
+            nowMs: Date.now(),
+          })
+        ) {
+          lastSilentSyncAtMs = Date.now();
+          return { ok: false, total: await getGalleryVaultCount(), skipped: true };
+        }
+      }
       const res = await writeItemsToVault(collected.slice(0, MAX_FOLDER_SYNC_TO_VAULT), {
         materializeBlob: true,
       });
@@ -861,16 +945,7 @@ export async function getConnectedGalleryStatus(): Promise<GalleryStatus> {
     };
   }
 
-  let permissionState: GalleryPermissionState = 'granted';
-  if (typeof handle.queryPermission === 'function') {
-    try {
-      const state = await handle.queryPermission({ mode: 'read' });
-      permissionState = state === 'granted' ? 'granted' : state === 'denied' ? 'denied' : 'prompt';
-    } catch {
-      permissionState = 'prompt';
-    }
-  }
-
+  const permissionState = await resolveGalleryPermission(handle);
   const folderGranted = permissionState === 'granted';
   cachedPermissionState = permissionState;
   return {
@@ -904,10 +979,10 @@ export async function autoSyncGalleryVault(): Promise<number | null> {
   const handle = await loadGalleryHandle();
   if (!handle || typeof handle.queryPermission !== 'function') return null;
   try {
-    const perm = await handle.queryPermission({ mode: 'read' });
-    cachedPermissionState = perm === 'granted' ? 'granted' : perm === 'denied' ? 'denied' : 'prompt';
+    const perm = await resolveGalleryPermission(handle);
+    cachedPermissionState = perm;
     if (perm !== 'granted') return null;
-    const res = await syncFolderToVaultDetailed(handle);
+    const res = await syncFolderToVaultDetailed(handle, { onlyIfNewer: true });
     return res.ok ? res.total : null;
   } catch {
     return null;

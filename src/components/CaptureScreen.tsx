@@ -91,6 +91,7 @@ export const CaptureScreen: React.FC = () => {
     galleryBlockedInIframe,
     galleryVaultCount,
     connectGallery,
+    resumeGalleryPrompt,
     approvePhotosOnce,
     clearVault,
     pushToast,
@@ -192,7 +193,10 @@ export const CaptureScreen: React.FC = () => {
         <div className="max-w-5xl mx-auto flex items-center justify-end gap-2 min-h-[3.5rem] sm:min-h-[4rem]">
           <button
             type="button"
-            onClick={() => setHistoryOpen(true)}
+            onClick={() => {
+              resumeGalleryPrompt();
+              setHistoryOpen(true);
+            }}
             aria-label="Open chat history"
             className="min-w-[44px] min-h-[44px] px-3 rounded-2xl bg-cream-card/86 surface-frosted border border-outline-variant/80 text-ink-black shadow-sm inline-flex items-center justify-center gap-1.5 hover:opacity-95 cursor-pointer shrink-0"
           >
@@ -843,7 +847,6 @@ export const CaptureScreen: React.FC = () => {
                 <div className="flex items-stretch">
                   <button
                     type="button"
-                    data-gallery-action="true"
                     onClick={() => void approvePhotosOnce()}
                     className={`flex-1 min-w-0 min-h-[40px] px-3 py-1.5 flex items-center gap-2.5 font-playful text-[12.5px] font-semibold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--hd-pine)] ${
                       galleryVaultCount > 0
@@ -883,7 +886,6 @@ export const CaptureScreen: React.FC = () => {
                   {galleryVaultCount > 0 && (
                     <button
                       type="button"
-                      data-gallery-action="true"
                       onClick={() => void clearVault()}
                       aria-label="Clear saved photos vault"
                       title="Clear saved photos vault (keeps your journal entries)"
@@ -897,10 +899,13 @@ export const CaptureScreen: React.FC = () => {
                 {gallerySupported && !galleryBlockedInIframe && galleryVaultCount > 0 && (
                   <button
                     type="button"
-                    data-gallery-action="true"
                     onClick={() => void connectGallery()}
                     className="w-full min-h-[40px] px-3 py-1.5 flex items-center gap-2.5 font-playful text-[12.5px] font-semibold bg-transparent text-[var(--hd-ink)] hover:bg-[var(--hd-card-hover)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--hd-pine)]"
-                    title="Photos sync automatically while this folder is allowed"
+                    title={
+                      galleryPermissionState === 'prompt'
+                        ? 'Allow this folder again to resume automatic photo sync'
+                        : 'Photos sync automatically while this folder is allowed'
+                    }
                   >
                     <span
                       className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${
@@ -917,7 +922,11 @@ export const CaptureScreen: React.FC = () => {
                         : 'Refresh from PC folder'}
                     </span>
                     <span className="font-friendly text-[11.5px] font-medium text-[var(--hd-ink-muted)] whitespace-nowrap shrink-0">
-                      {galleryConnected ? 'Auto' : 'Sync'}
+                      {galleryConnected
+                        ? 'Auto'
+                        : galleryPermissionState === 'prompt'
+                          ? 'Auto after allow'
+                          : 'Sync'}
                     </span>
                   </button>
                 )}
