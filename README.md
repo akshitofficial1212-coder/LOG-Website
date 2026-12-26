@@ -54,7 +54,7 @@ Node 20+, and a Sarvam API key.
 npm install
 cp .env.example .env        # add SARVAM_API_KEY
 npm run lint                # tsc --noEmit
-npm test                    # 26 agent + 41 logic + 36 server checks
+npm test                    # 103 automated checks (26 agent + 41 logic + 36 server)
 npm run dev                 # http://localhost:3000
 ```
 

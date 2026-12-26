@@ -14,7 +14,6 @@ export const SignInScreen: React.FC = () => {
     setScreen,
     updateProfile,
     commitEntry,
-    markQuestAchieved,
   } = useLog();
 
   const [childName, setChildName] = useState(profile.childName);
@@ -129,7 +128,6 @@ export const SignInScreen: React.FC = () => {
             verificationStatus: 'verified',
             createdAt: daysAgoIso(3),
           });
-          await markQuestAchieved('q-3-3', 'verified');
         }
         updateProfile({
           childName: childName.trim(),
