@@ -158,7 +158,6 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
   entries,
   onRemoveEntry,
   onRecordMoment,
-  emptyText = 'No recordings logged here yet. Record a voice memory, note, or photo anytime.',
 }) => {
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -169,23 +168,7 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
   };
 
   if (entries.length === 0) {
-    return (
-      <div className="rounded-xl border border-dashed border-outline-variant bg-surface-lowest/75 p-3.5 flex flex-col gap-2.5 text-center">
-        <p className="font-friendly text-xs text-on-surface-variant leading-relaxed">
-          {emptyText}
-        </p>
-        {onRecordMoment && (
-          <button
-            type="button"
-            onClick={onRecordMoment}
-            className="min-h-[40px] px-4 rounded-xl bg-coral-joy text-on-coral-joy font-friendly text-xs font-bold inline-flex items-center justify-center gap-1.5 self-center hover:opacity-95 cursor-pointer"
-          >
-            <Mic className="w-3.5 h-3.5" />
-            <span>Record a moment</span>
-          </button>
-        )}
-      </div>
-    );
+    return null;
   }
 
   return (
@@ -202,7 +185,7 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
         return (
           <div
             key={entry.id}
-            className="rounded-xl bg-surface-lowest/95 dark:bg-[#1E293B]/90 border border-outline-variant/85 dark:border-white/15 overflow-hidden transition-colors"
+            className="rounded-xl bg-white/[0.02] dark:bg-white/[0.02] backdrop-blur-md border border-white/35 dark:border-white/15 overflow-hidden transition-colors"
           >
             <button
               type="button"

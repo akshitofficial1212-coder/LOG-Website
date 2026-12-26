@@ -170,6 +170,22 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           >
             <LogWordmark className="text-xl" />
           </button>
+
+          <button
+            type="button"
+            onClick={() => setScreen('profile')}
+            aria-label="Family profile"
+            className={`min-h-[40px] px-3 rounded-full border inline-flex items-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+              theme === 'starry'
+                ? 'bg-white/10 hover:bg-white/18 border-[#FDE68A]/30 text-[#F8FAFC]'
+                : theme === 'dark'
+                  ? 'bg-white/8 hover:bg-white/15 border-white/16 text-[#F5F1E8]'
+                  : 'bg-cream-card/80 hover:bg-cream-card border-outline-variant/85 text-ink-black shadow-2xs'
+            }`}
+          >
+            <UserRound className="w-4 h-4 shrink-0" />
+            <span>Profile</span>
+          </button>
         </div>
 
         {children}
@@ -178,7 +194,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       {/* Mobile Bottom Navigation blended with local meadow / wood / garden ground colors (and merged with Jaya voice bar) */}
       <nav
         aria-label="LOG mobile navigation"
-        className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 safe-bottom-bar surface-frosted px-2 flex items-center justify-around transition-colors duration-300 ${
+        className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 safe-bottom-bar surface-frosted px-3 grid grid-cols-[1fr_auto_1fr] items-center transition-colors duration-300 ${
           screen === 'capture'
             ? theme === 'starry'
               ? 'border-t border-white/10 bg-[#262358]/92'
@@ -222,10 +238,10 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               onClick={() => setScreen(id)}
               aria-current={active ? 'page' : undefined}
-              className="flex-1 min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer"
+              className="w-full min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer"
             >
               <span
-                className={`px-2.5 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
+                className={`px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
                   active ? activePillClass : inactiveClass
                 }`}
               >
@@ -238,8 +254,8 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           );
         })}
 
-        {/* Middle Circular Voice Action Button (rainbow waves pop only when Jaya wakes) */}
-        <div className="shrink-0 px-1 flex items-center justify-center">
+        {/* Middle Circular Voice Action Button (exact center of bottom bar) */}
+        <div className="shrink-0 px-2 flex items-center justify-center">
           <button
             type="button"
             onClick={triggerJayaVoice}
@@ -296,10 +312,10 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               onClick={() => setScreen(id)}
               aria-current={active ? 'page' : undefined}
-              className="flex-1 min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer"
+              className="w-full min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer"
             >
               <span
-                className={`px-2.5 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
+                className={`px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
                   active ? activePillClass : inactiveClass
                 }`}
               >
@@ -311,36 +327,6 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </button>
           );
         })}
-
-        <button
-          type="button"
-          onClick={() => setScreen('profile')}
-          aria-label="Family profile"
-          className="flex-1 min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer"
-        >
-          <span
-            className={`px-2.5 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
-              screen === 'profile'
-                ? theme === 'starry'
-                  ? 'bg-[#FDE68A]/20 text-[#FDE68A] ring-1 ring-[#FDE68A]/45'
-                  : theme === 'dark'
-                    ? 'bg-[#6EE7B7]/16 text-[#A7F3D0] ring-1 ring-[#6EE7B7]/35'
-                    : 'bg-[#FAF1D4]/94 text-[#23471E] shadow-xs'
-                : theme === 'starry'
-                  ? 'text-[#E2E8F0]/82 hover:text-[#FFFDF8]'
-                  : theme === 'dark'
-                    ? 'text-[#D6D3CB]/82 hover:text-[#FFFDF8]'
-                    : screen === 'capture'
-                      ? 'text-ink-black/75 hover:text-ink-black'
-                      : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]'
-            }`}
-          >
-            <UserRound className="w-5 h-5" strokeWidth={screen === 'profile' ? 2.5 : 2} />
-            <span className="font-friendly text-xs font-semibold leading-none whitespace-nowrap">
-              Profile
-            </span>
-          </span>
-        </button>
       </nav>
     </div>
   );

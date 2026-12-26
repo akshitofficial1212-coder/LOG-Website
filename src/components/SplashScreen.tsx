@@ -4,7 +4,7 @@ import { LogWordmark } from './LogWordmark';
 import { APP_IMAGES } from '../lib/images';
 import { getInitialScreenAfterSplash } from '../lib/guardrails';
 
-const SPLASH_DURATION_MS = 900;
+const SPLASH_MS = 900;
 
 export const SplashScreen: React.FC = () => {
   const { profile, setScreen, theme, markIstGreetingSeen } = useLog();
@@ -17,14 +17,15 @@ export const SplashScreen: React.FC = () => {
     const timer = window.setTimeout(() => {
       markIstGreetingSeen();
       setScreen(nextScreen);
-    }, SPLASH_DURATION_MS);
+    }, SPLASH_MS);
     return () => window.clearTimeout(timer);
   }, [markIstGreetingSeen, nextScreen, setScreen]);
 
   const isDark = theme === 'dark' || theme === 'starry';
+  const progressBarClass = 'h-full w-0 rounded-full bg-meadow-green loading-bar';
 
   return (
-    <div className="min-h-[100svh] w-full text-ink-black overflow-hidden">
+    <div className="relative min-h-[100svh] w-full text-ink-black overflow-hidden">
       {/* Mobile: Full-bleed waving-fox cottage illustration with unboxed sky branding & bottom progress */}
       <div className="lg:hidden relative min-h-[100svh] flex flex-col justify-between overflow-hidden px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
         {/* Subtle full-screen portrait splash artwork layered over the animated sky */}
@@ -63,7 +64,7 @@ export const SplashScreen: React.FC = () => {
           </p>
         </header>
 
-        {/* Bottom meadow loading progress & immediate skip action */}
+        {/* Bottom meadow loading progress */}
         <footer className="relative z-10 flex flex-col items-center gap-3 pb-2">
           <div
             className="w-full max-w-xs bg-cream-card/90 backdrop-blur-md border border-outline-variant rounded-full p-1 shadow-md"
@@ -71,7 +72,7 @@ export const SplashScreen: React.FC = () => {
             aria-label="Loading LOG"
           >
             <div className="w-full h-2.5 rounded-full bg-surface-container overflow-hidden">
-              <div className="h-full w-0 rounded-full bg-meadow-green loading-bar" />
+              <div className={progressBarClass} />
             </div>
           </div>
         </footer>
@@ -99,10 +100,9 @@ export const SplashScreen: React.FC = () => {
               aria-label="Loading LOG"
             >
               <div className="w-full h-2.5 rounded-full bg-surface-container overflow-hidden">
-                <div className="h-full w-0 rounded-full bg-meadow-green loading-bar" />
+                <div className={progressBarClass} />
               </div>
             </div>
-
           </div>
         </div>
 

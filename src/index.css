@@ -213,7 +213,7 @@
 }
 
 .loading-bar {
-  animation: loadFill 2.3s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  animation: loadFill 0.9s cubic-bezier(0.23, 1, 0.32, 1) forwards;
 }
 
 @keyframes sheet-enter {
@@ -609,6 +609,118 @@
 .storybook-butterfly-btn:hover {
   filter: drop-shadow(0 0 10px rgba(253, 230, 138, 0.95));
 }
+
+/* Scroll-linked uncover & fade-out for Quest Map milestones, stepping stones, and labels */
+.quest-reveal-icon,
+.quest-reveal-label {
+  transition:
+    opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    clip-path 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.quest-reveal-node[data-revealed='false'] .quest-reveal-icon {
+  opacity: 0;
+  transform: scale(0.9);
+  pointer-events: none;
+}
+
+.quest-reveal-node[data-revealed='true'] .quest-reveal-icon {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.quest-reveal-node[data-revealed='false'] .quest-reveal-label {
+  opacity: 0;
+  clip-path: inset(0 18% 0 18% round 14px);
+  transform: translate3d(0, 6px, 0);
+  pointer-events: none;
+}
+
+.quest-reveal-node[data-revealed='true'] .quest-reveal-label {
+  opacity: 1;
+  clip-path: inset(0 0 0 0 round 14px);
+  transform: translate3d(0, 0, 0);
+  transition-delay: 60ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quest-reveal-node[data-revealed='false'] .quest-reveal-icon,
+  .quest-reveal-node[data-revealed='false'] .quest-reveal-label,
+  .quest-reveal-node[data-revealed='true'] .quest-reveal-icon,
+  .quest-reveal-node[data-revealed='true'] .quest-reveal-label {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+    pointer-events: auto !important;
+    transition: none !important;
+  }
+}
+
+/* Quest Map glowing dashed trail, calm checkpoint ripple, and stopped-streak ember */
+@keyframes questDashFlow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -42;
+  }
+}
+
+@keyframes questCheckpointRipple {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.46;
+  }
+  100% {
+    transform: scale(2.05);
+    opacity: 0;
+  }
+}
+
+@keyframes questEmberRest {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.18);
+  }
+}
+
+.quest-dash-flow {
+  animation: questDashFlow 5.8s linear infinite;
+}
+
+.quest-checkpoint-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+
+.quest-checkpoint-ripple.is-playing {
+  animation: questCheckpointRipple 2.6s cubic-bezier(0.22, 1, 0.36, 1) 2 forwards;
+}
+
+.quest-ember-rest {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: questEmberRest 3.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quest-dash-flow,
+  .quest-checkpoint-ripple,
+  .quest-ember-rest {
+    animation: none !important;
+  }
+  .quest-checkpoint-ripple {
+    opacity: 0 !important;
+  }
+}
+
 
 @keyframes voiceWavePop {
   0% {

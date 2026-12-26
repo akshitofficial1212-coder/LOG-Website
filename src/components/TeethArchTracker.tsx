@@ -69,7 +69,7 @@ export const TeethArchTracker: React.FC<TeethArchTrackerProps> = ({
   );
 
   return (
-    <div className="rounded-2xl bg-surface-lowest border border-outline-variant p-4 flex flex-col gap-3">
+    <div className="rounded-2xl bg-white/[0.02] dark:bg-white/[0.02] backdrop-blur-md border border-white/35 dark:border-white/15 p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <span className="font-friendly text-base font-bold text-ink-black">
           Baby Teeth Tracker (#1–#20)

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Clock, Heart, MapPin, Star } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
@@ -86,16 +86,46 @@ const SUB_WAVE_POSITIONS: Array<{ rowClass: string; labelSide: 'right' | 'left' 
   { rowClass: 'justify-start pl-[20%] sm:pl-[28%] md:pl-[33%]', labelSide: 'right' },
 ];
 
+interface TrackPoint {
+  key: string;
+  reached: boolean;
+  isCheckpoint: boolean;
+  isMajor: boolean;
+  x: number;
+  y: number;
+}
+
 interface TrackGeometry {
   width: number;
   height: number;
   fullPath: string;
-  goldPath: string;
+  goldBasePath: string;
+  goldActivePath: string;
+  streakPath: string;
+  checkpointPt: { x: number; y: number } | null;
+  streakEndPt: { x: number; y: number } | null;
+  checkpointKey: string | null;
+  frontierKey: string | null;
 }
 
-function buildSmoothSCurve(points: Array<{ x: number; y: number }>): string {
-  if (points.length < 2) return '';
-  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+const EMPTY_TRACK_GEO: TrackGeometry = {
+  width: 0,
+  height: 0,
+  fullPath: '',
+  goldBasePath: '',
+  goldActivePath: '',
+  streakPath: '',
+  checkpointPt: null,
+  streakEndPt: null,
+  checkpointKey: null,
+  frontierKey: null,
+};
+
+function buildSmoothSCurveSegments(points: Array<{ x: number; y: number }>): {
+  segments: string[];
+  joinRange: (startIdx: number, endIdx: number) => string;
+} {
+  const segments: string[] = [];
   for (let i = 0; i < points.length - 1; i += 1) {
     const pPrev = points[Math.max(0, i - 1)];
     const p0 = points[i];
@@ -105,9 +135,19 @@ function buildSmoothSCurve(points: Array<{ x: number; y: number }>): string {
     const c1y = p0.y + (p1.y - pPrev.y) * 0.16;
     const c2x = p1.x - (pNext.x - p0.x) * 0.16;
     const c2y = p1.y - (pNext.y - p0.y) * 0.16;
-    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+    segments.push(
+      `C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`,
+    );
   }
-  return d;
+  const joinRange = (startIdx: number, endIdx: number): string => {
+    if (points.length < 2 || endIdx <= startIdx) return '';
+    const clampedStart = Math.max(0, Math.min(startIdx, points.length - 2));
+    const clampedEnd = Math.max(clampedStart + 1, Math.min(endIdx, points.length - 1));
+    return `M ${points[clampedStart].x.toFixed(1)} ${points[clampedStart].y.toFixed(1)} ${segments
+      .slice(clampedStart, clampedEnd)
+      .join(' ')}`;
+  };
+  return { segments, joinRange };
 }
 
 export const QuestMapScreen: React.FC = () => {
@@ -131,15 +171,20 @@ export const QuestMapScreen: React.FC = () => {
   } | null>(null);
   const [showEarlierChapters, setShowEarlierChapters] = useState(false);
   const [expandedMomentGroups, setExpandedMomentGroups] = useState<Record<string, boolean>>({});
+  const rawSvgId = useId();
+  const svgUid = useMemo(() => rawSvgId.replace(/[^a-zA-Z0-9_-]/g, ''), [rawSvgId]);
   const trackWrapRef = useRef<HTMLDivElement | null>(null);
   const circleRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const hasAutoScrolledRef = useRef(false);
+  const [hasStartedGoldAnim, setHasStartedGoldAnim] = useState(false);
+  const [streakSettled, setStreakSettled] = useState(false);
+  const goldMaskPathRef = useRef<SVGPathElement | null>(null);
+  const goldTipPathRef = useRef<SVGPathElement | null>(null);
+  const streakGlowPathRef = useRef<SVGPathElement | null>(null);
+  const streakCorePathRef = useRef<SVGPathElement | null>(null);
+  const streakHeadDotRef = useRef<SVGCircleElement | null>(null);
 
-  const [trackGeo, setTrackGeo] = useState<TrackGeometry>({
-    width: 0,
-    height: 0,
-    fullPath: '',
-    goldPath: '',
-  });
+  const [trackGeo, setTrackGeo] = useState<TrackGeometry>(EMPTY_TRACK_GEO);
 
   const shortLabels = useMemo(() => {
     const map: Record<string, string> = {};
@@ -234,7 +279,7 @@ export const QuestMapScreen: React.FC = () => {
     const wrap = trackWrapRef.current;
     if (!wrap) return;
     const wrapRect = wrap.getBoundingClientRect();
-    const pts: Array<{ key: string; reached: boolean; x: number; y: number }> = [];
+    const pts: TrackPoint[] = [];
 
     for (const q of visibleCatalog) {
       const completedSubs = progressMap[q.id]?.completedSideQuestIds ?? [];
@@ -244,9 +289,12 @@ export const QuestMapScreen: React.FC = () => {
         const subEl = circleRefs.current[subKey];
         if (!subEl) continue;
         const r = subEl.getBoundingClientRect();
+        const isDone = questCompleted || completedSubs.includes(sq.id);
         pts.push({
           key: subKey,
-          reached: questCompleted || completedSubs.includes(sq.id),
+          reached: isDone,
+          isCheckpoint: isDone,
+          isMajor: false,
           x: r.left - wrapRect.left + r.width / 2,
           y: r.top - wrapRect.top + r.height / 2,
         });
@@ -256,9 +304,13 @@ export const QuestMapScreen: React.FC = () => {
       const momentsEl = circleRefs.current[momentsKey];
       if (momentsEl) {
         const r = momentsEl.getBoundingClientRect();
+        const hasMoments = (momentsByQuestId[q.id]?.length ?? 0) > 0;
+        const isDone = questCompleted || hasMoments;
         pts.push({
           key: momentsKey,
-          reached: questCompleted || (momentsByQuestId[q.id]?.length ?? 0) > 0,
+          reached: isDone,
+          isCheckpoint: isDone,
+          isMajor: false,
           x: r.left - wrapRect.left + r.width / 2,
           y: r.top - wrapRect.top + r.height / 2,
         });
@@ -270,6 +322,8 @@ export const QuestMapScreen: React.FC = () => {
       pts.push({
         key: q.id,
         reached: questCompleted || q.id === activeQuestId,
+        isCheckpoint: questCompleted,
+        isMajor: true,
         x: r.left - wrapRect.left + r.width / 2,
         y: r.top - wrapRect.top + r.height / 2,
       });
@@ -285,11 +339,61 @@ export const QuestMapScreen: React.FC = () => {
       }
     });
 
+    // Find the last completed checkpoint strictly before the frontier so the yellow path visibly
+    // sweeps forward from it whenever the page opens or reloads.
+    let checkpointIdx = 0;
+    if (goldEndIdx > 0) {
+      let lastCompletedMajorBefore = -1;
+      let lastCheckpointBefore = -1;
+      for (let i = 0; i < goldEndIdx; i += 1) {
+        if (pts[i].isCheckpoint) {
+          lastCheckpointBefore = i;
+          if (pts[i].isMajor) lastCompletedMajorBefore = i;
+        }
+      }
+      if (lastCheckpointBefore >= 0) {
+        // Prefer the last completed node right before the frontier (or the major milestone if adjacent)
+        checkpointIdx = lastCheckpointBefore;
+      } else if (lastCompletedMajorBefore >= 0) {
+        checkpointIdx = lastCompletedMajorBefore;
+      } else {
+        checkpointIdx = 0;
+      }
+    }
+
+    // Stop the shining streak strictly at the nearest upcoming major milestone after the frontier
+    let nearestUpcomingMilestoneIdx = -1;
+    for (let i = goldEndIdx + 1; i < pts.length; i += 1) {
+      if (pts[i].isMajor) {
+        nearestUpcomingMilestoneIdx = i;
+        break;
+      }
+    }
+
+    const { joinRange } = buildSmoothSCurveSegments(pts);
+    const fullPath = joinRange(0, pts.length - 1);
+    const goldBasePath = checkpointIdx > 0 ? joinRange(0, checkpointIdx) : '';
+    const goldActivePath = goldEndIdx > checkpointIdx ? joinRange(checkpointIdx, goldEndIdx) : '';
+    const streakPath =
+      nearestUpcomingMilestoneIdx > goldEndIdx
+        ? joinRange(goldEndIdx, nearestUpcomingMilestoneIdx)
+        : '';
+
     setTrackGeo({
       width: Math.max(1, wrapRect.width),
       height: Math.max(1, wrapRect.height),
-      fullPath: buildSmoothSCurve(pts),
-      goldPath: goldEndIdx > 0 ? buildSmoothSCurve(pts.slice(0, goldEndIdx + 1)) : '',
+      fullPath,
+      goldBasePath,
+      goldActivePath,
+      streakPath,
+      checkpointPt:
+        goldEndIdx > 0 ? { x: pts[checkpointIdx].x, y: pts[checkpointIdx].y } : null,
+      streakEndPt:
+        nearestUpcomingMilestoneIdx > goldEndIdx
+          ? { x: pts[nearestUpcomingMilestoneIdx].x, y: pts[nearestUpcomingMilestoneIdx].y }
+          : null,
+      checkpointKey: goldEndIdx > 0 ? pts[checkpointIdx].key : pts[0].key,
+      frontierKey: pts[goldEndIdx].key,
     });
   }, [activeQuestId, momentsByQuestId, progressMap, visibleCatalog]);
 
@@ -308,6 +412,318 @@ export const QuestMapScreen: React.FC = () => {
       window.removeEventListener('resize', recomputeTrack);
     };
   }, [recomputeTrack]);
+
+  // On open or reload, gently bring the last checkpoint into view, sweep the yellow path forward
+  // from it, then let the shining streak carry the screen slowly downward until it reaches and stops
+  // right at the nearest upcoming milestone.
+  useEffect(() => {
+    if (!trackGeo.fullPath) return;
+    if (hasAutoScrolledRef.current) {
+      if (streakSettled && goldMaskPathRef.current) {
+        goldMaskPathRef.current.removeAttribute('stroke-dasharray');
+        goldMaskPathRef.current.removeAttribute('stroke-dashoffset');
+      }
+      return;
+    }
+    const targetKey = trackGeo.checkpointKey ?? trackGeo.frontierKey ?? activeQuestId;
+    if (!targetKey) return;
+
+    const prefersReduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let rafId = 0;
+    let cancelled = false;
+    let allowAutoScroll = true;
+
+    const stopAutoScrollOnly = () => {
+      allowAutoScroll = false;
+      cleanupListeners();
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === 'ArrowDown' ||
+        e.key === 'ArrowUp' ||
+        e.key === 'PageDown' ||
+        e.key === 'PageUp' ||
+        e.key === ' ' ||
+        e.key === 'Home' ||
+        e.key === 'End'
+      ) {
+        stopAutoScrollOnly();
+      }
+    };
+
+    const cleanupListeners = () => {
+      window.removeEventListener('wheel', stopAutoScrollOnly);
+      window.removeEventListener('touchstart', stopAutoScrollOnly);
+      window.removeEventListener('pointerdown', stopAutoScrollOnly);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+
+    const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
+
+    const setLineSegment = (
+      el: SVGPathElement | null,
+      totalLen: number,
+      headDist: number,
+      tailLen: number,
+      opacity: string,
+    ) => {
+      if (!el) return;
+      const tailDist = Math.max(0, headDist - tailLen);
+      const visLen = Math.max(0.01, headDist - tailDist);
+      el.setAttribute('stroke-dasharray', `${visLen.toFixed(2)} ${(totalLen + tailLen + 10).toFixed(2)}`);
+      el.setAttribute('stroke-dashoffset', `${(-tailDist).toFixed(2)}`);
+      el.setAttribute('opacity', opacity);
+    };
+
+    const startTimer = window.setTimeout(() => {
+      hasAutoScrolledRef.current = true;
+      setHasStartedGoldAnim(true);
+
+      const goldMaskEl = goldMaskPathRef.current;
+      const goldTipEl = goldTipPathRef.current;
+      const streakGlowEl = streakGlowPathRef.current;
+      const streakCoreEl = streakCorePathRef.current;
+      const streakDotEl = streakHeadDotRef.current;
+      const wrapEl = trackWrapRef.current;
+
+      const goldLen = goldMaskEl && trackGeo.goldActivePath ? goldMaskEl.getTotalLength() : 0;
+      const streakLen = streakCoreEl && trackGeo.streakPath ? streakCoreEl.getTotalLength() : 0;
+
+      // Reduced motion: reveal everything immediately and jump gently near the checkpoint
+      if (prefersReduced) {
+        if (goldMaskEl && goldLen > 0) {
+          goldMaskEl.setAttribute('stroke-dasharray', `${goldLen.toFixed(2)} ${goldLen.toFixed(2)}`);
+          goldMaskEl.setAttribute('stroke-dashoffset', '0');
+        }
+        if (goldTipEl) goldTipEl.setAttribute('opacity', '0');
+        if (streakGlowEl) streakGlowEl.setAttribute('opacity', '0');
+        if (streakCoreEl) streakCoreEl.setAttribute('opacity', '0');
+        if (streakDotEl) streakDotEl.setAttribute('opacity', '0');
+        setStreakSettled(Boolean(trackGeo.streakEndPt));
+        const targetEl = circleRefs.current[targetKey] ?? circleRefs.current[activeQuestId];
+        if (targetEl) {
+          const rect = targetEl.getBoundingClientRect();
+          const vh = window.innerHeight || 800;
+          if (rect.top < vh * 0.18 || rect.bottom > vh * 0.72) {
+            const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
+            const targetY = Math.max(0, Math.min(maxScroll, window.scrollY + rect.top - vh * 0.36));
+            window.scrollTo({ top: targetY, behavior: 'auto' });
+          }
+        }
+        return;
+      }
+
+      // Initialize strokes hidden before playback starts
+      if (goldMaskEl && goldLen > 0) {
+        goldMaskEl.setAttribute('stroke-dasharray', `${goldLen.toFixed(2)} ${(goldLen + 10).toFixed(2)}`);
+        goldMaskEl.setAttribute('stroke-dashoffset', `${goldLen.toFixed(2)}`);
+      }
+      if (goldTipEl) goldTipEl.setAttribute('opacity', '0');
+      if (streakGlowEl) streakGlowEl.setAttribute('opacity', '0');
+      if (streakCoreEl) streakCoreEl.setAttribute('opacity', '0');
+      if (streakDotEl) streakDotEl.setAttribute('opacity', '0');
+
+      const currentEl =
+        circleRefs.current[trackGeo.frontierKey ?? activeQuestId] ??
+        circleRefs.current[activeQuestId];
+      const targetEl = circleRefs.current[targetKey] ?? currentEl;
+      const vh = window.innerHeight || 800;
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
+      const startScrollY = window.scrollY;
+      let maxMilestoneScrollY = maxScroll;
+      if (currentEl) {
+        const curRect = currentEl.getBoundingClientRect();
+        maxMilestoneScrollY = Math.max(
+          0,
+          Math.min(maxScroll, startScrollY + curRect.top - vh * 0.42),
+        );
+      }
+      let approachTargetY = startScrollY;
+      if (targetEl) {
+        const rect = targetEl.getBoundingClientRect();
+        if (rect.top < vh * 0.16 || rect.bottom > vh * 0.62) {
+          approachTargetY = Math.max(
+            0,
+            Math.min(maxMilestoneScrollY, startScrollY + rect.top - vh * 0.34),
+          );
+        }
+      }
+
+      const approachDist = approachTargetY - startScrollY;
+      const approachMs =
+        Math.abs(approachDist) >= 32
+          ? Math.max(1150, Math.min(2600, Math.abs(approachDist) * 2.0))
+          : 0;
+      const goldMs = goldLen > 1 ? Math.max(2400, Math.min(4600, goldLen * 4.2)) : 0;
+      const breathMs = goldMs > 0 && streakLen > 1 ? 260 : 0;
+      const streakMs = streakLen > 1 ? Math.max(3200, Math.min(7200, streakLen * 5.8)) : 0;
+      const fadeMs = streakLen > 1 ? 750 : 0;
+
+      const tGoldStart = approachMs;
+      const tGoldEnd = tGoldStart + goldMs;
+      const tStreakStart = tGoldEnd + breathMs;
+      const tStreakEnd = tStreakStart + streakMs;
+      const tDone = tStreakEnd + fadeMs;
+
+      const goldTipLen = Math.min(34, Math.max(18, goldLen * 0.14));
+      const streakTailLen = Math.min(64, Math.max(28, streakLen * 0.22));
+      const startTime = performance.now();
+
+      window.addEventListener('wheel', stopAutoScrollOnly, { passive: true });
+      window.addEventListener('touchstart', stopAutoScrollOnly, { passive: true });
+      window.addEventListener('pointerdown', stopAutoScrollOnly, { passive: true });
+      window.addEventListener('keydown', onKeyDown, { passive: true });
+
+      const glideDownwardToPoint = (localY: number, anchorRatio: number) => {
+        if (!allowAutoScroll || !wrapEl) return;
+        const wrapDocTop = wrapEl.getBoundingClientRect().top + window.scrollY;
+        const curVh = window.innerHeight || 800;
+        const curMaxScroll = Math.max(0, document.documentElement.scrollHeight - curVh);
+        const stopCapY = Math.min(curMaxScroll, maxMilestoneScrollY);
+        const desiredY = Math.max(
+          0,
+          Math.min(stopCapY, wrapDocTop + localY - curVh * anchorRatio),
+        );
+        // Only follow downward, stopping cleanly near the current milestone checkpoint
+        if (desiredY > window.scrollY + 0.5) {
+          const nextY = window.scrollY + (desiredY - window.scrollY) * 0.14;
+          window.scrollTo({ top: nextY, behavior: 'auto' });
+        }
+      };
+
+      const step = (now: number) => {
+        if (cancelled) return;
+        const elapsed = now - startTime;
+
+        // Stage 1: calm approach to the last checkpoint
+        if (elapsed < tGoldStart && approachMs > 0) {
+          if (allowAutoScroll) {
+            const p = easeInOutSine(Math.min(1, elapsed / approachMs));
+            window.scrollTo({ top: startScrollY + approachDist * p, behavior: 'auto' });
+          }
+        }
+
+        // Stage 2: yellow path moves forward from the last checkpoint
+        if (goldMs > 0 && elapsed >= tGoldStart) {
+          const p = Math.min(1, (elapsed - tGoldStart) / goldMs);
+          const eased = easeInOutSine(p);
+          const headDist = eased * goldLen;
+          if (goldMaskEl) {
+            goldMaskEl.setAttribute('stroke-dashoffset', `${(goldLen - headDist).toFixed(2)}`);
+          }
+          if (goldTipEl) {
+            const tipOpacity = p < 0.08 ? p / 0.08 : p > 0.88 ? Math.max(0, (1 - p) / 0.12) : 1;
+            setLineSegment(goldTipEl, goldLen, headDist, goldTipLen, (tipOpacity * 0.72).toFixed(3));
+          }
+          if (elapsed < tGoldEnd && goldMaskEl) {
+            const pt = goldMaskEl.getPointAtLength(headDist);
+            glideDownwardToPoint(pt.y, 0.42);
+          }
+        }
+
+        // Stage 3: shining little streak travels smoothly to the nearest upcoming milestone and stops
+        if (streakLen > 1 && elapsed >= tStreakStart) {
+          const p = Math.min(1, (elapsed - tStreakStart) / streakMs);
+          const eased = easeInOutSine(p);
+          const headDist = eased * streakLen;
+          const pt = streakCoreEl!.getPointAtLength(headDist);
+
+          let tailOpacity = 1;
+          if (p < 0.06) {
+            tailOpacity = p / 0.06;
+          } else if (elapsed > tStreakEnd) {
+            tailOpacity = Math.max(0, 1 - (elapsed - tStreakEnd) / fadeMs);
+          }
+
+          setLineSegment(
+            streakGlowEl,
+            streakLen,
+            headDist,
+            streakTailLen,
+            (tailOpacity * 0.54).toFixed(3),
+          );
+          setLineSegment(
+            streakCoreEl,
+            streakLen,
+            headDist,
+            streakTailLen * 0.7,
+            (tailOpacity * 0.88).toFixed(3),
+          );
+
+          if (streakDotEl) {
+            streakDotEl.setAttribute('cx', pt.x.toFixed(1));
+            streakDotEl.setAttribute('cy', pt.y.toFixed(1));
+            const dotFade = elapsed > tStreakEnd ? Math.max(0, 1 - (elapsed - tStreakEnd) / fadeMs) : Math.min(1, p / 0.05);
+            streakDotEl.setAttribute('opacity', (dotFade * 0.9).toFixed(3));
+          }
+
+          if (elapsed <= tStreakEnd) {
+            glideDownwardToPoint(pt.y, 0.44);
+          }
+        }
+
+        if (elapsed < tDone) {
+          rafId = window.requestAnimationFrame(step);
+        } else {
+          setStreakSettled(Boolean(trackGeo.streakEndPt));
+          cleanupListeners();
+        }
+      };
+
+      rafId = window.requestAnimationFrame(step);
+    }, 260);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(startTimer);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      cleanupListeners();
+    };
+  }, [activeQuestId, streakSettled, trackGeo.checkpointKey, trackGeo.frontierKey, trackGeo.fullPath, trackGeo.goldActivePath, trackGeo.streakEndPt, trackGeo.streakPath]);
+
+  // Subtle scroll-linked uncover & fade-out: keeps only the active viewing band crisp so parents are not overwhelmed.
+  useEffect(() => {
+    const wrap = trackWrapRef.current;
+    if (!wrap) return;
+    const nodes = Array.from(wrap.querySelectorAll<HTMLElement>('[data-quest-reveal]'));
+    if (nodes.length === 0) return;
+
+    const prefersReduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || typeof IntersectionObserver === 'undefined') {
+      for (const node of nodes) node.dataset.revealed = 'true';
+      return;
+    }
+
+    const vh = window.innerHeight || 800;
+    const bandTop = vh * 0.08;
+    const bandBottom = vh * 0.92;
+    for (const node of nodes) {
+      const r = node.getBoundingClientRect();
+      const inBand = r.bottom > bandTop && r.top < bandBottom;
+      node.dataset.revealed = inBand ? 'true' : 'false';
+    }
+
+    const io = new IntersectionObserver(
+      (entriesList) => {
+        for (const item of entriesList) {
+          (item.target as HTMLElement).dataset.revealed = item.isIntersecting ? 'true' : 'false';
+        }
+      },
+      {
+        rootMargin: '-10% 0px -10% 0px',
+        threshold: [0, 0.08],
+      },
+    );
+
+    for (const node of nodes) io.observe(node);
+    return () => io.disconnect();
+  }, [visibleCatalog, showEarlierChapters, expandedMomentGroups]);
 
   const pinText = profile.childName
     ? babyAgeLabel
@@ -371,45 +787,213 @@ export const QuestMapScreen: React.FC = () => {
         )}
 
         <div ref={trackWrapRef} className="max-w-4xl mx-auto relative">
-          {/* Dynamic S-Curved Rounded Em-Dash Track SVG */}
-          {trackGeo.width > 0 && trackGeo.fullPath && (
-            <svg
-              className="absolute inset-0 w-full h-full pointer-events-none"
-              viewBox={`0 0 ${trackGeo.width} ${trackGeo.height}`}
-              aria-hidden="true"
-            >
-              {/* Soft readability halo so dashes stay crisp over clouds, hills, or starry night */}
-              <path
-                d={trackGeo.fullPath}
-                fill="none"
-                stroke="rgba(30, 50, 92, 0.22)"
-                strokeWidth="12"
-                strokeLinecap="round"
-                strokeDasharray="22 20"
-              />
-              {/* Upcoming Cream/Slate Rounded Em-Dash Track */}
-              <path
-                d={trackGeo.fullPath}
-                fill="none"
-                stroke="#F8FAFC"
-                strokeWidth="7"
-                strokeLinecap="round"
-                strokeDasharray="22 20"
-                opacity="0.92"
-              />
-              {/* Completed / Active Progress Gold Em-Dash Track */}
-              {trackGeo.goldPath && (
+          {/* Dynamic S-Curved Glowing Em-Dash Track SVG with Milestone-Bounded Streak & Checkpoint Reveal */}
+          {trackGeo.width > 0 && trackGeo.fullPath && (() => {
+            const dashGlowId = `quest-dash-glow-${svgUid}`;
+            const streakGlowId = `quest-streak-glow-${svgUid}`;
+            const goldMaskId = `quest-gold-mask-${svgUid}`;
+
+            return (
+              <svg
+                className="absolute inset-0 w-full h-full pointer-events-none"
+                viewBox={`0 0 ${trackGeo.width} ${trackGeo.height}`}
+                aria-hidden="true"
+              >
+                <defs>
+                  <filter
+                    id={dashGlowId}
+                    filterUnits="userSpaceOnUse"
+                    x="-24"
+                    y="-24"
+                    width={trackGeo.width + 48}
+                    height={trackGeo.height + 48}
+                  >
+                    <feGaussianBlur stdDeviation="1.9" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                  <filter
+                    id={streakGlowId}
+                    filterUnits="userSpaceOnUse"
+                    x="-28"
+                    y="-28"
+                    width={trackGeo.width + 56}
+                    height={trackGeo.height + 56}
+                  >
+                    <feGaussianBlur stdDeviation="2.4" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                  {trackGeo.goldActivePath && (
+                    <mask id={goldMaskId} maskUnits="userSpaceOnUse">
+                      <path
+                        ref={goldMaskPathRef}
+                        d={trackGeo.goldActivePath}
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeWidth="22"
+                        strokeLinecap="round"
+                      />
+                    </mask>
+                  )}
+                </defs>
+
+                {/* Soft readability halo so dashes stay crisp over clouds, hills, or starry night */}
                 <path
-                  d={trackGeo.goldPath}
+                  d={trackGeo.fullPath}
                   fill="none"
-                  stroke="#F4CE54"
-                  strokeWidth="7"
+                  stroke="rgba(30, 50, 92, 0.22)"
+                  strokeWidth="13"
                   strokeLinecap="round"
                   strokeDasharray="22 20"
                 />
-              )}
-            </svg>
-          )}
+                {/* Ambient warm luminous under-glow along the dashed journey */}
+                <path
+                  d={trackGeo.fullPath}
+                  fill="none"
+                  stroke="rgba(254, 240, 138, 0.22)"
+                  strokeWidth="9"
+                  strokeLinecap="round"
+                  strokeDasharray="22 20"
+                  filter={`url(#${dashGlowId})`}
+                  className="quest-dash-flow"
+                />
+                {/* Upcoming Moving Cream/Slate Rounded Em-Dash Track */}
+                <path
+                  d={trackGeo.fullPath}
+                  fill="none"
+                  stroke="#FFFDF5"
+                  strokeWidth="6.5"
+                  strokeLinecap="round"
+                  strokeDasharray="22 20"
+                  opacity="0.94"
+                  className="quest-dash-flow"
+                />
+
+                {/* Completed history yellow glow & dashes up to the last checkpoint */}
+                {trackGeo.goldBasePath && (
+                  <>
+                    <path
+                      d={trackGeo.goldBasePath}
+                      fill="none"
+                      stroke="rgba(244, 206, 84, 0.24)"
+                      strokeWidth="10"
+                      strokeLinecap="round"
+                      strokeDasharray="22 20"
+                      filter={`url(#${dashGlowId})`}
+                    />
+                    <path
+                      d={trackGeo.goldBasePath}
+                      fill="none"
+                      stroke="#F4CE54"
+                      strokeWidth="7"
+                      strokeLinecap="round"
+                      strokeDasharray="22 20"
+                    />
+                  </>
+                )}
+
+                {/* Active yellow path sweeping forward from the last checkpoint on open/reload */}
+                {trackGeo.goldActivePath && (
+                  <>
+                    <g mask={`url(#${goldMaskId})`}>
+                      <path
+                        d={trackGeo.goldActivePath}
+                        fill="none"
+                        stroke="rgba(253, 224, 71, 0.3)"
+                        strokeWidth="10.5"
+                        strokeLinecap="round"
+                        strokeDasharray="22 20"
+                        filter={`url(#${dashGlowId})`}
+                      />
+                      <path
+                        d={trackGeo.goldActivePath}
+                        fill="none"
+                        stroke="#F4CE54"
+                        strokeWidth="7.5"
+                        strokeLinecap="round"
+                        strokeDasharray="22 20"
+                      />
+                    </g>
+                    {/* Soft leading spark riding the tip as the yellow path draws forward */}
+                    <path
+                      ref={goldTipPathRef}
+                      d={trackGeo.goldActivePath}
+                      fill="none"
+                      stroke="#FEF9C3"
+                      strokeWidth="6.5"
+                      strokeLinecap="round"
+                      opacity="0"
+                      filter={`url(#${streakGlowId})`}
+                    />
+                  </>
+                )}
+
+                {/* Shining little streak line moving only up to the nearest upcoming milestone, then stopping */}
+                {trackGeo.streakPath && (
+                  <>
+                    <path
+                      ref={streakGlowPathRef}
+                      d={trackGeo.streakPath}
+                      fill="none"
+                      stroke="#FDE047"
+                      strokeWidth="7"
+                      strokeLinecap="round"
+                      opacity="0"
+                      filter={`url(#${streakGlowId})`}
+                    />
+                    <path
+                      ref={streakCorePathRef}
+                      d={trackGeo.streakPath}
+                      fill="none"
+                      stroke="#FFFBEB"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      opacity="0"
+                    />
+                    <circle
+                      ref={streakHeadDotRef}
+                      r="5"
+                      fill="#FEF9C3"
+                      opacity="0"
+                      filter={`url(#${streakGlowId})`}
+                    />
+                  </>
+                )}
+
+                {/* Gentle resting ember marking where the streak stopped at the nearest upcoming milestone */}
+                {streakSettled && trackGeo.streakEndPt && (
+                  <circle
+                    cx={trackGeo.streakEndPt.x}
+                    cy={trackGeo.streakEndPt.y}
+                    r="11"
+                    fill="none"
+                    stroke="#FDE047"
+                    strokeWidth="2.4"
+                    filter={`url(#${dashGlowId})`}
+                    className="quest-ember-rest"
+                  />
+                )}
+
+                {/* Soft ripple at the last checkpoint as the yellow path sets off */}
+                {trackGeo.checkpointPt && trackGeo.goldActivePath && (
+                  <circle
+                    cx={trackGeo.checkpointPt.x}
+                    cy={trackGeo.checkpointPt.y}
+                    r="26"
+                    fill="none"
+                    stroke="#FDE047"
+                    strokeWidth="2.5"
+                    className={`quest-checkpoint-ripple ${hasStartedGoldAnim ? 'is-playing' : ''}`}
+                  />
+                )}
+              </svg>
+            );
+          })()}
 
           {/* Alternating Tactile Circular Medallions & Sub-Milestone Stepping Stones */}
           <div className="relative z-10 flex flex-col gap-6 sm:gap-7 py-4">
@@ -452,8 +1036,12 @@ export const QuestMapScreen: React.FC = () => {
                   <React.Fragment key={quest.id}>
                     {/* Minimal Centered Act Pill Divider */}
                     {topBannerText && (
-                      <div className="flex justify-center py-2">
-                        <span className="px-4 py-1.5 rounded-2xl bg-[#FAF7F0]/92 dark:bg-[#1E1B4B]/90 backdrop-blur-md border border-[#14746F]/60 dark:border-[#F4CE54]/50 text-[#1E325C] dark:text-[#F8FAFC] font-friendly text-xs font-bold shadow-sm text-center">
+                      <div
+                        data-quest-reveal
+                        data-revealed="true"
+                        className="quest-reveal-node flex justify-center py-2"
+                      >
+                        <span className="quest-reveal-label px-5 py-2.5 rounded-2xl bg-[#FFFDF8]/96 backdrop-blur-md border-2 border-[#111111]/85 dark:border-[#F4CE54]/85 text-black font-storybook text-base sm:text-lg md:text-xl font-extrabold tracking-tight shadow-md text-center">
                           {topBannerText}
                         </span>
                       </div>
@@ -468,7 +1056,12 @@ export const QuestMapScreen: React.FC = () => {
                       const subRefKey = `sub-${quest.id}-${sq.id}`;
 
                       return (
-                        <div key={sq.id} className={`flex ${pos.rowClass}`}>
+                        <div
+                          key={sq.id}
+                          data-quest-reveal
+                          data-revealed="true"
+                          className={`quest-reveal-node flex ${pos.rowClass}`}
+                        >
                           <button
                             type="button"
                             onClick={() => setSelectedSubQuest({ quest, sideQuest: sq })}
@@ -480,7 +1073,7 @@ export const QuestMapScreen: React.FC = () => {
                               ref={(el) => {
                                 circleRefs.current[subRefKey] = el;
                               }}
-                              className={`relative w-12 h-12 rounded-full shrink-0 border-[3px] flex items-center justify-center transition-transform duration-150 group-hover:scale-105 ${
+                              className={`quest-reveal-icon relative w-12 h-12 rounded-full shrink-0 border-[3px] flex items-center justify-center group-hover:scale-105 ${
                                 isSubDone
                                   ? 'bg-[#F4CE54] border-[#FFFDF8] text-[#1E325C] shadow-[2px_4px_0_#D99B26]'
                                   : isSubActive
@@ -497,7 +1090,7 @@ export const QuestMapScreen: React.FC = () => {
                               )}
                             </div>
 
-                            <div className="max-w-[185px] sm:max-w-[235px] px-3 py-1.5 rounded-xl bg-[#FFFDF8]/92 dark:bg-[#1E1B4B]/88 backdrop-blur-sm border border-[#CBD5E1]/85 dark:border-white/15 shadow-xs">
+                            <div className="quest-reveal-label max-w-[185px] sm:max-w-[235px] px-3 py-1.5 rounded-xl bg-[#FFFDF8]/92 dark:bg-[#1E1B4B]/88 backdrop-blur-sm border border-[#CBD5E1]/85 dark:border-white/15 shadow-xs">
                               <p className="font-friendly text-xs font-bold text-[#1E325C] dark:text-[#F8FAFC] leading-snug">
                                 {sq.title}
                               </p>
@@ -528,16 +1121,24 @@ export const QuestMapScreen: React.FC = () => {
 
                       return (
                         <div className="flex flex-col gap-3">
-                          <div className={`flex ${momentsPos.rowClass}`}>
+                          <div
+                            data-quest-reveal
+                            data-revealed="true"
+                            className={`quest-reveal-node flex ${momentsPos.rowClass}`}
+                          >
                             <button
                               type="button"
                               aria-expanded={isMomentsOpen}
-                              onClick={() =>
+                              onClick={() => {
+                                if (questEntries.length === 0) {
+                                  openCaptureForQuest(quest.id, quest.title);
+                                  return;
+                                }
                                 setExpandedMomentGroups((prev) => ({
                                   ...prev,
                                   [quest.id]: !prev[quest.id],
-                                }))
-                              }
+                                }));
+                              }}
                               className={`medallion-tappable group flex items-center gap-3 cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2DD4BF]/60 rounded-2xl ${
                                 momentsPos.labelSide === 'left' ? 'flex-row-reverse text-right' : 'flex-row text-left'
                               }`}
@@ -546,7 +1147,7 @@ export const QuestMapScreen: React.FC = () => {
                                 ref={(el) => {
                                   circleRefs.current[momentsRefKey] = el;
                                 }}
-                                className={`relative w-12 h-12 rounded-full shrink-0 border-[3px] flex items-center justify-center transition-transform duration-150 group-hover:scale-105 ${
+                                className={`quest-reveal-icon relative w-12 h-12 rounded-full shrink-0 border-[3px] flex items-center justify-center group-hover:scale-105 ${
                                   questEntries.length > 0
                                     ? 'bg-[#E85D75] border-[#FFFDF8] text-[#FFFDF8] shadow-[2px_4px_0_#BE185D]'
                                     : 'bg-[#FFFDF8] dark:bg-[#1E293B] border-[#E85D75]/70 text-[#E85D75] shadow-[2px_4px_0_#FDA4AF] dark:shadow-[2px_4px_0_rgba(15,23,42,0.85)]'
@@ -560,7 +1161,7 @@ export const QuestMapScreen: React.FC = () => {
                                 )}
                               </div>
 
-                              <div className="max-w-[215px] sm:max-w-[265px] px-3 py-1.5 rounded-xl bg-[#FFFDF8]/94 dark:bg-[#1E1B4B]/90 backdrop-blur-sm border border-[#E85D75]/45 dark:border-[#FDA4AF]/30 shadow-xs flex items-center gap-2">
+                              <div className="quest-reveal-label max-w-[215px] sm:max-w-[265px] px-3 py-1.5 rounded-xl bg-[#FFFDF8]/94 dark:bg-[#1E1B4B]/90 backdrop-blur-sm border border-[#E85D75]/45 dark:border-[#FDA4AF]/30 shadow-xs flex items-center gap-2">
                                 <div className="min-w-0 flex-1">
                                   <p className="font-friendly text-xs font-bold text-[#1E325C] dark:text-[#F8FAFC] leading-snug">
                                     Your Moments {questEntries.length > 0 ? `(${questEntries.length})` : ''}
@@ -571,16 +1172,18 @@ export const QuestMapScreen: React.FC = () => {
                                       : 'Tap to record or view moments'}
                                   </p>
                                 </div>
-                                <span className="text-[#475569] dark:text-[#CBD5E1] shrink-0">
-                                  {isMomentsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                                </span>
+                                {questEntries.length > 0 && (
+                                  <span className="text-[#475569] dark:text-[#CBD5E1] shrink-0">
+                                    {isMomentsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                                  </span>
+                                )}
                               </div>
                             </button>
                           </div>
 
-                          {isMomentsOpen && (
+                          {isMomentsOpen && questEntries.length > 0 && (
                             <div className="w-full max-w-xl mx-auto px-2 sm:px-6 animate-pop-in">
-                              <div className="rounded-2xl bg-cream-card/95 dark:bg-[#1E1B4B]/92 backdrop-blur-md border border-[#E85D75]/40 dark:border-white/15 shadow-md p-3.5 flex flex-col gap-2.5">
+                              <div className="rounded-2xl bg-white/[0.02] dark:bg-white/[0.02] backdrop-blur-xl backdrop-saturate-150 border border-white/35 dark:border-white/15 shadow-[0_16px_40px_rgba(20,30,60,0.14),inset_0_1px_0_rgba(255,255,255,0.45)] p-3.5 flex flex-col gap-2.5">
                                 <div className="flex items-center justify-between gap-2 px-0.5">
                                   <span className="font-friendly text-xs font-bold text-ink-black">
                                     Your Moments · {NODE_META[quest.id]?.shortLabel ?? quest.title}
@@ -609,14 +1212,18 @@ export const QuestMapScreen: React.FC = () => {
                     })()}
 
                     {/* Major Milestone Medallion */}
-                    <div className={`flex ${rowAlignClass} py-1`}>
+                    <div
+                      data-quest-reveal
+                      data-revealed="true"
+                      className={`quest-reveal-node flex ${rowAlignClass} py-1`}
+                    >
                       <button
                         type="button"
                         onClick={() => setSelectedQuest(quest)}
                         className="medallion-tappable group relative flex flex-col items-center gap-2 text-center cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2DD4BF]/60 medallion-squircle"
                       >
                         {isCurrent && (
-                          <div className="pin-gentle-float px-3.5 py-1 rounded-2xl bg-[#1E325C] text-[#FFFDF8] font-friendly text-xs font-semibold shadow-sm flex items-center gap-1.5 border border-[#FFFDF8]/30">
+                          <div className="quest-reveal-label pin-gentle-float px-3.5 py-1 rounded-2xl bg-[#1E325C] text-[#FFFDF8] font-friendly text-xs font-semibold shadow-sm flex items-center gap-1.5 border border-[#FFFDF8]/30">
                             <MapPin className="w-3.5 h-3.5 text-[#2DD4BF] shrink-0" strokeWidth={2.5} aria-hidden="true" />
                             <span>{pinText}</span>
                           </div>
@@ -627,7 +1234,7 @@ export const QuestMapScreen: React.FC = () => {
                             circleRefs.current[quest.id] = el;
                           }}
                           data-active-milestone={isCurrent ? 'true' : undefined}
-                          className={`relative medallion-squircle flex items-center justify-center transition-transform duration-150 hover-scale ${medallionCircleClasses}`}
+                          className={`quest-reveal-icon relative medallion-squircle flex items-center justify-center hover-scale ${medallionCircleClasses}`}
                         >
                           {isCurrent && (
                             <span
@@ -676,7 +1283,7 @@ export const QuestMapScreen: React.FC = () => {
                         </div>
 
                         <span
-                          className={`px-3.5 py-1.5 rounded-2xl font-friendly text-xs font-semibold shadow-sm whitespace-nowrap backdrop-blur-sm ${
+                          className={`quest-reveal-label px-3.5 py-1.5 rounded-2xl font-friendly text-xs font-semibold shadow-sm whitespace-nowrap backdrop-blur-sm ${
                             isCurrent
                               ? 'bg-[#14746F] text-[#FFFDF8] border border-[#FFFDF8]/40'
                               : isPast

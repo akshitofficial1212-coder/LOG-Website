@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Loader2, Phone, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Loader2, Phone, ShieldCheck, UserRound } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { formatChildAge } from '../lib/guardrails';
 import { APP_IMAGES } from '../lib/images';
@@ -169,18 +169,32 @@ export const SignInScreen: React.FC = () => {
           />
           <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/25 pointer-events-none" />
 
-          {/* Top-left floating Back control (one-way DPDP gate until setup + consent are saved) */}
+          {/* Top-left floating Back control & top-right active Profile button (one-way DPDP gate until setup + consent are saved) */}
           {profile.hasCompletedProfileSetup && Boolean(profile.consentAt) && (
-            <div className="absolute top-[max(1rem,env(safe-area-inset-top))] sm:top-6 left-[max(1rem,env(safe-area-inset-left))] sm:left-6 z-10">
-              <button
-                type="button"
-                onClick={() => setScreen('quests')}
-                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-2xl bg-cream-card/90 surface-frosted border border-outline-variant font-friendly text-sm font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back to Map</span>
-              </button>
-            </div>
+            <>
+              <div className="absolute top-[max(1rem,env(safe-area-inset-top))] sm:top-6 left-[max(1rem,env(safe-area-inset-left))] sm:left-6 z-10">
+                <button
+                  type="button"
+                  onClick={() => setScreen('quests')}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-2xl bg-cream-card/90 surface-frosted border border-outline-variant font-friendly text-sm font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back to Map</span>
+                </button>
+              </div>
+              <div className="absolute top-[max(1rem,env(safe-area-inset-top))] sm:top-6 right-[max(1rem,env(safe-area-inset-right))] sm:right-6 z-10">
+                <button
+                  type="button"
+                  aria-current="page"
+                  aria-label="Family profile (current page)"
+                  onClick={() => setScreen('profile')}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream-card/90 surface-frosted border border-meadow-green/60 font-friendly text-xs font-semibold text-meadow-green shadow-sm cursor-pointer whitespace-nowrap"
+                >
+                  <UserRound className="w-4 h-4 shrink-0" />
+                  <span>Profile</span>
+                </button>
+              </div>
+            </>
           )}
 
           {/* Desktop left storybook welcome plate */}

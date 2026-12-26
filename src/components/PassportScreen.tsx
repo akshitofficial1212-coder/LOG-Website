@@ -7,6 +7,7 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  UserRound,
 } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { useDialogFocus } from '../hooks/useDialogFocus';
@@ -619,6 +620,15 @@ export const PassportScreen: React.FC = () => {
                 <Plus className="w-3.5 h-3.5" />
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => setScreen('profile')}
+              aria-label="Family profile"
+              className="min-w-[44px] min-h-[44px] px-3 rounded-full bg-black/35 hover:bg-black/50 text-[#FFFDF8] flex items-center justify-center gap-1.5 backdrop-blur-md border border-white/15 transition-colors cursor-pointer shrink-0"
+            >
+              <UserRound className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline bp-font-sans text-xs font-bold">Profile</span>
+            </button>
           </div>
         </header>
 

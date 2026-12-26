@@ -327,10 +327,10 @@ export function evaluateToothToggle(
   return null;
 }
 
-/** First-run or unconsented devices land on Family Profile so parental consent is reachable; consented returning devices go straight to Capture. */
+/** First-run or unconsented devices land on Family Profile so parental consent is reachable; consented returning devices always land on the Quest Map. */
 export function getInitialScreenAfterSplash(
   hasCompletedProfileSetup: boolean,
   consentAt?: string,
-): 'profile' | 'capture' {
-  return hasCompletedProfileSetup && Boolean(consentAt) ? 'capture' : 'profile';
+): 'profile' | 'quests' {
+  return hasCompletedProfileSetup && Boolean(consentAt) ? 'quests' : 'profile';
 }
