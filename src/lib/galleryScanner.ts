@@ -685,7 +685,7 @@ async function syncFolderToVaultDetailed(
           !shouldSyncFolderToVault({
             newestFolderMs,
             newestVaultMs,
-            lastSyncAtMs: 0,
+            lastSyncAtMs: lastSilentSyncAtMs,
             nowMs: Date.now(),
           })
         ) {
