@@ -195,11 +195,17 @@ export function startAdaptiveVadMonitor(
     ctx.createMediaStreamSource(stream).connect(analyser);
 
     const buf = new Uint8Array(analyser.frequencyBinCount);
+    const binHz = ctx.sampleRate > 0 ? ctx.sampleRate / analyser.fftSize : 0;
+    const loBin = binHz > 0 ? Math.max(0, Math.floor(300 / binHz)) : 0;
+    const hiBin =
+      binHz > 0 ? Math.min(buf.length - 1, Math.ceil(3400 / binHz)) : buf.length - 1;
+    const bandCount = Math.max(1, hiBin - loBin + 1);
     const startedAt = Date.now();
     const calibrationEndAt = startedAt + 260;
     const minThreshold = options.minSpeechThreshold ?? 14;
     let noiseSamples: number[] = [];
     let noiseFloor = 8;
+    let consecutiveSpeechFrames = 0;
     let silentSince = startedAt;
     let lastLevelUpdate = 0;
 
@@ -207,8 +213,8 @@ export function startAdaptiveVadMonitor(
       if (stopped) return;
       analyser.getByteFrequencyData(buf);
       let sum = 0;
-      for (let i = 0; i < buf.length; i++) sum += buf[i];
-      const avg = sum / buf.length;
+      for (let i = loBin; i <= hiBin; i++) sum += buf[i];
+      const avg = sum / bandCount;
       const now = Date.now();
       const perfNow = performance.now();
 
@@ -226,22 +232,34 @@ export function startAdaptiveVadMonitor(
       if (noiseSamples.length > 0) {
         noiseSamples.sort((a, b) => a - b);
         // Use median noise sample so a cough/bump during calibration won't skew the floor
-        noiseFloor = Math.min(35, noiseSamples[Math.floor(noiseSamples.length / 2)] ?? 8);
+        noiseFloor = Math.min(60, noiseSamples[Math.floor(noiseSamples.length / 2)] ?? 8);
         noiseSamples = [];
       }
 
       const speechStartThreshold = Math.max(minThreshold, noiseFloor + 10);
       const speechSustainThreshold = Math.max(minThreshold - 4, noiseFloor + 5);
 
+      // Continuously track ambient noise on quiet frames: fast down, slow up, capped at 60.
+      if (avg < speechStartThreshold) {
+        const nextFloor = avg < noiseFloor ? noiseFloor * 0.85 + avg * 0.15 : noiseFloor * 0.992 + avg * 0.008;
+        noiseFloor = Math.min(60, Math.max(2, nextFloor));
+      }
+
       if (!spokeOnce) {
         if (avg > speechStartThreshold) {
-          spokeOnce = true;
-          silentSince = now;
-          options.onSpeechStart?.();
-        } else if (options.noSpeechTimeoutMs && now - startedAt > options.noSpeechTimeoutMs) {
-          stop();
-          options.onNoSpeechTimeout?.();
-          return;
+          consecutiveSpeechFrames += 1;
+          if (consecutiveSpeechFrames >= 2) {
+            spokeOnce = true;
+            silentSince = now;
+            options.onSpeechStart?.();
+          }
+        } else {
+          consecutiveSpeechFrames = 0;
+          if (options.noSpeechTimeoutMs && now - startedAt > options.noSpeechTimeoutMs) {
+            stop();
+            options.onNoSpeechTimeout?.();
+            return;
+          }
         }
       } else {
         if (avg > speechSustainThreshold) {

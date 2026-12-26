@@ -955,7 +955,12 @@ export async function dictateWithSarvam(
     };
   } catch {
     if (linked.signal.aborted && !signal?.aborted) {
-      reportSarvamError('dictate', null, 'SARVAM_DICTATE_TIMEOUT', '', { optional: true });
+      const error = reportSarvamError('dictate', null, 'SARVAM_DICTATE_TIMEOUT', '', { optional: true });
+      return { ...empty, error };
+    }
+    if (!signal?.aborted) {
+      const error = reportSarvamError('dictate', null, 'SARVAM_DICTATE_UNREACHABLE', '', { optional: true });
+      return { ...empty, error };
     }
     return empty;
   } finally {

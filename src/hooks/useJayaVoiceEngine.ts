@@ -412,6 +412,24 @@ function pickRecorderMimeType(): string {
   return '';
 }
 
+const VOICE_AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+  channelCount: 1,
+};
+
+function createVoiceRecorder(stream: MediaStream): MediaRecorder {
+  const mime = pickRecorderMimeType();
+  const opts: MediaRecorderOptions = { audioBitsPerSecond: 32000 };
+  if (mime) opts.mimeType = mime;
+  try {
+    return new MediaRecorder(stream, opts);
+  } catch {
+    return mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+  }
+}
+
 interface UseJayaVoiceEngineOptions {
   profile: FamilyProfile;
   progressMap: Record<string, MilestoneProgress>;
@@ -2250,7 +2268,7 @@ export function useJayaVoiceEngine({
       }
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: VOICE_AUDIO_CONSTRAINTS });
         if (captureTokenRef.current !== myToken || activeSessionTokenRef.current !== mySessionToken) {
           stream.getTracks().forEach((t) => t.stop());
           if (captureTokenRef.current === myToken) {
@@ -2283,8 +2301,7 @@ export function useJayaVoiceEngine({
           }
         }
 
-        const mime = pickRecorderMimeType();
-        const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        const rec = createVoiceRecorder(stream);
         const chunks: BlobPart[] = [];
         rec.ondataavailable = (ev) => {
           if (ev.data && ev.data.size > 0) chunks.push(ev.data);
@@ -2382,7 +2399,15 @@ export function useJayaVoiceEngine({
             }
 
             if (!finalText) {
-              setCaption(getMicMissedCaption(profileRef.current.languageCode));
+              const sttFailed = Boolean(stt.error || dictated?.error);
+              if (sttFailed) {
+                const msg =
+                  'Could not reach the transcriber. Type the moment below and Jaya will pick it up.';
+                onNotice(msg, 'coral');
+                setCaption(msg);
+              } else {
+                setCaption(getMicMissedCaption(profileRef.current.languageCode));
+              }
               setVoiceState(draftRef.current ? 'AWAITING_CONFIRM_OR_MEDIA' : 'IDLE_WAKE_LISTENING');
               busyRef.current = false;
               setActiveInputMode(null);
@@ -2525,7 +2550,7 @@ export function useJayaVoiceEngine({
 
     try {
       unlockJayaAudio();
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: VOICE_AUDIO_CONSTRAINTS });
       stream.getTracks().forEach((t) => t.stop());
       setHandsFreeEnabled(true);
       handsFreeRef.current = true;
@@ -3000,14 +3025,13 @@ export function useJayaVoiceEngine({
 
     try {
       const startSessionToken = activeSessionTokenRef.current;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: VOICE_AUDIO_CONSTRAINTS });
       if (activeSessionTokenRef.current !== startSessionToken) {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
       voiceMemStreamRef.current = stream;
-      const mime = pickRecorderMimeType();
-      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      const rec = createVoiceRecorder(stream);
       const chunks: BlobPart[] = [];
       rec.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) chunks.push(ev.data);
