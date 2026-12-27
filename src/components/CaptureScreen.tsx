@@ -227,6 +227,7 @@ export const CaptureScreen: React.FC = () => {
       </header>
 
       <main className="flex-1 flex flex-col justify-end px-4 sm:px-8 py-4 pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-10">
+        <h1 className="sr-only">Capture Moment with Jaya</h1>
         <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col justify-end gap-4">
 
           {/* Anti-Absurdity Verification Gate */}

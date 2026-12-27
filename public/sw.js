@@ -1,4 +1,4 @@
-const CACHE_NAME = 'log-app-shell-v1';
+const CACHE_NAME = 'log-app-shell-v2';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.json',
@@ -7,6 +7,17 @@ const APP_SHELL_URLS = [
   '/pwa-192x192.png',
   '/pwa-512x512.png',
 ];
+
+function isStaleWhileRevalidateAsset(pathname) {
+  return (
+    pathname === '/favicon.svg' ||
+    pathname === '/apple-touch-icon.png' ||
+    pathname === '/manifest.json' ||
+    /^\/pwa-.*\.png$/.test(pathname) ||
+    /^\/assets\/milestone-icons\/.*\.svg$/.test(pathname) ||
+    /^\/assets\/.*$/.test(pathname)
+  );
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -46,7 +57,10 @@ self.addEventListener('fetch', (event) => {
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            void caches.open(CACHE_NAME).then((cache) => cache.put('/', copy));
+            void caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put('/', copy))
+              .catch(() => undefined);
           }
           return response;
         })
@@ -59,9 +73,16 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then((cached) => {
       const fetchPromise = fetch(request)
         .then((response) => {
-          if (response.ok && response.type === 'basic') {
+          if (
+            response.ok &&
+            response.type === 'basic' &&
+            (isStaleWhileRevalidateAsset(url.pathname) || request.destination === 'script' || request.destination === 'style')
+          ) {
             const copy = response.clone();
-            void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            void caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(request, copy))
+              .catch(() => undefined);
           }
           return response;
         })

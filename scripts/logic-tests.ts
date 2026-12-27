@@ -8,6 +8,10 @@
  *   npx tsx scripts/logic-tests.ts
  */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { runGuardrailEval } from './ai-eval';
+import { REGIONAL_FONT_MAP } from '../src/lib/languageFonts';
 
 import {
   calculateAgeMonths,
@@ -1201,6 +1205,29 @@ check('family: sample data seeds voices, page, pair, letter and clears without t
   assert.equal(loadThenNowPages().length, 0);
   assert.equal(loadWeeklyLetters().length, 0);
   localStorageStub.clear();
+});
+
+check('AI eval guardrail benchmark passes 20/20 cases deterministically offline', () => {
+  const res = runGuardrailEval();
+  assert.equal(res.total, 20);
+  assert.equal(res.passed, res.total);
+});
+
+check('all 11 SUPPORTED_LANGUAGES have regional font coverage and server family language names', () => {
+  const serverSrc = fs.readFileSync(path.join(process.cwd(), 'server.ts'), 'utf8');
+  assert.equal(SUPPORTED_LANGUAGES.length, 11);
+  for (const lang of SUPPORTED_LANGUAGES) {
+    if (lang.code !== 'en-IN') {
+      assert.ok(
+        REGIONAL_FONT_MAP[lang.code],
+        `Missing REGIONAL_FONT_MAP entry for ${lang.code}`,
+      );
+    }
+    assert.ok(
+      serverSrc.includes(`'${lang.code}':`),
+      `Missing FAMILY_LANGUAGE_NAMES entry in server.ts for ${lang.code}`,
+    );
+  }
 });
 
 async function main() {

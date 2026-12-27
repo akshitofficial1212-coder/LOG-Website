@@ -30,7 +30,7 @@ export const PWAInstallButton: React.FC = () => {
           aria-labelledby="pwa-ios-title"
           ref={dialogRef}
         >
-          <div className="w-full max-w-sm rounded-3xl border border-outline-variant bg-cream-card p-5 shadow-2xl text-ink-black">
+          <div className="w-full max-w-sm rounded-3xl border border-outline-variant bg-cream-card p-5 shadow-2xl text-ink-black animate-sheet-enter sm:animate-pop-in">
             <div className="flex items-start justify-between gap-3">
               <h2 id="pwa-ios-title" className="font-storybook text-xl font-bold text-ink-black">
                 Add LOG to your Home Screen
@@ -39,7 +39,7 @@ export const PWAInstallButton: React.FC = () => {
                 type="button"
                 onClick={() => setShowIOSInstructions(false)}
                 aria-label="Close install instructions"
-                className="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green"
+                className="min-w-[44px] min-h-[44px] rounded-xl text-on-surface-variant hover:bg-surface-container flex items-center justify-center cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green"
               >
                 <X className="w-4 h-4" />
               </button>

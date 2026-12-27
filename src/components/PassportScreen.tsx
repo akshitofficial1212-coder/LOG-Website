@@ -552,6 +552,7 @@ export const PassportScreen: React.FC = () => {
     >
       {/* Interactive Screen Workspace (hidden when printing PDF booklet) */}
       <div className="relative w-full h-full print:hidden">
+        <h1 className="sr-only">Yearly Passport</h1>
         <CuttingMatBackdrop />
 
         {/* Safe-area Top HUD: Back, Year Switcher, Zoom Pill & Export Actions */}

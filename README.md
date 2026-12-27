@@ -63,7 +63,9 @@ npm install
 cp .env.example .env        # add SARVAM_API_KEY
 npm run typecheck           # tsc --noEmit
 npm run lint                # eslint src server.ts scripts
-npm test                    # 148 automated checks (26 agent + 72 logic + 50 server)
+npm test                    # 26 agent + 76 logic + 54 server + 45 theme contrast checks
+npm run eval:ai             # 20/20 offline age guardrails (+ live tool eval with SARVAM_API_KEY; see docs/AI_EVAL.md)
+npm run build && npm run perf:report  # bundle & asset budget report (docs/PERF.md)
 npm run dev                 # http://localhost:3000
 ```
 

@@ -9,6 +9,7 @@ import { getJayaPhoneNumber } from '../lib/sarvam';
 import { SUPPORTED_LANGUAGES, CURRENT_CONSENT_POLICY_VERSION } from '../types/log';
 import { LogWordmark } from './LogWordmark';
 import { PrivacyTermsModal } from './PrivacyTermsModal';
+import { DataRightsPanel } from './DataRightsPanel';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export const SignInScreen: React.FC = () => {
@@ -48,6 +49,7 @@ export const SignInScreen: React.FC = () => {
   const [consentError, setConsentError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [dataRightsOpen, setDataRightsOpen] = useState(false);
   const [jayaPhoneNumber, setJayaPhoneNumber] = useState<string | null>(null);
   const [sampleSeedPending, setSampleSeedPending] = useState(false);
 
@@ -535,6 +537,13 @@ export const SignInScreen: React.FC = () => {
             >
               Privacy &amp; Terms
             </button>
+            <button
+              type="button"
+              onClick={() => setDataRightsOpen(true)}
+              className="min-h-[44px] px-1 inline-flex items-center font-friendly text-xs sm:text-sm font-semibold text-meadow-green underline hover:opacity-80 transition-opacity cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green rounded-sm"
+            >
+              Your data
+            </button>
             <PWAInstallButton />
           </div>
         </main>
@@ -545,6 +554,10 @@ export const SignInScreen: React.FC = () => {
         onClose={() => setPrivacyOpen(false)}
         consentAt={profile.consentAt}
         consentPolicyVersion={profile.consentPolicyVersion}
+      />
+      <DataRightsPanel
+        open={dataRightsOpen}
+        onClose={() => setDataRightsOpen(false)}
       />
     </div>
   );

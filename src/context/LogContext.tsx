@@ -15,6 +15,7 @@ import {
   type GalleryPermissionState,
 } from '../lib/galleryScanner';
 import { getWeekKey } from '../lib/familyCircle';
+import { REGIONAL_FONT_MAP } from '../lib/languageFonts';
 import {
   clearSampleFamilyData,
   hasSampleFamilyData,
@@ -263,17 +264,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (typeof document !== 'undefined') {
       document.documentElement.lang = profile.languageCode || 'en-IN';
     }
-    const langFontMap: Record<string, string> = {
-      'bn-IN': 'Noto+Sans+Bengali:wght@400;500;600;700',
-      'ta-IN': 'Noto+Sans+Tamil:wght@400;500;600;700',
-      'te-IN': 'Noto+Sans+Telugu:wght@400;500;600;700',
-      'kn-IN': 'Noto+Sans+Kannada:wght@400;500;600;700',
-      'ml-IN': 'Noto+Sans+Malayalam:wght@400;500;600;700',
-      'gu-IN': 'Noto+Sans+Gujarati:wght@400;500;600;700',
-      'pa-IN': 'Noto+Sans+Gurmukhi:wght@400;500;600;700',
-      'od-IN': 'Noto+Sans+Oriya:wght@400;500;600;700',
-    };
-    const family = langFontMap[profile.languageCode];
+    const family = REGIONAL_FONT_MAP[profile.languageCode];
     if (!family || loadedRegionalFontsRef.current.has(profile.languageCode)) return;
     loadedRegionalFontsRef.current.add(profile.languageCode);
     const linkId = `log-regional-font-${profile.languageCode}`;
@@ -566,6 +557,14 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const seedSampleData = useCallback(async () => {
     if (seedingSampleRef.current || hasSampleData) return;
+    if (!profile.consentAt) {
+      pushToast({
+        title: 'Parental consent required first',
+        subtitle: 'Confirm consent in Family Profile before loading sample memories.',
+        tone: 'gold',
+      });
+      return;
+    }
     seedingSampleRef.current = true;
     try {
       const fourteenMonthsAgo = new Date();
@@ -585,9 +584,6 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           profile.primaryParentName.trim() || profile.motherName.trim() || 'Priya',
         languageCode: profile.languageCode || 'en-IN',
         secondParentLanguageCode: profile.secondParentLanguageCode || 'hi-IN',
-        consentAt: profile.consentAt || new Date().toISOString(),
-        consentPolicyVersion: profile.consentPolicyVersion || CURRENT_CONSENT_POLICY_VERSION,
-        hasCompletedProfileSetup: true,
       };
       saveFamilyProfile(nextProfile);
       setProfile(nextProfile);

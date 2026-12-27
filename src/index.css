@@ -152,6 +152,21 @@
     transform: scale(0.97);
   }
 
+  :where(button, [role="button"], [role="tab"], a[href], select):focus-visible {
+    outline: 2px solid var(--color-meadow-green);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button:not(:disabled):active,
+    a:active,
+    [role="button"]:active,
+    [role="tab"]:active,
+    .tappable:active {
+      transform: none;
+    }
+  }
+
   /* Prevent iOS Safari auto-zoom on focus */
   input, textarea, select {
     font-size: 16px;
