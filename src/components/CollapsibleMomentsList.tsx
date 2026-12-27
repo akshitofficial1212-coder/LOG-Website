@@ -187,7 +187,7 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
         return (
           <div
             key={entry.id}
-            className="rounded-xl bg-cream-card md:bg-white/[0.02] dark:md:bg-white/[0.02] md:backdrop-blur-md border border-outline-variant/70 md:border-white/35 dark:md:border-white/15 overflow-hidden transition-colors"
+            className="rounded-xl bg-white/[0.01] dark:bg-white/[0.01] backdrop-blur-md border border-white/35 dark:border-white/15 overflow-hidden transition-colors"
           >
             <button
               type="button"
