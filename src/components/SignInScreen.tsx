@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Loader2, Phone, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowLeft, Loader2, Phone, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { formatChildAge } from '../lib/guardrails';
 import { APP_IMAGES } from '../lib/images';
@@ -182,7 +182,16 @@ export const SignInScreen: React.FC = () => {
                   <span>Back to Map</span>
                 </button>
               </div>
-              <div className="absolute top-[max(1rem,env(safe-area-inset-top))] sm:top-6 right-[max(1rem,env(safe-area-inset-right))] sm:right-6 z-10">
+              <div className="absolute top-[max(1rem,env(safe-area-inset-top))] sm:top-6 right-[max(1rem,env(safe-area-inset-right))] sm:right-6 z-10 flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Family circle"
+                  onClick={() => setScreen('family')}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream-card/90 surface-frosted border border-outline-variant font-friendly text-xs font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap"
+                >
+                  <Users className="w-4 h-4 shrink-0" />
+                  <span>Family</span>
+                </button>
                 <button
                   type="button"
                   aria-current="page"

@@ -15,7 +15,6 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'quests', label: 'Quest Map', icon: Compass },
-  { id: 'family', label: 'Family', icon: Users },
   { id: 'passport', label: 'Passport', icon: BookOpen },
 ];
 
@@ -136,14 +135,30 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setScreen('profile')}
-            className="w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center justify-center gap-1.5 font-friendly text-xs font-semibold text-ink-black/80 hover:bg-cream-card/60 hover:text-ink-black transition-colors cursor-pointer"
-          >
-            <UserRound className="w-3.5 h-3.5 shrink-0" />
-            <span>Family Profile</span>
-          </button>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setScreen('family')}
+              aria-current={screen === 'family' ? 'page' : undefined}
+              className={`min-h-[44px] px-2.5 py-2 rounded-xl flex items-center justify-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                screen === 'family'
+                  ? 'bg-meadow-light/95 text-meadow-green shadow-xs'
+                  : 'text-ink-black/80 hover:bg-cream-card/60 hover:text-ink-black'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5 shrink-0" strokeWidth={screen === 'family' ? 2.4 : 2} />
+              <span>Family</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setScreen('profile')}
+              aria-label="Family profile"
+              className="min-h-[44px] px-2.5 py-2 rounded-xl flex items-center justify-center gap-1.5 font-friendly text-xs font-semibold text-ink-black/80 hover:bg-cream-card/60 hover:text-ink-black transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <UserRound className="w-3.5 h-3.5 shrink-0" />
+              <span>Profile</span>
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -172,21 +187,46 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <LogWordmark className="text-xl" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => setScreen('profile')}
-            aria-label="Family profile"
-            className={`min-h-[40px] px-3 rounded-full border inline-flex items-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
-              theme === 'starry'
-                ? 'bg-white/10 hover:bg-white/18 border-[#FDE68A]/30 text-[#F8FAFC]'
-                : theme === 'dark'
-                  ? 'bg-white/8 hover:bg-white/15 border-white/16 text-[#F5F1E8]'
-                  : 'bg-cream-card/80 hover:bg-cream-card border-outline-variant/85 text-ink-black shadow-2xs'
-            }`}
-          >
-            <UserRound className="w-4 h-4 shrink-0" />
-            <span>Profile</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setScreen('family')}
+              aria-current={screen === 'family' ? 'page' : undefined}
+              aria-label="Family circle"
+              className={`min-h-[40px] px-3 rounded-full border inline-flex items-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                screen === 'family'
+                  ? theme === 'starry'
+                    ? 'bg-[#FDE68A]/20 border-[#FDE68A]/60 text-[#FDE68A]'
+                    : theme === 'dark'
+                      ? 'bg-[#6EE7B7]/16 border-[#6EE7B7]/50 text-[#A7F3D0]'
+                      : 'bg-meadow-light border-meadow-green/60 text-meadow-green shadow-2xs'
+                  : theme === 'starry'
+                    ? 'bg-white/10 hover:bg-white/18 border-[#FDE68A]/30 text-[#F8FAFC]'
+                    : theme === 'dark'
+                      ? 'bg-white/8 hover:bg-white/15 border-white/16 text-[#F5F1E8]'
+                      : 'bg-cream-card/80 hover:bg-cream-card border-outline-variant/85 text-ink-black shadow-2xs'
+              }`}
+            >
+              <Users className="w-4 h-4 shrink-0" strokeWidth={screen === 'family' ? 2.4 : 2} />
+              <span>Family</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setScreen('profile')}
+              aria-label="Family profile"
+              className={`min-h-[40px] px-3 rounded-full border inline-flex items-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                theme === 'starry'
+                  ? 'bg-white/10 hover:bg-white/18 border-[#FDE68A]/30 text-[#F8FAFC]'
+                  : theme === 'dark'
+                    ? 'bg-white/8 hover:bg-white/15 border-white/16 text-[#F5F1E8]'
+                    : 'bg-cream-card/80 hover:bg-cream-card border-outline-variant/85 text-ink-black shadow-2xs'
+              }`}
+            >
+              <UserRound className="w-4 h-4 shrink-0" />
+              <span>Profile</span>
+            </button>
+          </div>
         </div>
 
         {children}
