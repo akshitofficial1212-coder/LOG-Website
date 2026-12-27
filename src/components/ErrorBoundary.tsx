@@ -3,17 +3,25 @@ import { BookOpen, RotateCcw } from 'lucide-react';
 
 interface ErrorBoundaryState {
   hasError: boolean;
+  message: string;
 }
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
 }
 
-export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  public state: ErrorBoundaryState = { hasError: false };
+/** A lazy route chunk that 404s after a new deploy (old page, new hashes). */
+function isChunkLoadFailure(message: string): boolean {
+  return /dynamically imported module|Loading chunk|Importing a module script failed|error loading dynamically imported module|Failed to fetch/i.test(
+    message,
+  );
+}
 
-  public static getDerivedStateFromError(): ErrorBoundaryState {
-    return { hasError: true };
+export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  public state: ErrorBoundaryState = { hasError: false, message: '' };
+
+  public static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, message: typeof error?.message === 'string' ? error.message : '' };
   }
 
   public componentDidCatch(error: Error): void {
@@ -24,7 +32,13 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 
   private handleReset = (): void => {
-    this.setState({ hasError: false });
+    // A lazy import that failed once is cached as rejected, so re-rendering
+    // cannot recover it: reload and fetch the new bundle instead.
+    if (isChunkLoadFailure(this.state.message)) {
+      this.handleReload();
+      return;
+    }
+    this.setState({ hasError: false, message: '' });
   };
 
   private handleReload = (): void => {

@@ -2458,15 +2458,25 @@ export async function createApp(options: { withFrontend?: boolean } = {}): Promi
       }
 
       const exportsJson = JSON.parse(exportsBody) as Record<string, unknown>;
+      // The export-status payload nests the audio link in a shape that varies
+      // by job. Walk it breadth-first, bounded, and prefer a link that looks
+      // like a media file over the first URL anywhere in the payload.
       const downloadUrl = (() => {
         const queue: unknown[] = [exportsJson];
-        while (queue.length > 0) {
+        let firstUrl: string | null = null;
+        let visited = 0;
+        while (queue.length > 0 && visited < 5000) {
           const cur = queue.shift();
-          if (typeof cur === 'string' && /^https?:\/\//i.test(cur)) return cur;
+          visited += 1;
+          if (typeof cur === 'string' && /^https?:\/\//i.test(cur)) {
+            if (/\.(wav|mp3|m4a|aac|ogg|opus|flac)(\?|$)/i.test(cur)) return cur;
+            if (!firstUrl) firstUrl = cur;
+            continue;
+          }
           if (Array.isArray(cur)) queue.push(...cur);
           else if (cur && typeof cur === 'object') queue.push(...Object.values(cur));
         }
-        return null;
+        return firstUrl;
       })();
 
       if (!downloadUrl) {

@@ -110,12 +110,58 @@ export function enforceMediaCap(
   };
 }
 
+/**
+ * A record read from IndexedDB can be older than the current JournalEntry
+ * shape (a field added in a later version, a half-written record). Fill the
+ * missing parts so no screen can crash on it; drop the record only when it
+ * has no id at all.
+ */
+export function normalizeStoredEntry(raw: unknown): JournalEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const id = typeof r.id === 'string' && r.id.trim() ? r.id : null;
+  if (!id) return null;
+  const createdAt =
+    typeof r.createdAt === 'string' && !Number.isNaN(new Date(r.createdAt).getTime())
+      ? r.createdAt
+      : new Date().toISOString();
+  const { mediaBlobs, mediaTypes } = enforceMediaCap(
+    Array.isArray(r.mediaBlobs) ? (r.mediaBlobs as Blob[]) : [],
+    Array.isArray(r.mediaTypes) ? (r.mediaTypes as MediaKind[]) : [],
+  );
+  const verificationStatus =
+    r.verificationStatus === 'verified' ||
+    r.verificationStatus === 'overridden' ||
+    r.verificationStatus === 'unverified_note'
+      ? r.verificationStatus
+      : undefined;
+  return {
+    id,
+    format: r.format === 'voice' ? 'voice' : 'text',
+    transcript: typeof r.transcript === 'string' ? r.transcript : '',
+    ...(r.format === 'voice' && r.audioBlob ? { audioBlob: r.audioBlob as Blob } : {}),
+    mediaBlobs,
+    mediaTypes,
+    createdAt,
+    year:
+      typeof r.year === 'number' && Number.isFinite(r.year)
+        ? r.year
+        : new Date(createdAt).getFullYear(),
+    ...(typeof r.milestoneId === 'string' && r.milestoneId ? { milestoneId: r.milestoneId } : {}),
+    ...(verificationStatus ? { verificationStatus } : {}),
+    ...(typeof r.verificationReason === 'string' ? { verificationReason: r.verificationReason } : {}),
+    ...(r.isSample === true ? { isSample: true } : {}),
+  };
+}
+
 export async function getAllEntries(): Promise<JournalEntry[]> {
   return withDb(ENTRIES_STORE, 'readonly', (tx) =>
     new Promise((resolve, reject) => {
       const req = tx.objectStore(ENTRIES_STORE).getAll();
       req.onsuccess = () => {
-        const list = (Array.isArray(req.result) ? req.result : []) as JournalEntry[];
+        const list = (Array.isArray(req.result) ? req.result : [])
+          .map(normalizeStoredEntry)
+          .filter((e): e is JournalEntry => e !== null);
         list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         resolve(list);
       };
@@ -322,8 +368,8 @@ export function exportLogSummaryJson(
         format: e.format,
         transcript: e.transcript,
         hasAudioBlob: Boolean(e.audioBlob),
-        mediaCount: e.mediaBlobs.length,
-        mediaTypes: e.mediaTypes,
+        mediaCount: Array.isArray(e.mediaBlobs) ? e.mediaBlobs.length : 0,
+        mediaTypes: Array.isArray(e.mediaTypes) ? e.mediaTypes : [],
         milestoneId: e.milestoneId ?? null,
         verificationStatus: e.verificationStatus ?? 'verified',
         createdAt: e.createdAt,

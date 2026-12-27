@@ -274,6 +274,18 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [profile.languageCode]);
 
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3800);
+  }, []);
+
   useEffect(() => {
     void Promise.all([getAllEntries(), getAllMilestoneProgress()])
       .then(([loadedEntries, loadedProgress]) => {
@@ -282,7 +294,12 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setProgressMap(loadedProgress);
       })
       .catch(() => {
-        // IndexedDB unavailable or empty
+        // IndexedDB unavailable or blocked: say so instead of showing an empty book.
+        pushToast({
+          title: 'Could not open your saved memories',
+          subtitle: 'Private browsing or blocked storage can stop the journal loading. Nothing was deleted.',
+          tone: 'coral',
+        });
       });
     void checkSarvamStatus()
       .then((configured) => {
@@ -344,19 +361,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(syncTimer);
     };
-  }, [gallerySupported]);
-
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3800);
-  }, []);
+  }, [gallerySupported, pushToast]);
 
   const markIstGreetingSeen = useCallback(() => {
     setHasSeenIstGreeting(true);

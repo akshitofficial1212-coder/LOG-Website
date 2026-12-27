@@ -1,0 +1,260 @@
+diff --git a/scripts/logic-tests.ts b/scripts/logic-tests.ts
+index 752783c..cc55e89 100644
+--- a/scripts/logic-tests.ts
++++ b/scripts/logic-tests.ts
+@@ -52,6 +52,7 @@ import {
+   loadChatSessions,
+   loadFamilyProfile,
+   loadThemeOverride,
++  normalizeStoredEntry,
+   saveChatSession,
+   saveFamilyProfile,
+   saveThemeOverride,
+@@ -420,6 +421,33 @@ check('media cap: five blobs become three and say they were trimmed', () => {
+   assert.equal(small.trimmed, false);
+ });
+ 
++check('storage: an older entry without mediaBlobs is repaired on read instead of crashing a screen', () => {
++  const legacy = {
++    id: 'e1',
++    createdAt: '2026-12-20T10:00:00.000Z',
++    format: 'text',
++    transcript: 'clapped',
++    year: 2026,
++  };
++  const fixed = normalizeStoredEntry(legacy);
++  assert.ok(fixed);
++  assert.deepEqual(fixed!.mediaBlobs, []);
++  assert.deepEqual(fixed!.mediaTypes, []);
++  assert.equal(fixed!.transcript, 'clapped');
++  assert.equal(fixed!.verificationStatus, undefined);
++  assert.equal(normalizeStoredEntry({ transcript: 'no id at all' }), null);
++  assert.equal(normalizeStoredEntry(null), null);
++  assert.equal(normalizeStoredEntry('a string'), null);
++  const json = exportLogSummaryJson(profile, [fixed!], {});
++  assert.ok(json.includes('"mediaCount": 0'));
++  // a bad date and a wrong-typed field are repaired too
++  const odd = normalizeStoredEntry({ id: 'e2', createdAt: 'not a date', transcript: 42, mediaTypes: ['image'] });
++  assert.ok(odd);
++  assert.equal(odd!.transcript, '');
++  assert.equal(odd!.mediaBlobs.length, 0);
++  assert.ok(!Number.isNaN(new Date(odd!.createdAt).getTime()));
++});
++
+ check('years: the passport offers every year from the start year to now', () => {
+   const years = getAvailableYears(profile, [entry('x', '2026-02-01T00:00:00.000Z')]);
+   assert.ok(years.includes(2026));
+diff --git a/server.ts b/server.ts
+index 6e2483b..f06441e 100644
+--- a/server.ts
++++ b/server.ts
+@@ -2458,15 +2458,25 @@ export async function createApp(options: { withFrontend?: boolean } = {}): Promi
+       }
+ 
+       const exportsJson = JSON.parse(exportsBody) as Record<string, unknown>;
++      // The export-status payload nests the audio link in a shape that varies
++      // by job. Walk it breadth-first, bounded, and prefer a link that looks
++      // like a media file over the first URL anywhere in the payload.
+       const downloadUrl = (() => {
+         const queue: unknown[] = [exportsJson];
+-        while (queue.length > 0) {
++        let firstUrl: string | null = null;
++        let visited = 0;
++        while (queue.length > 0 && visited < 5000) {
+           const cur = queue.shift();
+-          if (typeof cur === 'string' && /^https?:\/\//i.test(cur)) return cur;
++          visited += 1;
++          if (typeof cur === 'string' && /^https?:\/\//i.test(cur)) {
++            if (/\.(wav|mp3|m4a|aac|ogg|opus|flac)(\?|$)/i.test(cur)) return cur;
++            if (!firstUrl) firstUrl = cur;
++            continue;
++          }
+           if (Array.isArray(cur)) queue.push(...cur);
+           else if (cur && typeof cur === 'object') queue.push(...Object.values(cur));
+         }
+-        return null;
++        return firstUrl;
+       })();
+ 
+       if (!downloadUrl) {
+diff --git a/src/components/ErrorBoundary.tsx b/src/components/ErrorBoundary.tsx
+index 20b4d5b..f054cb7 100644
+--- a/src/components/ErrorBoundary.tsx
++++ b/src/components/ErrorBoundary.tsx
+@@ -3,17 +3,25 @@ import { BookOpen, RotateCcw } from 'lucide-react';
+ 
+ interface ErrorBoundaryState {
+   hasError: boolean;
++  message: string;
+ }
+ 
+ interface ErrorBoundaryProps {
+   children: React.ReactNode;
+ }
+ 
++/** A lazy route chunk that 404s after a new deploy (old page, new hashes). */
++function isChunkLoadFailure(message: string): boolean {
++  return /dynamically imported module|Loading chunk|Importing a module script failed|error loading dynamically imported module|Failed to fetch/i.test(
++    message,
++  );
++}
++
+ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
+-  public state: ErrorBoundaryState = { hasError: false };
++  public state: ErrorBoundaryState = { hasError: false, message: '' };
+ 
+-  public static getDerivedStateFromError(): ErrorBoundaryState {
+-    return { hasError: true };
++  public static getDerivedStateFromError(error: Error): ErrorBoundaryState {
++    return { hasError: true, message: typeof error?.message === 'string' ? error.message : '' };
+   }
+ 
+   public componentDidCatch(error: Error): void {
+@@ -24,7 +32,13 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
+   }
+ 
+   private handleReset = (): void => {
+-    this.setState({ hasError: false });
++    // A lazy import that failed once is cached as rejected, so re-rendering
++    // cannot recover it: reload and fetch the new bundle instead.
++    if (isChunkLoadFailure(this.state.message)) {
++      this.handleReload();
++      return;
++    }
++    this.setState({ hasError: false, message: '' });
+   };
+ 
+   private handleReload = (): void => {
+diff --git a/src/context/LogContext.tsx b/src/context/LogContext.tsx
+index 38ed4a0..af9fb34 100644
+--- a/src/context/LogContext.tsx
++++ b/src/context/LogContext.tsx
+@@ -274,6 +274,18 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children
+     }
+   }, [profile.languageCode]);
+ 
++  const dismissToast = useCallback((id: string) => {
++    setToasts((prev) => prev.filter((t) => t.id !== id));
++  }, []);
++
++  const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
++    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
++    setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
++    window.setTimeout(() => {
++      setToasts((prev) => prev.filter((t) => t.id !== id));
++    }, 3800);
++  }, []);
++
+   useEffect(() => {
+     void Promise.all([getAllEntries(), getAllMilestoneProgress()])
+       .then(([loadedEntries, loadedProgress]) => {
+@@ -282,7 +294,12 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children
+         setProgressMap(loadedProgress);
+       })
+       .catch(() => {
+-        // IndexedDB unavailable or empty
++        // IndexedDB unavailable or blocked: say so instead of showing an empty book.
++        pushToast({
++          title: 'Could not open your saved memories',
++          subtitle: 'Private browsing or blocked storage can stop the journal loading. Nothing was deleted.',
++          tone: 'coral',
++        });
+       });
+     void checkSarvamStatus()
+       .then((configured) => {
+@@ -344,19 +361,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children
+       document.removeEventListener('visibilitychange', onVisibility);
+       window.clearInterval(syncTimer);
+     };
+-  }, [gallerySupported]);
+-
+-  const dismissToast = useCallback((id: string) => {
+-    setToasts((prev) => prev.filter((t) => t.id !== id));
+-  }, []);
+-
+-  const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
+-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+-    setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
+-    window.setTimeout(() => {
+-      setToasts((prev) => prev.filter((t) => t.id !== id));
+-    }, 3800);
+-  }, []);
++  }, [gallerySupported, pushToast]);
+ 
+   const markIstGreetingSeen = useCallback(() => {
+     setHasSeenIstGreeting(true);
+diff --git a/src/lib/storage.ts b/src/lib/storage.ts
+index d733cf6..b6974e5 100644
+--- a/src/lib/storage.ts
++++ b/src/lib/storage.ts
+@@ -110,12 +110,58 @@ export function enforceMediaCap(
+   };
+ }
+ 
++/**
++ * A record read from IndexedDB can be older than the current JournalEntry
++ * shape (a field added in a later version, a half-written record). Fill the
++ * missing parts so no screen can crash on it; drop the record only when it
++ * has no id at all.
++ */
++export function normalizeStoredEntry(raw: unknown): JournalEntry | null {
++  if (!raw || typeof raw !== 'object') return null;
++  const r = raw as Record<string, unknown>;
++  const id = typeof r.id === 'string' && r.id.trim() ? r.id : null;
++  if (!id) return null;
++  const createdAt =
++    typeof r.createdAt === 'string' && !Number.isNaN(new Date(r.createdAt).getTime())
++      ? r.createdAt
++      : new Date().toISOString();
++  const { mediaBlobs, mediaTypes } = enforceMediaCap(
++    Array.isArray(r.mediaBlobs) ? (r.mediaBlobs as Blob[]) : [],
++    Array.isArray(r.mediaTypes) ? (r.mediaTypes as MediaKind[]) : [],
++  );
++  const verificationStatus =
++    r.verificationStatus === 'verified' ||
++    r.verificationStatus === 'overridden' ||
++    r.verificationStatus === 'unverified_note'
++      ? r.verificationStatus
++      : undefined;
++  return {
++    id,
++    format: r.format === 'voice' ? 'voice' : 'text',
++    transcript: typeof r.transcript === 'string' ? r.transcript : '',
++    ...(r.format === 'voice' && r.audioBlob ? { audioBlob: r.audioBlob as Blob } : {}),
++    mediaBlobs,
++    mediaTypes,
++    createdAt,
++    year:
++      typeof r.year === 'number' && Number.isFinite(r.year)
++        ? r.year
++        : new Date(createdAt).getFullYear(),
++    ...(typeof r.milestoneId === 'string' && r.milestoneId ? { milestoneId: r.milestoneId } : {}),
++    ...(verificationStatus ? { verificationStatus } : {}),
++    ...(typeof r.verificationReason === 'string' ? { verificationReason: r.verificationReason } : {}),
++    ...(r.isSample === true ? { isSample: true } : {}),
++  };
++}
++
+ export async function getAllEntries(): Promise<JournalEntry[]> {
+   return withDb(ENTRIES_STORE, 'readonly', (tx) =>
+     new Promise((resolve, reject) => {
+       const req = tx.objectStore(ENTRIES_STORE).getAll();
+       req.onsuccess = () => {
+-        const list = (Array.isArray(req.result) ? req.result : []) as JournalEntry[];
++        const list = (Array.isArray(req.result) ? req.result : [])
++          .map(normalizeStoredEntry)
++          .filter((e): e is JournalEntry => e !== null);
+         list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+         resolve(list);
+       };
+@@ -322,8 +368,8 @@ export function exportLogSummaryJson(
+         format: e.format,
+         transcript: e.transcript,
+         hasAudioBlob: Boolean(e.audioBlob),
+-        mediaCount: e.mediaBlobs.length,
+-        mediaTypes: e.mediaTypes,
++        mediaCount: Array.isArray(e.mediaBlobs) ? e.mediaBlobs.length : 0,
++        mediaTypes: Array.isArray(e.mediaTypes) ? e.mediaTypes : [],
+         milestoneId: e.milestoneId ?? null,
+         verificationStatus: e.verificationStatus ?? 'verified',
+         createdAt: e.createdAt,

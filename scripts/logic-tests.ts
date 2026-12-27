@@ -52,6 +52,7 @@ import {
   loadChatSessions,
   loadFamilyProfile,
   loadThemeOverride,
+  normalizeStoredEntry,
   saveChatSession,
   saveFamilyProfile,
   saveThemeOverride,
@@ -418,6 +419,33 @@ check('media cap: five blobs become three and say they were trimmed', () => {
   assert.equal(capped.trimmed, true);
   const small = enforceMediaCap(blobs.slice(0, 2), ['image', 'image']);
   assert.equal(small.trimmed, false);
+});
+
+check('storage: an older entry without mediaBlobs is repaired on read instead of crashing a screen', () => {
+  const legacy = {
+    id: 'e1',
+    createdAt: '2026-12-20T10:00:00.000Z',
+    format: 'text',
+    transcript: 'clapped',
+    year: 2026,
+  };
+  const fixed = normalizeStoredEntry(legacy);
+  assert.ok(fixed);
+  assert.deepEqual(fixed!.mediaBlobs, []);
+  assert.deepEqual(fixed!.mediaTypes, []);
+  assert.equal(fixed!.transcript, 'clapped');
+  assert.equal(fixed!.verificationStatus, undefined);
+  assert.equal(normalizeStoredEntry({ transcript: 'no id at all' }), null);
+  assert.equal(normalizeStoredEntry(null), null);
+  assert.equal(normalizeStoredEntry('a string'), null);
+  const json = exportLogSummaryJson(profile, [fixed!], {});
+  assert.ok(json.includes('"mediaCount": 0'));
+  // a bad date and a wrong-typed field are repaired too
+  const odd = normalizeStoredEntry({ id: 'e2', createdAt: 'not a date', transcript: 42, mediaTypes: ['image'] });
+  assert.ok(odd);
+  assert.equal(odd!.transcript, '');
+  assert.equal(odd!.mediaBlobs.length, 0);
+  assert.ok(!Number.isNaN(new Date(odd!.createdAt).getTime()));
 });
 
 check('years: the passport offers every year from the start year to now', () => {
