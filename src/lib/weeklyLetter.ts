@@ -20,6 +20,7 @@ export interface WeeklyLetter {
   createdAt: string;
   /** 'cowork' = the family's Sarvam Cowork agent wrote it; 'ai' = Sarvam 105B; 'local' = this device. */
   source: 'ai' | 'local' | 'cowork';
+  isSample?: boolean;
 }
 
 export interface WeeklyLetterEntry {

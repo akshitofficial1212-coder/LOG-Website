@@ -867,12 +867,24 @@ export async function createApp(options: { withFrontend?: boolean } = {}): Promi
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
   });
 
+  const missingVoiceAgentVars = () => {
+    const vars: Array<[string, string]> = [
+      ['SARVAM_ORG_ID', (process.env.SARVAM_ORG_ID || '').trim()],
+      ['SARVAM_WORKSPACE_ID', (process.env.SARVAM_WORKSPACE_ID || '').trim()],
+      ['SARVAM_VOICE_APP_ID', (process.env.SARVAM_VOICE_APP_ID || '').trim()],
+      ['SARVAM_VOICE_CONNECTION_ID', (process.env.SARVAM_VOICE_CONNECTION_ID || '').trim()],
+      ['SARVAM_VOICE_AGENT_NUMBER', (process.env.SARVAM_VOICE_AGENT_NUMBER || '').trim()],
+    ];
+    return vars.filter(([, value]) => !value).map(([name]) => name);
+  };
+
   app.get('/api/sarvam/status', (_req: Request, res: Response) => {
     const jayaPhoneNumber = process.env.JAYA_PHONE_NUMBER?.trim() || null;
     res.json({
       configured: getApiKey() !== null,
       jayaPhoneNumber,
       coworkConfigured: getCoworkAgentId() !== null,
+      voiceAgentConfigured: getApiKey() !== null && missingVoiceAgentVars().length === 0,
     });
   });
 
@@ -2111,15 +2123,7 @@ export async function createApp(options: { withFrontend?: boolean } = {}): Promi
     const appVersion = Number.parseInt(process.env.SARVAM_VOICE_APP_VERSION || '1', 10) || 1;
     const connectionId = (process.env.SARVAM_VOICE_CONNECTION_ID || '').trim();
     const agentPhone = (process.env.SARVAM_VOICE_AGENT_NUMBER || '').trim();
-    const missing = [
-      ['SARVAM_ORG_ID', orgId],
-      ['SARVAM_WORKSPACE_ID', workspaceId],
-      ['SARVAM_VOICE_APP_ID', appId],
-      ['SARVAM_VOICE_CONNECTION_ID', connectionId],
-      ['SARVAM_VOICE_AGENT_NUMBER', agentPhone],
-    ]
-      .filter(([, value]) => !value)
-      .map(([name]) => name);
+    const missing = missingVoiceAgentVars();
     if (missing.length > 0) {
       res.status(503).json({ error: 'VOICE_AGENT_NOT_CONFIGURED', missing });
       return;

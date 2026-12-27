@@ -3,6 +3,7 @@ import { useLog } from '../context/LogContext';
 import { LogWordmark } from './LogWordmark';
 import { APP_IMAGES } from '../lib/images';
 import { getInitialScreenAfterSplash } from '../lib/guardrails';
+import { loadLastScreen } from '../lib/storage';
 
 const SPLASH_MS = 900;
 
@@ -11,6 +12,7 @@ export const SplashScreen: React.FC = () => {
   const nextScreen = getInitialScreenAfterSplash(
     profile.hasCompletedProfileSetup,
     profile.consentAt,
+    loadLastScreen(),
   );
 
   useEffect(() => {

@@ -109,7 +109,17 @@ function latestAchievedMilestone(progressMap: Record<string, MilestoneProgress>)
 }
 
 export const FamilyCircleScreen: React.FC = () => {
-  const { profile, entries, progressMap, pushToast } = useLog();
+  const {
+    profile,
+    entries,
+    progressMap,
+    pushToast,
+    hasSampleData,
+    sampleRevision,
+    seedSampleData,
+    clearSampleData,
+    voiceAgentConfigured,
+  } = useLog();
   const [tab, setTab] = useState<FamilyTab>('week');
 
   const weekKey = useMemo(() => getWeekKey(), []);
@@ -217,6 +227,15 @@ export const FamilyCircleScreen: React.FC = () => {
 
   // ----------------------------------------------------------- Sunday letter
   const [letters, setLetters] = useState<WeeklyLetter[]>(() => loadWeeklyLetters());
+
+  // Re-sync Family Circle lists whenever sample data is seeded or cleared.
+  useEffect(() => {
+    setMembers(loadFamilyMembers(profile));
+    setVoices(loadFamilyVoices());
+    setPages(loadFamilyPages());
+    setThenNowPages(loadThenNowPages());
+    setLetters(loadWeeklyLetters());
+  }, [sampleRevision, profile]);
   const weekEntries = useMemo(() => entriesForWeek(entries, weekKey), [entries, weekKey]);
   const currentLetter = useMemo(() => {
     const found = letters.filter((l) => l.weekKey === weekKey);
@@ -685,7 +704,17 @@ export const FamilyCircleScreen: React.FC = () => {
     }
   }, [calling, callPhone, elder, chosenElderQuestion.text, pushToast]);
 
+  const [askingAloud, setAskingAloud] = useState(false);
+  const askElderQuestionAloud = useCallback(async () => {
+    if (askingAloud) return;
+    setAskingAloud(true);
+    await speakWithJaya(chosenElderQuestion.text, profile.languageCode || 'en-IN');
+    setAskingAloud(false);
+  }, [askingAloud, chosenElderQuestion.text, profile.languageCode]);
+
   const canAddMoreVoices = weekVoices.length < MAX_VOICES_PER_PAGE;
+  const isFamilyEmpty =
+    weekVoices.length === 0 && !currentPage && thenNowPages.length === 0 && letters.length === 0;
 
   return (
     <main className="flex-1 px-4 sm:px-8 pt-4 pb-28 lg:pb-16">
@@ -700,73 +729,44 @@ export const FamilyCircleScreen: React.FC = () => {
           </p>
         </header>
 
-        {nudge && !nudgeDismissed && (
-          <div className="mb-4 rounded-3xl border border-meadow-green/40 bg-cream-card/95 p-4 shadow-xs backdrop-blur-sm">
-            <div className="flex items-start gap-2">
-              <Bell className="w-5 h-5 text-meadow-green shrink-0 mt-0.5" />
-              <div className="flex-1 min-w-0">
-                <p className="font-friendly text-xs font-bold uppercase tracking-wide text-meadow-green">
-                  Jaya’s nudge for today
-                </p>
-                <p className="font-friendly text-sm font-bold text-ink-black mt-0.5">{nudge.title}</p>
-                <p className="font-friendly text-sm text-ink-black/85">{nudge.body}</p>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {notifState === 'default' && (
-                    <button
-                      type="button"
-                      onClick={() => void enableNotifications()}
-                      className="min-h-[40px] px-3 rounded-2xl border border-outline-variant bg-cream-card font-friendly text-xs font-bold text-ink-black cursor-pointer"
-                    >
-                      Turn on phone notifications
-                    </button>
-                  )}
-                  {notifState === 'granted' && (
-                    <button
-                      type="button"
-                      onClick={() => showNudgeNotification(nudge.title, nudge.body)}
-                      className="min-h-[40px] px-3 rounded-2xl border border-outline-variant bg-cream-card font-friendly text-xs font-bold text-ink-black cursor-pointer"
-                    >
-                      Send it again
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setNudgeDismissed(true)}
-                    className="min-h-[40px] px-3 rounded-2xl font-friendly text-xs font-bold text-on-surface-variant cursor-pointer"
-                  >
-                    Not now
-                  </button>
-                </div>
-                {notifState === 'denied' && (
-                  <p className="font-friendly text-xs text-on-surface-variant mt-1">
-                    Notifications are blocked in your browser settings.
-                  </p>
-                )}
-                {notifState === 'unsupported' && (
-                  <p className="font-friendly text-xs text-on-surface-variant mt-1">
-                    This browser cannot show phone notifications; the nudge stays here.
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setNudgeDismissed(true)}
-                aria-label="Dismiss nudge"
-                className="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+        {hasSampleData ? (
+          <div className="mb-4 px-4 py-2 rounded-2xl bg-sun-gold-light/95 dark:bg-[#1E1B4B]/92 backdrop-blur-md border border-sun-gold/55 text-on-sun-gold dark:text-[#FDE68A] font-friendly text-xs font-semibold shadow-xs flex items-center justify-between gap-3 flex-wrap">
+            <span>Showing sample family voices, Then &amp; Now, and letter.</span>
+            <button
+              type="button"
+              onClick={() => void clearSampleData()}
+              className="font-friendly text-xs font-bold underline hover:opacity-80 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green rounded-sm"
+            >
+              Clear sample data
+            </button>
           </div>
-        )}
+        ) : isFamilyEmpty ? (
+          <div className="mb-4 rounded-3xl border border-meadow-green/35 bg-cream-card/95 p-4 shadow-xs backdrop-blur-sm flex items-center justify-between gap-3 flex-wrap">
+            <div className="min-w-0 flex-1">
+              <p className="font-friendly text-sm font-bold text-ink-black">
+                See a full week in Family Circle
+              </p>
+              <p className="font-friendly text-xs text-on-surface-variant mt-0.5">
+                Loads multilingual voices, a woven page, Then &amp; Now, and Sunday’s letter locally.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void seedSampleData()}
+              className="min-h-[44px] px-4 rounded-2xl bg-meadow-green text-on-meadow-green font-friendly text-xs sm:text-sm font-bold hover:opacity-95 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+            >
+              See it with sample data
+            </button>
+          </div>
+        ) : null}
 
-        <div className="flex gap-2 mb-4" role="tablist" aria-label="Family">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mb-4" role="tablist" aria-label="Family">
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'week'}
             onClick={() => setTab('week')}
-            className={`flex-1 min-h-[44px] px-3 rounded-2xl font-friendly text-sm font-bold border transition-colors cursor-pointer ${
+            className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold border transition-colors cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
               tab === 'week'
                 ? 'bg-meadow-green text-on-meadow-green border-meadow-green'
                 : 'bg-cream-card text-ink-black border-outline-variant'
@@ -779,7 +779,7 @@ export const FamilyCircleScreen: React.FC = () => {
             role="tab"
             aria-selected={tab === 'thennow'}
             onClick={() => setTab('thennow')}
-            className={`flex-1 min-h-[44px] px-3 rounded-2xl font-friendly text-sm font-bold border transition-colors cursor-pointer ${
+            className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold border transition-colors cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
               tab === 'thennow'
                 ? 'bg-meadow-green text-on-meadow-green border-meadow-green'
                 : 'bg-cream-card text-ink-black border-outline-variant'
@@ -792,7 +792,7 @@ export const FamilyCircleScreen: React.FC = () => {
             role="tab"
             aria-selected={tab === 'letter'}
             onClick={() => setTab('letter')}
-            className={`flex-1 min-h-[44px] px-3 rounded-2xl font-friendly text-sm font-bold border transition-colors cursor-pointer ${
+            className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold border transition-colors cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
               tab === 'letter'
                 ? 'bg-meadow-green text-on-meadow-green border-meadow-green'
                 : 'bg-cream-card text-ink-black border-outline-variant'
@@ -1197,33 +1197,54 @@ export const FamilyCircleScreen: React.FC = () => {
               </div>
             </div>
 
-            <div className="rounded-3xl border border-outline-variant bg-cream-card p-4">
-              <p className="font-friendly text-xs font-bold uppercase tracking-wide text-on-surface-variant">
-                Or let Jaya ring
-              </p>
-              <p className="font-friendly text-xs text-on-surface-variant mt-1">
-                Jaya calls and asks this question aloud.
-              </p>
-              <div className="flex flex-wrap gap-2 mt-2">
-                <input
-                  value={callPhone}
-                  onChange={(e) => setCallPhone(e.target.value)}
-                  placeholder="+91…"
-                  inputMode="tel"
-                  aria-label="Phone number to call"
-                  className="min-h-[44px] flex-1 min-w-[140px] rounded-2xl border border-outline-variant bg-surface-lowest px-3 font-friendly text-sm text-ink-black"
-                />
+            {voiceAgentConfigured ? (
+              <div className="rounded-3xl border border-outline-variant bg-cream-card p-4">
+                <p className="font-friendly text-xs font-bold uppercase tracking-wide text-on-surface-variant">
+                  Or let Jaya ring
+                </p>
+                <p className="font-friendly text-xs text-on-surface-variant mt-1">
+                  Jaya calls and asks this question aloud.
+                </p>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  <input
+                    value={callPhone}
+                    onChange={(e) => setCallPhone(e.target.value)}
+                    placeholder="+91…"
+                    inputMode="tel"
+                    aria-label="Phone number to call"
+                    className="min-h-[44px] flex-1 min-w-[140px] rounded-2xl border border-outline-variant bg-surface-lowest px-3 font-friendly text-sm text-ink-black"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void callElder()}
+                    disabled={calling || !elder || callPhone.trim().length < 8}
+                    className="min-h-[44px] px-4 rounded-2xl bg-meadow-green text-on-meadow-green font-friendly text-sm font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                  >
+                    <Phone className="w-4 h-4" /> {calling ? 'Ringing…' : `Call ${elder ? elder.name : 'an elder'}`}
+                  </button>
+                </div>
+                {callNote && <p className="font-friendly text-xs text-ink-black/80 mt-2">{callNote}</p>}
+              </div>
+            ) : (
+              <div className="rounded-3xl border border-outline-variant bg-cream-card p-4 flex items-center justify-between gap-3 flex-wrap">
+                <div className="min-w-0 flex-1">
+                  <p className="font-friendly text-xs font-bold uppercase tracking-wide text-on-surface-variant">
+                    Hear Jaya ask aloud
+                  </p>
+                  <p className="font-friendly text-xs text-on-surface-variant mt-0.5">
+                    Play the question together on this device, or add Sarvam Voice Agents to place phone calls.
+                  </p>
+                </div>
                 <button
                   type="button"
-                  onClick={() => void callElder()}
-                  disabled={calling || !elder || callPhone.trim().length < 8}
-                  className="min-h-[44px] px-4 rounded-2xl bg-meadow-green text-on-meadow-green font-friendly text-sm font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  onClick={() => void askElderQuestionAloud()}
+                  disabled={askingAloud}
+                  className="min-h-[44px] px-4 rounded-2xl border border-outline-variant bg-cream-card font-friendly text-sm font-bold text-ink-black inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
                 >
-                  <Phone className="w-4 h-4" /> {calling ? 'Ringing…' : `Call ${elder ? elder.name : 'an elder'}`}
+                  <Volume2 className="w-4 h-4" /> {askingAloud ? 'Speaking…' : 'Hear Jaya ask'}
                 </button>
               </div>
-              {callNote && <p className="font-friendly text-xs text-ink-black/80 mt-2">{callNote}</p>}
-            </div>
+            )}
 
             {!elder || !childMomentText.trim() || !elderAnswer.trim() ? (
               <p className="rounded-3xl border border-outline-variant bg-cream-card/95 px-5 py-3.5 text-center font-friendly text-sm font-semibold text-on-surface-variant shadow-xs backdrop-blur-sm">
@@ -1370,6 +1391,66 @@ export const FamilyCircleScreen: React.FC = () => {
               </article>
             )}
           </section>
+        )}
+
+        {nudge && !nudgeDismissed && (
+          <div className="mt-6 rounded-3xl border border-meadow-green/40 bg-cream-card/95 p-4 shadow-xs backdrop-blur-sm">
+            <div className="flex items-start gap-2">
+              <Bell className="w-5 h-5 text-meadow-green shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="font-friendly text-xs font-bold uppercase tracking-wide text-meadow-green">
+                  Jaya’s nudge for today
+                </p>
+                <p className="font-friendly text-sm font-bold text-ink-black mt-0.5">{nudge.title}</p>
+                <p className="font-friendly text-sm text-ink-black/85">{nudge.body}</p>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {notifState === 'default' && (
+                    <button
+                      type="button"
+                      onClick={() => void enableNotifications()}
+                      className="min-h-[40px] px-3 rounded-2xl border border-outline-variant bg-cream-card font-friendly text-xs font-bold text-ink-black cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                    >
+                      Turn on phone notifications
+                    </button>
+                  )}
+                  {notifState === 'granted' && (
+                    <button
+                      type="button"
+                      onClick={() => showNudgeNotification(nudge.title, nudge.body)}
+                      className="min-h-[40px] px-3 rounded-2xl border border-outline-variant bg-cream-card font-friendly text-xs font-bold text-ink-black cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                    >
+                      Send it again
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setNudgeDismissed(true)}
+                    className="min-h-[40px] px-3 rounded-2xl font-friendly text-xs font-bold text-on-surface-variant cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                  >
+                    Not now
+                  </button>
+                </div>
+                {notifState === 'denied' && (
+                  <p className="font-friendly text-xs text-on-surface-variant mt-1">
+                    Notifications are blocked in your browser settings.
+                  </p>
+                )}
+                {notifState === 'unsupported' && (
+                  <p className="font-friendly text-xs text-on-surface-variant mt-1">
+                    This browser cannot show phone notifications; the nudge stays here.
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setNudgeDismissed(true)}
+                aria-label="Dismiss nudge"
+                className="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         )}
       </div>
     </main>

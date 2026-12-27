@@ -14,8 +14,14 @@ import {
   shouldCancelPendingPicker,
   type GalleryPermissionState,
 } from '../lib/galleryScanner';
+import { getWeekKey } from '../lib/familyCircle';
+import {
+  clearSampleFamilyData,
+  hasSampleFamilyData,
+  seedSampleFamilyData,
+} from '../lib/familyCircleStore';
 import { calculateAgeMonths } from '../lib/guardrails';
-import { checkSarvamStatus } from '../lib/sarvam';
+import { checkSarvamStatus, checkVoiceAgentStatus } from '../lib/sarvam';
 import { getIstThemeInfo, type AppThemeMode, type IstThemeInfo } from '../lib/istTheme';
 import { triggerHaptic } from '../lib/haptics';
 import {
@@ -30,19 +36,21 @@ import {
   loadThemeOverride,
   saveFamilyProfile,
   saveJournalEntry,
+  saveLastScreen,
   saveMilestoneProgress,
   saveThemeOverride,
 } from '../lib/storage';
-import type {
-  AppScreen,
-  EntryFormat,
-  FamilyProfile,
-  JournalEntry,
-  MediaKind,
-  MilestoneProgress,
-  ThemeOverride,
-  ToastMessage,
-  VerificationStatus,
+import {
+  CURRENT_CONSENT_POLICY_VERSION,
+  type AppScreen,
+  type EntryFormat,
+  type FamilyProfile,
+  type JournalEntry,
+  type MediaKind,
+  type MilestoneProgress,
+  type ThemeOverride,
+  type ToastMessage,
+  type VerificationStatus,
 } from '../types/log';
 import { useJayaVoiceEngine, type JayaVoiceEngineReturn } from '../hooks/useJayaVoiceEngine';
 
@@ -55,7 +63,9 @@ interface LogContextValue {
   availableYears: number[];
   sarvamConfigured: boolean;
   sarvamStatusChecked: boolean;
+  voiceAgentConfigured: boolean;
   hasSampleData: boolean;
+  sampleRevision: number;
   pendingQuestLog: { questId: string; title: string } | null;
   clearPendingQuestLog: () => void;
   openCaptureForQuest: (questId: string, title: string) => void;
@@ -73,6 +83,7 @@ interface LogContextValue {
     isSample?: boolean;
   }) => Promise<JournalEntry>;
   removeEntry: (id: string) => Promise<void>;
+  seedSampleData: () => Promise<void>;
   clearSampleData: () => Promise<void>;
   toggleSideQuest: (questId: string, sideQuestId: string) => Promise<void>;
   toggleTooth: (questId: string, toothId: string, status?: VerificationStatus) => Promise<void>;
@@ -127,6 +138,9 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const questWriteQueueRef = useRef<Record<string, Promise<void>>>({});
   const [sarvamConfigured, setSarvamConfigured] = useState(false);
   const [sarvamStatusChecked, setSarvamStatusChecked] = useState(false);
+  const [voiceAgentConfigured, setVoiceAgentConfigured] = useState(false);
+  const [sampleRevision, setSampleRevision] = useState(0);
+  const seedingSampleRef = useRef(false);
   const [pendingQuestLog, setPendingQuestLog] = useState<{ questId: string; title: string } | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [istInfo, setIstInfo] = useState<IstThemeInfo>(() => getIstThemeInfo());
@@ -212,6 +226,10 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     window.addEventListener('log-jaya-wake', onWake);
     return () => window.removeEventListener('log-jaya-wake', onWake);
   }, []);
+
+  useEffect(() => {
+    saveLastScreen(screen);
+  }, [screen]);
 
   useEffect(() => {
     progressMapRef.current = progressMap;
@@ -308,6 +326,9 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .finally(() => {
         setSarvamStatusChecked(true);
       });
+    void checkVoiceAgentStatus().then((configured) => {
+      setVoiceAgentConfigured(configured);
+    });
     let cancelled = false;
     const applyGalleryStatus = (status: Awaited<ReturnType<typeof getConnectedGalleryStatus>>) => {
       galleryHydratedRef.current = true;
@@ -535,9 +556,93 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [removeEntry]);
 
   const hasSampleData = useMemo(
-    () => entries.some((e) => Boolean(e.isSample)) || Object.values(progressMap).some((p) => Boolean(p.isSample)),
-    [entries, progressMap],
+    () =>
+      sampleRevision >= 0 &&
+      (entries.some((e) => Boolean(e.isSample)) ||
+        Object.values(progressMap).some((p) => Boolean(p.isSample)) ||
+        hasSampleFamilyData()),
+    [entries, progressMap, sampleRevision],
   );
+
+  const seedSampleData = useCallback(async () => {
+    if (seedingSampleRef.current || hasSampleData) return;
+    seedingSampleRef.current = true;
+    try {
+      const fourteenMonthsAgo = new Date();
+      fourteenMonthsAgo.setMonth(fourteenMonthsAgo.getMonth() - 14);
+      const yyyy = fourteenMonthsAgo.getFullYear();
+      const mm = String(fourteenMonthsAgo.getMonth() + 1).padStart(2, '0');
+      const dd = String(fourteenMonthsAgo.getDate()).padStart(2, '0');
+      const defaultDob = `${yyyy}-${mm}-${dd}`;
+
+      const nextProfile: FamilyProfile = {
+        ...profile,
+        childName: profile.childName.trim() || 'Aarav',
+        dob: profile.dob || defaultDob,
+        motherName: profile.motherName.trim() || 'Priya',
+        fatherName: profile.fatherName.trim() || 'Rohan',
+        primaryParentName:
+          profile.primaryParentName.trim() || profile.motherName.trim() || 'Priya',
+        languageCode: profile.languageCode || 'en-IN',
+        secondParentLanguageCode: profile.secondParentLanguageCode || 'hi-IN',
+        consentAt: profile.consentAt || new Date().toISOString(),
+        consentPolicyVersion: profile.consentPolicyVersion || CURRENT_CONSENT_POLICY_VERSION,
+        hasCompletedProfileSetup: true,
+      };
+      saveFamilyProfile(nextProfile);
+      setProfile(nextProfile);
+
+      const daysAgoIso = (days: number) => {
+        const d = new Date();
+        d.setDate(d.getDate() - days);
+        return d.toISOString();
+      };
+      const child = nextProfile.childName || 'Aarav';
+
+      await commitEntry({
+        format: 'text',
+        transcript: `${child} lifted his head steadily during tummy time on the living room mat.`,
+        mediaBlobs: [],
+        mediaTypes: [],
+        milestoneId: 'q-2-1',
+        verificationStatus: 'verified',
+        createdAt: daysAgoIso(210),
+        isSample: true,
+      });
+      await commitEntry({
+        format: 'text',
+        transcript: `${child} pointed at the window and said "baba" clearly for the first time.`,
+        mediaBlobs: [],
+        mediaTypes: [],
+        milestoneId: 'q-3-2',
+        verificationStatus: 'verified',
+        createdAt: daysAgoIso(60),
+        isSample: true,
+      });
+      await commitEntry({
+        format: 'text',
+        transcript: `${child} took his first independent step across the park grass!`,
+        mediaBlobs: [],
+        mediaTypes: [],
+        milestoneId: 'q-3-3',
+        verificationStatus: 'verified',
+        createdAt: new Date().toISOString(),
+        isSample: true,
+      });
+
+      const ageMonths = calculateAgeMonths(nextProfile.dob);
+      seedSampleFamilyData(nextProfile, ageMonths, getWeekKey());
+      setSampleRevision((r) => r + 1);
+      triggerHaptic('success');
+      pushToast({
+        title: `Loaded ${child}’s sample journey`,
+        subtitle: 'Explore quests, voices, Then & Now, and the Sunday letter — clear anytime.',
+        tone: 'meadow',
+      });
+    } finally {
+      seedingSampleRef.current = false;
+    }
+  }, [commitEntry, hasSampleData, profile, pushToast]);
 
   const clearSampleData = useCallback(async () => {
     const sampleEntries = entries.filter((e) => e.isSample);
@@ -570,13 +675,15 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     await Promise.all(progressOps);
 
+    clearSampleFamilyData();
     progressMapRef.current = nextProgress;
     setProgressMap(nextProgress);
     setEntries(remainingEntries);
+    setSampleRevision((r) => r + 1);
     triggerHaptic('commit');
     pushToast({
       title: 'Sample data cleared',
-      subtitle: 'Removed demo memories and quest progress.',
+      subtitle: 'Removed demo memories, quest progress, and sample family pages.',
       tone: 'meadow',
     });
   }, [enqueueQuestWrite, entries, pushToast]);
@@ -910,6 +1017,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const resetAllLocalData = useCallback(async () => {
     await clearAllLogData();
+    clearSampleFamilyData();
     await clearGalleryVault();
     await clearGalleryHandle();
     galleryPermissionStateRef.current = 'none';
@@ -922,6 +1030,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     progressMapRef.current = {};
     setEntries([]);
     setProgressMap({});
+    setSampleRevision((r) => r + 1);
     jayaEngine.startNewChat();
     pushToast({
       title: 'Local journal cleared',
@@ -949,13 +1058,16 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       availableYears,
       sarvamConfigured,
       sarvamStatusChecked,
+      voiceAgentConfigured,
       hasSampleData,
+      sampleRevision,
       pendingQuestLog,
       clearPendingQuestLog,
       openCaptureForQuest,
       updateProfile,
       commitEntry,
       removeEntry,
+      seedSampleData,
       clearSampleData,
       toggleSideQuest,
       toggleTooth,
@@ -1000,13 +1112,16 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       availableYears,
       sarvamConfigured,
       sarvamStatusChecked,
+      voiceAgentConfigured,
       hasSampleData,
+      sampleRevision,
       pendingQuestLog,
       clearPendingQuestLog,
       openCaptureForQuest,
       updateProfile,
       commitEntry,
       removeEntry,
+      seedSampleData,
       clearSampleData,
       toggleSideQuest,
       toggleTooth,

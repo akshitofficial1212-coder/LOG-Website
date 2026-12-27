@@ -1,5 +1,5 @@
 import { MILESTONE_CATALOG, getMilestoneById } from '../data/milestones';
-import { isMilestoneCompleted, type MilestoneDefinition, type MilestoneProgress, type ToothDefinition, type VerificationIssue } from '../types/log';
+import { isMilestoneCompleted, type AppScreen, type MilestoneDefinition, type MilestoneProgress, type ToothDefinition, type VerificationIssue } from '../types/log';
 
 export function getStartingQuestIndex(ageMonths: number | null): number {
   if (ageMonths === null || !Number.isFinite(ageMonths)) return 0;
@@ -327,10 +327,20 @@ export function evaluateToothToggle(
   return null;
 }
 
-/** First-run or unconsented devices land on Family Profile so parental consent is reachable; consented returning devices always land on the Quest Map. */
+/** First-run or unconsented devices land on Family Profile so parental consent is reachable; consented returning devices resume their last tab or Quest Map. */
 export function getInitialScreenAfterSplash(
   hasCompletedProfileSetup: boolean,
   consentAt?: string,
-): 'profile' | 'quests' {
-  return hasCompletedProfileSetup && Boolean(consentAt) ? 'quests' : 'profile';
+  savedScreen?: AppScreen | null,
+): 'profile' | 'quests' | 'capture' | 'passport' | 'family' {
+  if (!hasCompletedProfileSetup || !consentAt) return 'profile';
+  if (
+    savedScreen === 'quests' ||
+    savedScreen === 'capture' ||
+    savedScreen === 'passport' ||
+    savedScreen === 'family'
+  ) {
+    return savedScreen;
+  }
+  return 'quests';
 }

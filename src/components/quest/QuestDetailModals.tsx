@@ -321,10 +321,10 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
             {/* Dual Fun Facts */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="rounded-2xl bg-sun-gold-light/[0.02] dark:bg-sun-gold/[0.02] backdrop-blur-md border border-sun-gold/35 p-4">
-                <p className="font-friendly text-xs font-bold text-on-sun-gold">
+                <p className="font-friendly text-xs font-extrabold text-black">
                   Upcoming Quest Teaser
                 </p>
-                <p className="font-friendly text-xs text-on-sun-gold/90 mt-1 leading-relaxed">
+                <p className="font-friendly text-xs text-black mt-1 leading-relaxed">
                   {selectedQuest.upcomingTeaser}
                 </p>
               </div>
@@ -346,14 +346,10 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
                   />
                 )}
                 <div className="min-w-0">
-                  <p
-                    className={`font-friendly text-xs font-bold ${
-                      isMilestoneCompleted(progressMap[selectedQuest.id]) ? 'text-meadow-green' : 'text-on-surface-variant'
-                    }`}
-                  >
+                  <p className="font-friendly text-xs font-extrabold text-black">
                     {isMilestoneCompleted(progressMap[selectedQuest.id]) ? 'Unlocked Reward Fact' : 'Reward Fact (Log to unlock)'}
                   </p>
-                  <p className="font-friendly text-xs text-ink-black mt-1 leading-relaxed">
+                  <p className="font-friendly text-xs text-black mt-1 leading-relaxed">
                     {isMilestoneCompleted(progressMap[selectedQuest.id])
                       ? selectedQuest.unlockedRewardFact
                       : 'Record this milestone with Jaya or mark it complete to reveal the science reward fact.'}

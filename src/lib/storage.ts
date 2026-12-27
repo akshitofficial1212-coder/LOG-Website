@@ -1,5 +1,6 @@
 import { MAX_MEDIA_ITEMS } from '../types/log';
 import type {
+  AppScreen,
   ChatSession,
   FamilyProfile,
   JayaActivityEntry,
@@ -20,6 +21,7 @@ const CHAT_HISTORY_KEY = 'log_chat_history_v1';
 const JAYA_ACTIVITY_KEY = 'log_jaya_activity_v1';
 const MAX_ACTIVITY_ENTRIES = 100;
 const THEME_OVERRIDE_KEY = 'log_theme_override_v1';
+const LAST_SCREEN_KEY = 'log_last_screen_v1';
 const REC_CACHE_KEY = 'log_capture_recommendations_cache_v3';
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -262,6 +264,7 @@ export async function clearAllLogData(): Promise<void> {
     window.localStorage.removeItem(CHAT_HISTORY_KEY);
     window.localStorage.removeItem(JAYA_ACTIVITY_KEY);
     window.localStorage.removeItem(REC_CACHE_KEY);
+    window.localStorage.removeItem(LAST_SCREEN_KEY);
   } catch {
     // ignore storage errors
   }
@@ -481,6 +484,30 @@ export function loadThemeOverride(): ThemeOverride {
 export function saveThemeOverride(mode: ThemeOverride): void {
   try {
     window.localStorage.setItem(THEME_OVERRIDE_KEY, mode);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export type RestorableScreen = 'quests' | 'capture' | 'passport' | 'family';
+
+export function isRestorableScreen(value: unknown): value is RestorableScreen {
+  return value === 'quests' || value === 'capture' || value === 'passport' || value === 'family';
+}
+
+export function loadLastScreen(): RestorableScreen | null {
+  try {
+    const raw = window.localStorage.getItem(LAST_SCREEN_KEY);
+    return isRestorableScreen(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLastScreen(screen: AppScreen): void {
+  if (!isRestorableScreen(screen)) return;
+  try {
+    window.localStorage.setItem(LAST_SCREEN_KEY, screen);
   } catch {
     // Ignore storage errors
   }

@@ -160,8 +160,6 @@ export const QuestMapScreen: React.FC = () => {
     toggleSideQuest,
     toggleTooth,
     markQuestAchieved,
-    hasSampleData,
-    clearSampleData,
   } = useLog();
 
   const [selectedQuest, setSelectedQuest] = useState<MilestoneDefinition | null>(null);
@@ -736,21 +734,8 @@ export const QuestMapScreen: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* Open top sky showcase matching user layout preference */}
-      <header className="px-4 sm:px-8 pt-6 pb-2" aria-hidden={!hasSampleData}>
-        <div className="max-w-4xl mx-auto min-h-20 sm:min-h-28 flex items-start justify-center">
-          {hasSampleData && (
-            <div className="px-4 py-2 rounded-2xl bg-sun-gold-light/95 dark:bg-[#1E1B4B]/92 backdrop-blur-md border border-sun-gold/55 text-on-sun-gold dark:text-[#FDE68A] font-friendly text-xs font-semibold shadow-xs flex items-center gap-3 flex-wrap justify-center">
-              <span>Showing demo sample memories and quests.</span>
-              <button
-                type="button"
-                onClick={() => void clearSampleData()}
-                className="font-friendly text-xs font-bold underline hover:opacity-80 cursor-pointer"
-              >
-                Clear sample data
-              </button>
-            </div>
-          )}
-        </div>
+      <header className="px-4 sm:px-8 pt-6 pb-2" aria-hidden="true">
+        <div className="max-w-4xl mx-auto min-h-20 sm:min-h-28 flex items-start justify-center" />
       </header>
 
       {/* Transparent S-Curved Em-Dash Track & Tactile Circular Medallions over the Living Backdrop */}

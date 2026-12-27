@@ -51,10 +51,12 @@ import {
   getAvailableYears,
   loadChatSessions,
   loadFamilyProfile,
+  loadLastScreen,
   loadThemeOverride,
   normalizeStoredEntry,
   saveChatSession,
   saveFamilyProfile,
+  saveLastScreen,
   saveThemeOverride,
 } from '../src/lib/storage';
 import { appendActionTrail, clearActionTrail, loadActionTrail } from '../src/lib/actionTrail';
@@ -86,15 +88,19 @@ import {
   addFamilyPage,
   addFamilyVoice,
   addThenNowPage,
+  clearSampleFamilyData,
+  hasSampleFamilyData,
   JAYA_PENS,
   loadFamilyMembers,
   loadFamilyPages,
   loadFamilyVoices,
   loadJayaPen,
   loadThenNowPages,
+  loadWeeklyLetters,
   latestFamilyPageForWeek,
   removeFamilyVoice,
   saveJayaPen,
+  seedSampleFamilyData,
 } from '../src/lib/familyCircleStore';
 import { FAMILY_QUESTIONS, THEN_NOW_QUESTIONS } from '../src/data/familyQuestions';
 import {
@@ -318,10 +324,25 @@ check('passport: an empty year is still a valid page', () => {
   assert.equal(stats.completionPct, 0);
 });
 
-check('funnel: first-run or unconsented profile routes to profile setup, consented profile routes to quests', () => {
+check('funnel: first-run or unconsented profile routes to profile setup, consented profile routes to saved screen or quests', () => {
   assert.equal(getInitialScreenAfterSplash(false, undefined), 'profile');
   assert.equal(getInitialScreenAfterSplash(true, undefined), 'profile');
   assert.equal(getInitialScreenAfterSplash(true, '2026-12-26T00:00:00.000Z'), 'quests');
+  assert.equal(getInitialScreenAfterSplash(true, '2026-12-26T00:00:00.000Z', 'family'), 'family');
+  assert.equal(getInitialScreenAfterSplash(true, '2026-12-26T00:00:00.000Z', 'passport'), 'passport');
+  assert.equal(getInitialScreenAfterSplash(true, '2026-12-26T00:00:00.000Z', 'capture'), 'capture');
+  assert.equal(getInitialScreenAfterSplash(true, '2026-12-26T00:00:00.000Z', 'profile'), 'quests');
+  assert.equal(getInitialScreenAfterSplash(false, undefined, 'family'), 'profile');
+
+  store.clear();
+  assert.equal(loadLastScreen(), null);
+  saveLastScreen('splash');
+  assert.equal(loadLastScreen(), null);
+  saveLastScreen('family');
+  assert.equal(loadLastScreen(), 'family');
+  store.set('log_last_screen_v1', 'unknown');
+  assert.equal(loadLastScreen(), null);
+  store.clear();
 });
 
 // ------------------------------------------------------------ language copy
@@ -1149,6 +1170,36 @@ check('pen: Jaya’s pen defaults to Sarvam 105B and only stores a known model',
   assert.equal(loadJayaPen(), 'gemma4');
   saveJayaPen('not-a-model');
   assert.equal(loadJayaPen(), 'sarvam-105b');
+  localStorageStub.clear();
+});
+
+check('family: sample data seeds voices, page, pair, letter and clears without touching user records', () => {
+  localStorageStub.clear();
+  addFamilyVoice({
+    id: 'user-voice-1',
+    questionId: 'fq-remember',
+    weekKey: '2026-W52',
+    speakerId: 'user-member-1',
+    speakerName: 'Rohan',
+    relation: 'Appa',
+    text: 'User-created voice stays untouched.',
+    languageCode: 'en-IN',
+    createdAt: '2026-12-26T10:00:00.000Z',
+  });
+  seedSampleFamilyData(profile, 14, '2026-W52');
+  assert.equal(hasSampleFamilyData(), true);
+  assert.ok(loadFamilyVoices().some((v) => v.isSample));
+  assert.ok(loadFamilyPages().some((p) => p.isSample));
+  assert.ok(loadThenNowPages().some((t) => t.isSample));
+  assert.ok(loadWeeklyLetters().some((l) => l.isSample));
+
+  clearSampleFamilyData();
+  assert.equal(hasSampleFamilyData(), false);
+  assert.equal(loadFamilyVoices().length, 1);
+  assert.equal(loadFamilyVoices()[0].id, 'user-voice-1');
+  assert.equal(loadFamilyPages().length, 0);
+  assert.equal(loadThenNowPages().length, 0);
+  assert.equal(loadWeeklyLetters().length, 0);
   localStorageStub.clear();
 });
 

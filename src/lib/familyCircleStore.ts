@@ -9,6 +9,8 @@
 import { MAX_FAMILY_MEMBERS, MAX_VOICES_PER_PAGE, SUGGESTED_RELATIONS } from '../data/familyQuestions';
 import type { FamilyProfile } from '../types/log';
 import {
+  formatWeekRange,
+  pickWeeklyQuestion,
   upsertVoice,
   type FamilyMember,
   type FamilyPage,
@@ -227,4 +229,165 @@ export function saveJayaPen(id: string): void {
   } catch {
     // ignore
   }
+}
+
+// ----------------------------------------------------------------- sample data
+
+const SAMPLE_MEMBER_IDS = ['sample-member-mother', 'sample-member-ajji'] as const;
+const SAMPLE_VOICE_IDS = ['sample-voice-1', 'sample-voice-2'] as const;
+const SAMPLE_PAGE_ID = 'sample-page-1';
+const SAMPLE_THEN_NOW_ID = 'sample-thennow-1';
+const SAMPLE_LETTER_ID = 'sample-letter-1';
+
+export function hasSampleFamilyData(): boolean {
+  const members = readList(MEMBERS_KEY, isMember);
+  const voices = readList(VOICES_KEY, isVoice);
+  const pages = readList(PAGES_KEY, isPage);
+  const thenNow = readList(THEN_NOW_KEY, isThenNow);
+  const letters = readList(LETTERS_KEY, isWeeklyLetter);
+  return (
+    members.some((m) => Boolean(m.isSample)) ||
+    voices.some((v) => Boolean(v.isSample)) ||
+    pages.some((p) => Boolean(p.isSample)) ||
+    thenNow.some((p) => Boolean(p.isSample)) ||
+    letters.some((l) => Boolean(l.isSample))
+  );
+}
+
+/**
+ * Seeds rich Family Circle demo data (members, multilingual voices, woven page,
+ * Then & Now pair, and Sunday letter) marked `isSample: true` without clobbering
+ * user-created items.
+ */
+export function seedSampleFamilyData(
+  profile: FamilyProfile,
+  ageMonths: number | null,
+  weekKey: string,
+): void {
+  const childName = profile.childName.trim() || 'Aarav';
+  const question = pickWeeklyQuestion(weekKey, ageMonths);
+  const weekRange = formatWeekRange(weekKey);
+  const nowIso = new Date().toISOString();
+
+  // Members: preserve existing saved or default members, add sample Amma + Ajji if absent
+  const existingMembers = loadFamilyMembers(profile);
+  const nextMembers = [...existingMembers];
+  const sampleMother: FamilyMember = {
+    id: SAMPLE_MEMBER_IDS[0],
+    name: profile.motherName.trim() || 'Priya',
+    relation: 'Amma',
+    languageCode: profile.languageCode || 'en-IN',
+    isSample: true,
+  };
+  const sampleAjji: FamilyMember = {
+    id: SAMPLE_MEMBER_IDS[1],
+    name: 'Lakshmi',
+    relation: 'Ajji',
+    languageCode: 'ta-IN',
+    isSample: true,
+  };
+  if (!nextMembers.some((m) => m.id === sampleMother.id || m.name.toLowerCase() === sampleMother.name.toLowerCase())) {
+    nextMembers.push(sampleMother);
+  }
+  if (!nextMembers.some((m) => m.id === sampleAjji.id || m.name.toLowerCase() === sampleAjji.name.toLowerCase())) {
+    nextMembers.push(sampleAjji);
+  }
+  saveFamilyMembers(nextMembers);
+
+  // Two voices for this week's exact question (one English, one Tamil with translation)
+  addFamilyVoice({
+    id: SAMPLE_VOICE_IDS[0],
+    questionId: question.id,
+    weekKey,
+    speakerId: sampleMother.id,
+    speakerName: sampleMother.name,
+    relation: sampleMother.relation,
+    text: `${childName} held the sofa edge, let go for three brave seconds, and grinned straight at us.`,
+    languageCode: sampleMother.languageCode,
+    createdAt: nowIso,
+    isSample: true,
+  });
+  addFamilyVoice({
+    id: SAMPLE_VOICE_IDS[1],
+    questionId: question.id,
+    weekKey,
+    speakerId: sampleAjji.id,
+    speakerName: sampleAjji.name,
+    relation: sampleAjji.relation,
+    text: 'அவன் இன்று என் கைவிரலைப் பிடித்து இரண்டு அடி எடுத்து வைத்தான்.',
+    sharedText: 'He held my finger and took two tiny steps today.',
+    languageCode: sampleAjji.languageCode,
+    createdAt: nowIso,
+    isSample: true,
+  });
+
+  // Woven family page for this week
+  addFamilyPage({
+    id: SAMPLE_PAGE_ID,
+    questionId: question.id,
+    weekKey,
+    title: 'Three brave seconds',
+    page: `${sampleMother.name} caught the quiet triumph first: ${childName} let go of the sofa edge for three whole seconds and beamed right back at them.\n\nBy afternoon, ${sampleAjji.name} felt his small fingers tighten around hers as he took two steady steps across the room — two generations holding hands in the same afternoon.`,
+    voiceIds: [...SAMPLE_VOICE_IDS],
+    createdAt: nowIso,
+    source: 'ai',
+    isSample: true,
+  });
+
+  // Then & Now childhood pairing
+  addThenNowPage({
+    id: SAMPLE_THEN_NOW_ID,
+    questionId: 'tn-first-steps',
+    question: 'When did you first walk on your own, and what were you holding?',
+    childText: `${childName} took his first independent step across the park grass!`,
+    childAgeLabel: 'about 14 months',
+    elderName: 'Lakshmi',
+    elderRelation: 'Ajji',
+    elderText: 'I held onto my grandmother’s brass tiffin carrier and walked straight to the kitchen verandah.',
+    elderAgeLabel: 'about 13 months',
+    thread: `Fifty years apart, both first steps ended with a grin toward the person waiting on the other side.`,
+    createdAt: nowIso,
+    source: 'ai',
+    isSample: true,
+  });
+
+  // Sunday letter for the current week
+  addWeeklyLetter({
+    id: SAMPLE_LETTER_ID,
+    weekKey,
+    weekRange,
+    subject: `${childName}’s busy week`,
+    letter: `Dear family,\n\nThis was the week ${childName} found his balance. In the living room he let go of the sofa edge for three brave seconds, and in the park his small shoes pressed onto real grass for his first solo steps. Even Ajji remembered the brass tiffin carrier she gripped at the same age.\n\nKeep these three seconds close — next week he will be running.\n\nWith love,\nJaya`,
+    entryCount: 1,
+    createdAt: nowIso,
+    source: 'ai',
+    isSample: true,
+  });
+}
+
+function stripSampleFromList<T extends { isSample?: boolean }>(
+  key: string,
+  isValid: (v: unknown) => v is T,
+  removeEmptyKey = false,
+): void {
+  const existing = readList(key, isValid);
+  const kept = existing.filter((item) => !item.isSample);
+  if (kept.length === 0 && removeEmptyKey) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // ignore
+    }
+    return;
+  }
+  writeList(key, kept);
+}
+
+/** Removes only `isSample` records from Family Circle lists, preserving user items. */
+export function clearSampleFamilyData(): void {
+  stripSampleFromList(MEMBERS_KEY, isMember, true);
+  stripSampleFromList(VOICES_KEY, isVoice);
+  stripSampleFromList(PAGES_KEY, isPage);
+  stripSampleFromList(THEN_NOW_KEY, isThenNow);
+  stripSampleFromList(LETTERS_KEY, isWeeklyLetter);
 }

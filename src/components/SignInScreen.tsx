@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Loader2, Phone, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { useLog } from '../context/LogContext';
-import { formatChildAge } from '../lib/guardrails';
+import { formatChildAge, calculateAgeMonths } from '../lib/guardrails';
+import { getWeekKey } from '../lib/familyCircle';
+import { seedSampleFamilyData } from '../lib/familyCircleStore';
 import { APP_IMAGES } from '../lib/images';
 import { getJayaPhoneNumber } from '../lib/sarvam';
 import { SUPPORTED_LANGUAGES, CURRENT_CONSENT_POLICY_VERSION } from '../types/log';
 import { LogWordmark } from './LogWordmark';
 import { PrivacyTermsModal } from './PrivacyTermsModal';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export const SignInScreen: React.FC = () => {
   const {
@@ -132,11 +135,11 @@ export const SignInScreen: React.FC = () => {
             mediaTypes: [],
             milestoneId: 'q-3-3',
             verificationStatus: 'verified',
-            createdAt: daysAgoIso(3),
+            createdAt: new Date().toISOString(),
             isSample: true,
           });
         }
-        updateProfile({
+        const nextProfileData = {
           childName: childName.trim(),
           dob: dob.trim(),
           fatherName: coCaregiver.trim(),
@@ -148,7 +151,15 @@ export const SignInScreen: React.FC = () => {
           consentAt: keepExistingConsent ? profile.consentAt : new Date().toISOString(),
           consentPolicyVersion: CURRENT_CONSENT_POLICY_VERSION,
           completeSetup: true,
-        });
+        };
+        if (sampleSeedPending) {
+          seedSampleFamilyData(
+            { ...profile, ...nextProfileData, hasCompletedProfileSetup: true },
+            calculateAgeMonths(nextProfileData.dob),
+            getWeekKey(),
+          );
+        }
+        updateProfile(nextProfileData);
         setSubmitting(false);
       })();
     }, 180);
@@ -176,7 +187,7 @@ export const SignInScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setScreen('quests')}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-2xl bg-cream-card/90 surface-frosted border border-outline-variant font-friendly text-sm font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-2xl bg-cream-card/90 surface-frosted border border-outline-variant font-friendly text-sm font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Back to Map</span>
@@ -187,7 +198,7 @@ export const SignInScreen: React.FC = () => {
                   type="button"
                   aria-label="Family circle"
                   onClick={() => setScreen('family')}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream-card/90 surface-frosted border border-outline-variant font-friendly text-xs font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream-card/90 surface-frosted border border-outline-variant font-friendly text-xs font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
                 >
                   <Users className="w-4 h-4 shrink-0" />
                   <span>Family</span>
@@ -197,7 +208,7 @@ export const SignInScreen: React.FC = () => {
                   aria-current="page"
                   aria-label="Family profile (current page)"
                   onClick={() => setScreen('profile')}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream-card/90 surface-frosted border border-meadow-green/60 font-friendly text-xs font-semibold text-meadow-green shadow-sm cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream-card/90 surface-frosted border border-meadow-green/60 font-friendly text-xs font-semibold text-meadow-green shadow-sm cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
                 >
                   <UserRound className="w-4 h-4 shrink-0" />
                   <span>Profile</span>
@@ -520,10 +531,11 @@ export const SignInScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setPrivacyOpen(true)}
-              className="min-h-[44px] px-1 inline-flex items-center font-friendly text-xs sm:text-sm font-semibold text-meadow-green underline hover:opacity-80 transition-opacity cursor-pointer"
+              className="min-h-[44px] px-1 inline-flex items-center font-friendly text-xs sm:text-sm font-semibold text-meadow-green underline hover:opacity-80 transition-opacity cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green rounded-sm"
             >
               Privacy &amp; Terms
             </button>
+            <PWAInstallButton />
           </div>
         </main>
       </div>

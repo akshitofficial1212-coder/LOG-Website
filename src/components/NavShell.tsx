@@ -46,7 +46,8 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <button
             type="button"
             onClick={() => setScreen('quests')}
-            className="flex items-center gap-2 text-left hover:opacity-90 transition-opacity cursor-pointer"
+            aria-label="Go to Quest Map"
+            className="flex items-center gap-2 text-left hover:opacity-90 transition-opacity cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
           >
             <LogWordmark className="text-2xl" />
           </button>
@@ -61,7 +62,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 type="button"
                 onClick={() => setScreen(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`w-full min-h-[48px] px-4 py-3 rounded-2xl flex items-center gap-3.5 font-friendly text-base font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`w-full min-h-[48px] px-4 py-3 rounded-2xl flex items-center gap-3.5 font-friendly text-base font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
                   active
                     ? 'bg-meadow-light/95 text-meadow-green shadow-xs'
                     : 'text-ink-black/80 hover:bg-cream-card/60 hover:text-ink-black'
@@ -78,7 +79,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               onClick={triggerJayaVoice}
               aria-label={jayaListening ? 'Finish speaking with Jaya' : 'Speak with Jaya'}
-              className={`relative w-14 h-14 rounded-full flex items-center justify-center cursor-pointer transition-transform duration-150 ${
+              className={`relative w-14 h-14 rounded-full flex items-center justify-center cursor-pointer transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
                 jayaListening ? 'scale-105' : 'hover:scale-105'
               }`}
             >
@@ -140,7 +141,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               onClick={() => setScreen('family')}
               aria-current={screen === 'family' ? 'page' : undefined}
-              className={`min-h-[44px] px-2.5 py-2 rounded-xl flex items-center justify-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[44px] px-2.5 py-2 rounded-xl flex items-center justify-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
                 screen === 'family'
                   ? 'bg-meadow-light/95 text-meadow-green shadow-xs'
                   : 'text-ink-black/80 hover:bg-cream-card/60 hover:text-ink-black'
@@ -153,7 +154,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               onClick={() => setScreen('profile')}
               aria-label="Family profile"
-              className="min-h-[44px] px-2.5 py-2 rounded-xl flex items-center justify-center gap-1.5 font-friendly text-xs font-semibold text-ink-black/80 hover:bg-cream-card/60 hover:text-ink-black transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] px-2.5 py-2 rounded-xl flex items-center justify-center gap-1.5 font-friendly text-xs font-semibold text-ink-black/80 hover:bg-cream-card/60 hover:text-ink-black transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
             >
               <UserRound className="w-3.5 h-3.5 shrink-0" />
               <span>Profile</span>
@@ -181,7 +182,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <button
             type="button"
             onClick={() => setScreen('quests')}
-            className="flex items-center gap-2 cursor-pointer"
+            className="flex items-center gap-2 cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
             aria-label="Go to Quest Map"
           >
             <LogWordmark className="text-xl" />
@@ -193,7 +194,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               onClick={() => setScreen('family')}
               aria-current={screen === 'family' ? 'page' : undefined}
               aria-label="Family circle"
-              className={`min-h-[40px] px-3 rounded-full border inline-flex items-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+              className={`min-h-[44px] px-3 rounded-full border inline-flex items-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
                 screen === 'family'
                   ? theme === 'starry'
                     ? 'bg-[#FDE68A]/20 border-[#FDE68A]/60 text-[#FDE68A]'
@@ -215,7 +216,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               onClick={() => setScreen('profile')}
               aria-label="Family profile"
-              className={`min-h-[40px] px-3 rounded-full border inline-flex items-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+              className={`min-h-[44px] px-3 rounded-full border inline-flex items-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
                 theme === 'starry'
                   ? 'bg-white/10 hover:bg-white/18 border-[#FDE68A]/30 text-[#F8FAFC]'
                   : theme === 'dark'
@@ -279,7 +280,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               onClick={() => setScreen(id)}
               aria-current={active ? 'page' : undefined}
-              className="w-full min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer"
+              className="w-full min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-1"
             >
               <span
                 className={`px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
@@ -301,7 +302,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             type="button"
             onClick={triggerJayaVoice}
             aria-label={jayaListening ? 'Finish speaking with Jaya' : 'Wake Jaya'}
-            className={`relative w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-transform duration-150 ${
+            className={`relative w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
               jayaListening ? 'scale-105' : 'hover:scale-105'
             }`}
           >
@@ -354,7 +355,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 type="button"
                 onClick={() => setScreen(id)}
                 aria-current={active ? 'page' : undefined}
-                className="flex-1 min-w-0 min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer"
+                className="flex-1 min-w-0 min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-1"
               >
                 <span
                   className={`px-2 sm:px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${

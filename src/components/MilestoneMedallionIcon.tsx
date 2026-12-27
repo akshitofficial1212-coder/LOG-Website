@@ -9,7 +9,6 @@ interface MilestoneMedallionIconProps {
 }
 
 const MILESTONE_SVG_MAP: Record<string, string> = {
-  'q-1-1': '02_social_smile.svg',
   'q-2-1': '03_cooing_voice.svg',
   'q-2-2': '04_rolling_over.svg',
   'q-3-1': '07_first_tooth.svg',
@@ -30,16 +29,22 @@ const MILESTONE_SVG_MAP: Record<string, string> = {
   'q-10-2': '21_imagination_play.svg',
 };
 
+const FALLBACK_SVG = '03_cooing_voice.svg';
+
 /**
  * Hand-drawn storybook milestone emblems sliced as individual transparent SVGs
- * from the uploaded milestone icon sheet.
+ * from the milestone icon set.
  */
 export const MilestoneMedallionIcon: React.FC<MilestoneMedallionIconProps> = ({
   questId,
   state,
   size = 54,
 }) => {
-  const filename = MILESTONE_SVG_MAP[questId] ?? '02_social_smile.svg';
+  const mapped = MILESTONE_SVG_MAP[questId];
+  if (import.meta.env.DEV && !mapped) {
+    console.warn(`[MilestoneMedallionIcon] Unknown questId "${questId}", falling back to ${FALLBACK_SVG}`);
+  }
+  const filename = mapped ?? FALLBACK_SVG;
   const isUpcoming = state === 'upcoming';
 
   return (
@@ -48,6 +53,8 @@ export const MilestoneMedallionIcon: React.FC<MilestoneMedallionIconProps> = ({
       alt=""
       width={size}
       height={size}
+      loading="lazy"
+      decoding="async"
       draggable={false}
       aria-hidden="true"
       className={`medallion-icon-wave shrink-0 select-none object-contain pointer-events-none ${

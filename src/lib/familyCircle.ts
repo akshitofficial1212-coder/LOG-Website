@@ -26,6 +26,7 @@ export interface FamilyMember {
   name: string;
   relation: string;
   languageCode: string;
+  isSample?: boolean;
 }
 
 export interface FamilyVoice {
@@ -41,6 +42,7 @@ export interface FamilyVoice {
   sharedText?: string;
   languageCode: string;
   createdAt: string;
+  isSample?: boolean;
 }
 
 export interface FamilyPage {
@@ -52,6 +54,7 @@ export interface FamilyPage {
   voiceIds: string[];
   createdAt: string;
   source: 'ai' | 'local';
+  isSample?: boolean;
 }
 
 export interface ThenNowPage {
@@ -67,6 +70,7 @@ export interface ThenNowPage {
   thread: string;
   createdAt: string;
   source: 'ai' | 'local';
+  isSample?: boolean;
 }
 
 export interface FamilyPageDraft {

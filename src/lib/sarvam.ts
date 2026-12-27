@@ -1290,6 +1290,18 @@ export async function checkCoworkStatus(): Promise<boolean> {
   }
 }
 
+/** True when the server has Voice Agents configured for outbound elder calls. */
+export async function checkVoiceAgentStatus(): Promise<boolean> {
+  try {
+    const res = await fetch('/api/sarvam/status', { method: 'GET' });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { voiceAgentConfigured?: boolean };
+    return Boolean(data.voiceAgentConfigured);
+  } catch {
+    return false;
+  }
+}
+
 export interface VoiceCallRequest {
   phoneNumber: string;
   contextNote?: string;
