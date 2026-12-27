@@ -185,9 +185,24 @@ function entry(id: string, createdAt: string, extra: Partial<JournalEntry> = {})
 const progressMap: Record<string, MilestoneProgress> = {};
 
 // ---------------------------------------------------------- milestone data
-check('catalog: 18 quests with unique ids', () => {
-  assert.equal(MILESTONE_CATALOG.length, 18);
-  assert.equal(new Set(MILESTONE_CATALOG.map((m) => m.id)).size, 18);
+check('catalog: 19 quests with unique ids', () => {
+  assert.equal(MILESTONE_CATALOG.length, 19);
+  assert.equal(new Set(MILESTONE_CATALOG.map((m) => m.id)).size, 19);
+});
+
+check('catalog: every act has at least one quest, and a newborn starts in Act 1', () => {
+  for (const act of MILESTONE_ACTS) {
+    assert.ok(
+      MILESTONE_CATALOG.some((m) => m.actNumber === act.number),
+      `Act ${act.number} (${act.rangeLabel}) has no quest`,
+    );
+  }
+  const first = MILESTONE_CATALOG[0];
+  assert.equal(first.actNumber, 1);
+  assert.equal(first.id, 'q-1-1');
+  assert.equal(getStartingQuestIndex(0), 0);
+  assert.equal(getActiveQuestForChild(0, {}).id, 'q-1-1');
+  assert.equal(getActiveQuestForChild(2, {}).id, 'q-1-1');
 });
 
 check('catalog: every window is ordered and inside its plausible window', () => {
@@ -269,7 +284,8 @@ check('matcher: first steps, first word, first tooth, first smile all land on a 
   assert.equal(matchMilestoneFromText('first steps today', 12), 'q-3-3');
   assert.equal(matchMilestoneFromText('he said his first word', 12), 'q-3-2');
   assert.equal(matchMilestoneFromText('first tooth appeared', 6), 'q-3-1');
-  assert.equal(matchMilestoneFromText('her first smile today', 2), 'q-2-1');
+  assert.equal(matchMilestoneFromText('her first smile today', 2), 'q-1-1');
+  assert.equal(matchMilestoneFromText('her first smile today', 4), 'q-2-1');
   assert.equal(matchMilestoneFromText('rolled over', 4), 'q-2-2');
   assert.equal(matchMilestoneFromText('the weather is nice today', 30), undefined);
 });

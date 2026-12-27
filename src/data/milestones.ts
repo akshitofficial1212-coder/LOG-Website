@@ -15,6 +15,31 @@ export const MILESTONE_ACTS = [
 
 export const MILESTONE_CATALOG: MilestoneDefinition[] = [
 
+  // ACT I — 0-3 Months
+  {
+    id: 'q-1-1',
+    actNumber: 1,
+    actTitle: 'Sensory Awakening & Survival Ninjas',
+    actRangeLabel: '0–3 Months',
+    code: '1.1',
+    title: 'First Smile, Coos & Tummy Time',
+    summary: 'The newborn turns toward your voice, lifts their head on the tummy and answers your face with the first real smile.',
+    yearBucket: 1,
+    avgWindowLabel: '1.5–3 Months',
+    avgWindowMonths: [1.5, 3.0],
+    plausibleWindowMonths: [0.5, 4.5],
+    prerequisites: [],
+    sideQuests: [
+      { id: 'sq-1-1-a', title: 'Tummy-Time Head Lift', avgTime: '1–2m', detail: 'Lifts the head briefly and turns it side to side while awake on the tummy (CDC 2-month checkpoint).' },
+      { id: 'sq-1-1-b', title: 'Sound Radar', avgTime: '2m', detail: 'Turns toward the sound of your voice and quiets when spoken to.' },
+      { id: 'sq-1-1-c', title: 'Face Follow', avgTime: '1–2m', detail: 'Watches your face closely — a newborn sees best at about 20–30 cm.' },
+    ],
+    upcomingTeaser: 'A newborn sees clearly at about 20–30 cm — roughly the distance from your face to theirs while feeding. Your face is the first thing they learn to focus on.',
+    unlockedRewardFact: 'CDC lists the social smile, coos and a head lift on tummy time as 2-month checkpoints: the baby is answering you now, not just reacting.',
+    guardrailNote: 'Plausible window: 0.5–4.5m. CDC 2-month checkpoints: smiles at people, coos, turns toward sounds, lifts head on tummy. A "first word" claimed before 6m is flagged.',
+    matchKeywords: ['first smile', 'social smile', 'smiled at me', 'smiled back', 'tummy time', 'lifts head', 'head lift', 'coos', 'coo', 'turns to my voice', 'पहली मुस्कान', 'मुस्कान'],
+  },
+
   // ACT II — 3-6 Months
   {
     id: 'q-2-1',

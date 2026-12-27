@@ -50,9 +50,13 @@ Every major step runs on Sarvam, with local fallbacks where it makes sense so a 
 
 Cowork never reads `IndexedDB` on its own — the parent exports a JSON summary from chat history and hands it over. The API key never reaches the browser. `server.ts` is the only thing that talks to Sarvam: it validates, caps, rate-limits (90 calls a minute per IP), and answers with a real reason when something fails.
 
-## What stays on your phone
+## What stays on your phone — and what leaves it
 
-Notes, photos (up to three per memory), voice clips and chats live in `IndexedDB` and `localStorage` on your device. What leaves it: the audio, the text and Jaya's reply — to Sarvam, to be transcribed, answered and spoken. The key stays on your server. No account, no feed, no cloud copy of your child's book.
+Notes, photos (up to three per memory), voice clips and chats live in `IndexedDB` and `localStorage` on your device. No account, no feed, no cloud copy of the journal.
+
+What is sent to Sarvam to get an answer: the audio of a voice note (to transcribe it), the text you said, and a small context block — the parent's name, the child's first name and age, the open draft, and a short summary of recent memories — so Jaya can answer sensibly. Jaya's reply comes back as text and, when spoken, as audio.
+
+What the server keeps: nothing. Its log line has the request id, route, status and duration — never the text or the audio. Your key stays on the server; what Sarvam retains is governed by Sarvam's API terms. **Your data** on the Profile screen shows the same list, with export and delete.
 
 ## Run it
 
@@ -63,8 +67,9 @@ npm install
 cp .env.example .env        # add SARVAM_API_KEY
 npm run typecheck           # tsc --noEmit
 npm run lint                # eslint src server.ts scripts
-npm test                    # 26 agent + 76 logic + 54 server + 45 theme contrast checks
-npm run eval:ai             # 20/20 offline age guardrails (+ live tool eval with SARVAM_API_KEY; see docs/AI_EVAL.md)
+npm test                    # 26 agent + 77 logic + 54 server + 45 theme contrast checks
+npm run eval:ai             # 20/20 offline age guardrails — deterministic, no key.
+                            # The live 105B tool-decision eval is a separate run with SARVAM_API_KEY (docs/AI_EVAL.md)
 npm run build && npm run perf:report  # bundle & asset budget report (docs/PERF.md)
 npm run dev                 # http://localhost:3000
 ```
@@ -88,6 +93,7 @@ No key yet? The app still runs on the browser's speech APIs and local text parsi
 - Background listening needs the tab open. A closed tab cannot hear.
 - iOS Safari asks for the microphone each session.
 - A hosted server is required in production: the key lives there, never in the client.
+- The age windows follow CDC's developmental milestones (cdc.gov/act-early/milestones) plus AAP/ADA guidance. CDC says its checklists are not a substitute for a validated developmental screen — LOG is a journal, not a screening tool. If something worries you, ask your paediatrician.
 
 ## Family Circle — the two features that bring the whole family in
 
