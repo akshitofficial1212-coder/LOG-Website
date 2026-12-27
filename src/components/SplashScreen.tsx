@@ -54,7 +54,7 @@ export const SplashScreen: React.FC = () => {
 
         {/* Open sky brand lockup (no heavy frosted box) */}
         <header className="relative z-10 pt-3 flex flex-col items-center text-center gap-1.5">
-          <LogWordmark className="text-5xl sm:text-6xl" />
+          <LogWordmark className="h-14 sm:h-16 w-auto" />
           <p
             className={`font-storybook text-xl font-bold tracking-tight mt-0.5 ${
               isDark
@@ -86,7 +86,7 @@ export const SplashScreen: React.FC = () => {
           <div className="max-w-md w-full rounded-[32px] bg-cream-card/84 backdrop-blur-md border border-outline-variant/80 px-10 py-11 shadow-xl flex flex-col items-center gap-6">
             <div className="flex flex-col items-center gap-2">
               <h1 className="leading-none">
-                <LogWordmark className="text-6xl xl:text-7xl" />
+                <LogWordmark className="h-16 xl:h-20 w-auto" />
               </h1>
               <p className="font-storybook text-2xl font-bold tracking-tight text-meadow-green mt-1">
                 Your Child’s Book

@@ -49,7 +49,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             aria-label="Go to Quest Map"
             className="flex items-center gap-2 text-left hover:opacity-90 transition-opacity cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
           >
-            <LogWordmark className="text-2xl" />
+            <LogWordmark className="h-9 w-auto" />
           </button>
         </div>
 
@@ -185,7 +185,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             className="flex items-center gap-2 cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
             aria-label="Go to Quest Map"
           >
-            <LogWordmark className="text-xl" />
+            <LogWordmark className="h-8 w-auto" />
           </button>
 
           <div className="flex items-center gap-2 shrink-0">

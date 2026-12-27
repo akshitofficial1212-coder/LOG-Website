@@ -233,7 +233,7 @@ export const SignInScreen: React.FC = () => {
             </div>
 
             <div className="max-w-md text-center rounded-2xl bg-cream-paper border border-outline-variant/80 px-6 py-4 shadow-sm flex flex-col items-center gap-1">
-              <LogWordmark className="text-3xl" />
+              <LogWordmark className="h-11 w-auto" />
               <p className="font-friendly text-sm font-semibold text-on-surface-variant mt-1 leading-relaxed">
                 Saved on this device. Voice replies go through Sarvam AI.
               </p>
@@ -275,7 +275,7 @@ export const SignInScreen: React.FC = () => {
                   </p>
                 )}
               </div>
-              <LogWordmark className="text-3xl lg:hidden mt-1" />
+              <LogWordmark className="h-9 w-auto lg:hidden mt-1" />
             </div>
 
             {!profile.hasCompletedProfileSetup && (

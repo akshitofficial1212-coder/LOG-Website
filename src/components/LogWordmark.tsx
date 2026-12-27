@@ -1,18 +1,17 @@
 import React from 'react';
 
 /**
- * Typographic LOG wordmark: Fraunces, inherits the text colour, sun-gold full stop.
- * Replaces the neon graffiti PNG so the brand matches the warm storybook palette.
+ * Uploaded neon-lime LOG brand logo with crisp dark outline shadow (.log-logo-mark)
+ * so it stays legible across light cream, dark, and starry storybook surfaces.
  */
-export const LogWordmark: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <span
-    aria-label="LOG"
-    role="img"
-    className={`inline-flex items-baseline font-storybook font-black tracking-tight leading-none select-none ${className}`}
-  >
-    LOG
-    <span className="text-[#B45309] dark:text-sun-gold" aria-hidden="true">
-      .
-    </span>
-  </span>
+export const LogWordmark: React.FC<{ className?: string }> = ({ className = 'h-8 w-auto' }) => (
+  <img
+    src="/assets/aistudio/media_a97367a786ce2c2a3b3bde60d640a5a9__1__a97367a7.png"
+    alt="LOG"
+    width={634}
+    height={233}
+    decoding="async"
+    draggable={false}
+    className={`log-logo-mark inline-block object-contain select-none pointer-events-none shrink-0 ${className}`}
+  />
 );
