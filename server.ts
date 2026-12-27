@@ -245,6 +245,58 @@ const NUDGE_MODEL = process.env.SARVAM_NUDGE_MODEL || 'glm5.3-flash';
 // Voice Agents (instant outbound calls) live on their own host.
 const VOICE_API_BASE = (process.env.SARVAM_VOICE_API_BASE || 'https://apps.sarvam.ai').replace(/\/$/, '');
 
+// Cowork (Sarvam Indus) agents are reached over the Managed Agents REST API.
+// COWORK_AGENT_ID is the family's weekly-letter agent; without it the app
+// writes the letter with Sarvam 105B instead, exactly as before.
+const COWORK_SCHEDULE_NAME = 'LOG · Sunday letter';
+const COWORK_LETTER_WAIT_MS = 45000;
+const COWORK_POLL_INTERVAL_MS = 1500;
+
+function coworkApiBase(): string {
+  return (process.env.COWORK_API_BASE || 'https://chat.sarvamclaw.sarvam.ai').replace(/\/$/, '');
+}
+
+function getCoworkAgentId(): string | null {
+  const id = process.env.COWORK_AGENT_ID?.trim();
+  return id && id.length > 0 ? id : null;
+}
+
+function coworkHeaders(apiKey: string): Record<string, string> {
+  return {
+    Authorization: `Bearer ${apiKey}`,
+    'X-Panja-Origin': 'managed_agents',
+    'Content-Type': 'application/json',
+  };
+}
+
+/** The weekly-letter request body, cleaned the same way for Sarvam 105B and Cowork. */
+function parseWeeklyLetterBody(body: unknown): {
+  childName: string;
+  ageLabel: string;
+  weekRange: string;
+  languageCode: string;
+  entries: Array<{ date: string; text: string }>;
+} {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const clean = (value: unknown, max: number): string =>
+    typeof value === 'string'
+      ? value.replace(/<<<(?:END_)?DATA>>>/gi, '').replace(/\s+/g, ' ').trim().slice(0, max)
+      : '';
+  const childName = clean(b.childName, 60) || 'the child';
+  const ageLabel = clean(b.ageLabel, 60);
+  const weekRange = clean(b.weekRange, 40);
+  const requestedLang = typeof b.languageCode === 'string' ? b.languageCode : '';
+  const languageCode = ALLOWED_LANGUAGES.has(requestedLang) ? requestedLang : 'en-IN';
+  const rawEntries: unknown[] = Array.isArray(b.entries) ? b.entries.slice(0, 12) : [];
+  const entries = rawEntries
+    .map((entry) => {
+      const e = (entry ?? {}) as Record<string, unknown>;
+      return { date: clean(e.date, 20), text: clean(e.text, 400) };
+    })
+    .filter((e) => e.text.length > 0);
+  return { childName, ageLabel, weekRange, languageCode, entries };
+}
+
 const JAYA_TOOLS = [
   {
     type: 'function',
@@ -817,7 +869,11 @@ export async function createApp(options: { withFrontend?: boolean } = {}): Promi
 
   app.get('/api/sarvam/status', (_req: Request, res: Response) => {
     const jayaPhoneNumber = process.env.JAYA_PHONE_NUMBER?.trim() || null;
-    res.json({ configured: getApiKey() !== null, jayaPhoneNumber });
+    res.json({
+      configured: getApiKey() !== null,
+      jayaPhoneNumber,
+      coworkConfigured: getCoworkAgentId() !== null,
+    });
   });
 
   app.post('/api/sarvam/speech-to-text', async (req: Request, res: Response) => {
@@ -1751,24 +1807,8 @@ export async function createApp(options: { withFrontend?: boolean } = {}): Promi
       res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
       return;
     }
-    const clean = (value: unknown, max: number): string =>
-      typeof value === 'string'
-        ? value.replace(/<<<(?:END_)?DATA>>>/gi, '').replace(/\s+/g, ' ').trim().slice(0, max)
-        : '';
-    const childName = clean(req.body?.childName, 60) || 'the child';
-    const ageLabel = clean(req.body?.ageLabel, 60);
-    const weekRange = clean(req.body?.weekRange, 40);
-    const requestedLang = typeof req.body?.languageCode === 'string' ? req.body.languageCode : '';
-    const languageCode = ALLOWED_LANGUAGES.has(requestedLang) ? requestedLang : 'en-IN';
+    const { childName, ageLabel, weekRange, languageCode, entries } = parseWeeklyLetterBody(req.body);
     const languageName = FAMILY_LANGUAGE_NAMES[languageCode] || 'English';
-
-    const rawEntries: unknown[] = Array.isArray(req.body?.entries) ? req.body.entries.slice(0, 12) : [];
-    const entries = rawEntries
-      .map((entry) => {
-        const e = (entry ?? {}) as Record<string, unknown>;
-        return { date: clean(e.date, 20), text: clean(e.text, 400) };
-      })
-      .filter((e) => e.text.length > 0);
 
     const userContent = [
       `Language: ${languageName} (${languageCode})`,
@@ -1814,6 +1854,244 @@ export async function createApp(options: { withFrontend?: boolean } = {}): Promi
       res.json({ subject: parsed.subject, letter: parsed.letter });
     } catch {
       res.status(502).json({ error: 'SARVAM_LETTER_UNREACHABLE' });
+    }
+  });
+
+  // ------------------------------------------------------------------- Cowork
+  // The same Sunday letter, written by the family's Sarvam Cowork (Indus) agent
+  // over the Managed Agents REST API: start a session, send this week's moments
+  // as JSON, wait for the turn, return its reply. Needs SARVAM_API_KEY and
+  // COWORK_AGENT_ID; without the agent id the route answers 503 and the app
+  // falls back to Sarvam 105B.
+  app.post('/api/sarvam/cowork-letter', async (req: Request, res: Response) => {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
+      return;
+    }
+    const agentId = getCoworkAgentId();
+    if (!agentId) {
+      res.status(503).json({ error: 'COWORK_NOT_CONFIGURED', missing: ['COWORK_AGENT_ID'] });
+      return;
+    }
+    const letter = parseWeeklyLetterBody(req.body);
+    const message = JSON.stringify(
+      {
+        child: letter.childName,
+        age: letter.ageLabel,
+        week: letter.weekRange,
+        language: FAMILY_LANGUAGE_NAMES[letter.languageCode] || 'English',
+        entries: letter.entries,
+      },
+      null,
+      2,
+    );
+
+    const base = coworkApiBase();
+    const headers = coworkHeaders(apiKey);
+    try {
+      // 1. Start a session with the letter agent.
+      const sessionRes = await fetchWithTimeout(
+        `${base}/v1/conversations`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            agentId,
+            title: `Weekly letter${letter.weekRange ? ` · ${letter.weekRange}` : ''}`,
+          }),
+        },
+        15000,
+      );
+      const sessionBody = await sessionRes.text();
+      if (!sessionRes.ok) {
+        sendUpstreamError(res, sessionRes.status, 'COWORK_LETTER_ERROR', sessionBody);
+        return;
+      }
+      const sessionId = (JSON.parse(sessionBody) as { id?: string }).id;
+      if (!sessionId) {
+        res.status(502).json({ error: 'COWORK_LETTER_NO_SESSION' });
+        return;
+      }
+
+      // 2. Send the week's moments. stream:false answers 202 as the turn starts.
+      const sendRes = await fetchWithTimeout(
+        `${base}/v1/responses`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            id: sessionId,
+            stream: false,
+            message: {
+              id: crypto.randomUUID(),
+              role: 'user',
+              parts: [{ type: 'text', text: message }],
+            },
+          }),
+        },
+        20000,
+      );
+      const sendBody = await sendRes.text();
+      if (!sendRes.ok) {
+        sendUpstreamError(res, sendRes.status, 'COWORK_LETTER_ERROR', sendBody);
+        return;
+      }
+      const responseId = (JSON.parse(sendBody) as { responseId?: string }).responseId;
+      if (!responseId) {
+        res.status(502).json({ error: 'COWORK_LETTER_NO_TURN' });
+        return;
+      }
+
+      // 3. Wait for the turn to end (the agent is working on Sarvam's side).
+      const deadline = Date.now() + COWORK_LETTER_WAIT_MS;
+      let status = '';
+      while (Date.now() < deadline) {
+        const statusRes = await fetchWithTimeout(
+          `${base}/v1/conversations/${encodeURIComponent(sessionId)}/responses/${encodeURIComponent(responseId)}/status`,
+          { method: 'GET', headers },
+          10000,
+        );
+        if (!statusRes.ok) {
+          sendUpstreamError(res, statusRes.status, 'COWORK_LETTER_ERROR', await statusRes.text());
+          return;
+        }
+        const statusJson = (await statusRes.json()) as { status?: string; data?: { status?: string } };
+        status = statusJson.status ?? statusJson.data?.status ?? '';
+        if (status && status !== 'in_progress') break;
+        await new Promise((resolve) => setTimeout(resolve, COWORK_POLL_INTERVAL_MS));
+      }
+      if (!status || status === 'in_progress') {
+        res.status(504).json({ error: 'COWORK_LETTER_TIMEOUT' });
+        return;
+      }
+      if (status !== 'completed') {
+        res.status(502).json({ error: 'COWORK_LETTER_FAILED', status });
+        return;
+      }
+
+      // 4. Read the reply: output[].parts[] where type is "text".
+      const replyRes = await fetchWithTimeout(
+        `${base}/v1/conversations/${encodeURIComponent(sessionId)}/responses/${encodeURIComponent(responseId)}`,
+        { method: 'GET', headers },
+        15000,
+      );
+      const replyBody = await replyRes.text();
+      if (!replyRes.ok) {
+        sendUpstreamError(res, replyRes.status, 'COWORK_LETTER_ERROR', replyBody);
+        return;
+      }
+      const reply = JSON.parse(replyBody) as {
+        output?: Array<{ parts?: Array<{ type?: string; text?: string }> }>;
+      };
+      const text = (reply.output ?? [])
+        .flatMap((m) => m.parts ?? [])
+        .filter((p) => p?.type === 'text' && typeof p.text === 'string')
+        .map((p) => p.text as string)
+        .join('\n')
+        .trim();
+      const parsed = text ? parseWeeklyLetterJson(text) : null;
+      if (!parsed) {
+        res.status(502).json({ error: 'COWORK_LETTER_EMPTY' });
+        return;
+      }
+      res.json({ subject: parsed.subject, letter: parsed.letter });
+    } catch {
+      res.status(502).json({ error: 'COWORK_LETTER_UNREACHABLE' });
+    }
+  });
+
+  // The Sunday reminder: a Cowork Scheduled Task that runs the letter agent at
+  // 19:00 IST every Sunday. Cowork cannot read the journal on the phone, so the
+  // run sends one reminder line; the letter is written when the parent taps.
+  // One task per agent: a second call returns the task that already exists.
+  app.post('/api/sarvam/cowork-schedule', async (req: Request, res: Response) => {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      res.status(503).json({ error: 'SARVAM_API_KEY_NOT_CONFIGURED' });
+      return;
+    }
+    const agentId = getCoworkAgentId();
+    if (!agentId) {
+      res.status(503).json({ error: 'COWORK_NOT_CONFIGURED', missing: ['COWORK_AGENT_ID'] });
+      return;
+    }
+    const rawName = typeof req.body?.childName === 'string' ? req.body.childName : '';
+    const childName = rawName
+      .replace(/<<<(?:END_)?DATA>>>/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 60);
+    const base = coworkApiBase();
+    const headers = coworkHeaders(apiKey);
+    try {
+      // Already set up? Return the task instead of adding a second one.
+      const listRes = await fetchWithTimeout(`${base}/v2/crons?limit=50`, { method: 'GET', headers }, 10000);
+      if (listRes.ok) {
+        const list = (await listRes.json()) as {
+          data?: Array<{ id?: string; name?: string; agentId?: string; nextFireAt?: string }>;
+        };
+        const existing = (list.data ?? []).find(
+          (cron) => cron?.name === COWORK_SCHEDULE_NAME && cron?.agentId === agentId && cron?.id,
+        );
+        if (existing?.id) {
+          res.json({ scheduleId: existing.id, nextFireAt: existing.nextFireAt ?? null, existing: true });
+          return;
+        }
+      }
+
+      // The channel a run's answer is delivered to: the env value, else the
+      // workspace's web channel.
+      let channelId = (process.env.COWORK_CHANNEL_ID || '').trim();
+      if (!channelId) {
+        const channelsRes = await fetchWithTimeout(`${base}/v1/channels?type=web`, { method: 'GET', headers }, 10000);
+        const channelsBody = await channelsRes.text();
+        if (!channelsRes.ok) {
+          sendUpstreamError(res, channelsRes.status, 'COWORK_SCHEDULE_ERROR', channelsBody);
+          return;
+        }
+        const channels = (JSON.parse(channelsBody) as { data?: Array<{ id?: string }> }).data ?? [];
+        channelId = typeof channels[0]?.id === 'string' ? channels[0].id : '';
+      }
+      if (!channelId) {
+        res.status(502).json({ error: 'COWORK_CHANNEL_NOT_FOUND' });
+        return;
+      }
+
+      const promptTemplate = `It is Sunday evening in LOG. Write ONE warm line (under 20 words) to the family of ${childName || 'the child'}: open LOG and tap "Write this week's letter" so this week's moments become the Sunday letter. Reply with that line only.`;
+
+      const scheduleRes = await fetchWithTimeout(
+        `${base}/v2/crons`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            name: COWORK_SCHEDULE_NAME,
+            agentId,
+            channelId,
+            scheduleSpec: '0 19 * * 0',
+            timezone: 'Asia/Kolkata',
+            promptTemplate,
+            deliveryTarget: { channel: 'web', address: 'default' },
+            overlapPolicy: 'skip',
+            maxRuntimeSec: 120,
+          }),
+        },
+        15000,
+      );
+      const scheduleBody = await scheduleRes.text();
+      if (!scheduleRes.ok) {
+        sendUpstreamError(res, scheduleRes.status, 'COWORK_SCHEDULE_ERROR', scheduleBody);
+        return;
+      }
+      const schedule = JSON.parse(scheduleBody) as { id?: string; nextFireAt?: string };
+      if (!schedule.id) {
+        res.status(502).json({ error: 'COWORK_SCHEDULE_NO_ID' });
+        return;
+      }
+      res.json({ scheduleId: schedule.id, nextFireAt: schedule.nextFireAt ?? null });
+    } catch {
+      res.status(502).json({ error: 'COWORK_SCHEDULE_UNREACHABLE' });
     }
   });
 

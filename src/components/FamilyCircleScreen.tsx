@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, Mic, Phone, Plus, Share2, Sparkles, Square, Volume2, X } from 'lucide-react';
+import { Bell, CalendarClock, Check, Mic, Phone, Plus, Share2, Sparkles, Square, Volume2, X } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG, getMilestoneById } from '../data/milestones';
 import { MAX_VOICES_PER_PAGE, SUGGESTED_RELATIONS, THEN_NOW_QUESTIONS } from '../data/familyQuestions';
@@ -60,6 +60,8 @@ import {
 } from '../lib/weeklyLetter';
 import { shareCardNoteWithFamily } from '../lib/shareMoment';
 import {
+  checkCoworkStatus,
+  createCoworkScheduleWithSarvam,
   decideWithSarvam,
   listTokenFactoryModels,
   parseDocumentWithSarvam,
@@ -67,6 +69,7 @@ import {
   startVoiceCallWithSarvam,
   translateWithSarvam,
   weaveFamilyPageWithSarvam,
+  writeCoworkLetterWithSarvam,
   writeFamilyThreadWithSarvam,
   writeNudgeWithSarvam,
   writeWeeklyLetterWithSarvam,
@@ -220,6 +223,20 @@ export const FamilyCircleScreen: React.FC = () => {
   }, [letters, weekKey]);
   const [letterBusy, setLetterBusy] = useState(false);
   const [letterReading, setLetterReading] = useState(false);
+  const [coworkReady, setCoworkReady] = useState(false);
+  const [scheduleBusy, setScheduleBusy] = useState(false);
+
+  // Cowork (Indus) writes the letter when the server has COWORK_AGENT_ID; the
+  // app falls back to Sarvam 105B, then to the letter on this device.
+  useEffect(() => {
+    let cancelled = false;
+    void checkCoworkStatus().then((ready) => {
+      if (!cancelled) setCoworkReady(ready);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const writeLetter = useCallback(async () => {
     if (letterBusy) return;
@@ -227,19 +244,29 @@ export const FamilyCircleScreen: React.FC = () => {
     const local = localWeeklyLetter(childName, weekEntries);
     let subject = local.subject;
     let letter = local.letter;
-    let source: 'ai' | 'local' = 'ai';
-    const res = await writeWeeklyLetterWithSarvam({
+    let source: WeeklyLetter['source'] = 'local';
+    const request = {
       childName,
       ageLabel,
       weekRange,
       entries: buildWeeklyLetterEntries(weekEntries),
       languageCode: profile.languageCode || 'en-IN',
-    });
-    if (res.ok) {
-      subject = res.subject || local.subject;
-      letter = res.letter;
-    } else {
-      source = 'local';
+    };
+    if (coworkReady) {
+      const cowork = await writeCoworkLetterWithSarvam(request);
+      if (cowork.ok) {
+        subject = cowork.subject || local.subject;
+        letter = cowork.letter;
+        source = 'cowork';
+      }
+    }
+    if (source === 'local') {
+      const res = await writeWeeklyLetterWithSarvam(request);
+      if (res.ok) {
+        subject = res.subject || local.subject;
+        letter = res.letter;
+        source = 'ai';
+      }
     }
     const next: WeeklyLetter = {
       id: buildFamilyPageId('letter', Date.now()),
@@ -254,14 +281,38 @@ export const FamilyCircleScreen: React.FC = () => {
     setLetters(addWeeklyLetter(next));
     setLetterBusy(false);
     pushToast({
-      title: source === 'ai' ? 'Sunday letter written' : 'Sunday letter kept on this device',
+      title: source === 'local' ? 'Sunday letter kept on this device' : 'Sunday letter written',
       subtitle:
-        source === 'ai'
-          ? 'This week, in a letter for the family.'
-          : 'Sarvam was not reachable, so the week is kept as it was.',
+        source === 'cowork'
+          ? 'Your Cowork agent wrote this week’s letter.'
+          : source === 'ai'
+            ? 'This week, in a letter for the family.'
+            : 'Sarvam was not reachable, so the week is kept as it was.',
       tone: 'meadow',
     });
-  }, [letterBusy, childName, weekEntries, ageLabel, weekRange, profile.languageCode, weekKey, pushToast]);
+  }, [letterBusy, coworkReady, childName, weekEntries, ageLabel, weekRange, profile.languageCode, weekKey, pushToast]);
+
+  const setUpCoworkReminder = useCallback(async () => {
+    if (scheduleBusy) return;
+    setScheduleBusy(true);
+    const res = await createCoworkScheduleWithSarvam({ childName });
+    setScheduleBusy(false);
+    if (res.ok) {
+      pushToast({
+        title: 'Sunday reminder set in Cowork',
+        subtitle: res.nextFireAt
+          ? `Next run: ${new Date(res.nextFireAt).toLocaleString('en-IN')}`
+          : 'Every Sunday, 19:00 IST.',
+        tone: 'meadow',
+      });
+    } else {
+      pushToast({
+        title: 'Could not set the Cowork reminder',
+        subtitle: 'Check the Cowork agent id and key on the server.',
+        tone: 'coral',
+      });
+    }
+  }, [scheduleBusy, childName, pushToast]);
 
   const readLetterAloud = useCallback(async () => {
     if (!currentLetter || letterReading) return;
@@ -1246,10 +1297,26 @@ export const FamilyCircleScreen: React.FC = () => {
               {letterBusy ? 'Jaya is writing the letter…' : 'Write this week’s letter'}
             </button>
 
+            {coworkReady && (
+              <button
+                type="button"
+                onClick={() => void setUpCoworkReminder()}
+                disabled={scheduleBusy}
+                className="min-h-[44px] px-4 rounded-2xl border border-outline-variant font-friendly text-sm font-bold text-ink-black inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer"
+              >
+                <CalendarClock className="w-4 h-4" />
+                {scheduleBusy ? 'Setting the reminder…' : 'Set the Sunday reminder in Cowork'}
+              </button>
+            )}
+
             {currentLetter && (
               <article className="rounded-3xl border border-meadow-green/40 bg-cream-card p-5 shadow-xs">
                 <p className="font-friendly text-xs font-bold uppercase tracking-wide text-meadow-green">
-                  {currentLetter.source === 'ai' ? 'Written by Jaya' : 'Kept as it happened'}
+                  {currentLetter.source === 'cowork'
+                    ? 'Written with Cowork'
+                    : currentLetter.source === 'ai'
+                      ? 'Written by Jaya'
+                      : 'Kept as it happened'}
                 </p>
                 <h2 className="font-storybook text-xl font-bold text-ink-black mt-1">{currentLetter.subject}</h2>
                 <p className="font-friendly text-base text-ink-black mt-2 whitespace-pre-line leading-relaxed">

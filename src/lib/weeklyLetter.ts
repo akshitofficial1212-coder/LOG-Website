@@ -18,7 +18,8 @@ export interface WeeklyLetter {
   letter: string;
   entryCount: number;
   createdAt: string;
-  source: 'ai' | 'local';
+  /** 'cowork' = the family's Sarvam Cowork agent wrote it; 'ai' = Sarvam 105B; 'local' = this device. */
+  source: 'ai' | 'local' | 'cowork';
 }
 
 export interface WeeklyLetterEntry {

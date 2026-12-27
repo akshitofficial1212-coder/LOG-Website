@@ -29,7 +29,11 @@ function headerRecord(init?: RequestInit): Record<string, string> {
 
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-  if (!url.startsWith('https://api.sarvam.ai') && !url.startsWith('https://apps.sarvam.ai')) {
+  if (
+    !url.startsWith('https://api.sarvam.ai') &&
+    !url.startsWith('https://apps.sarvam.ai') &&
+    !url.startsWith('https://chat.sarvamclaw.sarvam.ai')
+  ) {
     return realFetch(input as RequestInfo, init);
   }
   let body = '';
@@ -117,6 +121,8 @@ async function main() {
         ],
         ['/api/sarvam/nudge', { reason: 'quiet', context: 'Child Aarav, 11 months' }],
         ['/api/sarvam/weekly-letter', { childName: 'Aarav', entries: [] }],
+        ['/api/sarvam/cowork-letter', { childName: 'Aarav', entries: [] }],
+        ['/api/sarvam/cowork-schedule', { childName: 'Aarav' }],
         ['/api/sarvam/voice-call', { phoneNumber: '+919876543210' }],
       ];
       for (const [path, body] of bodies) {
@@ -625,6 +631,140 @@ async function main() {
     const sent2 = JSON.parse(upstreamCalls[0].body);
     assert.ok(sent2.messages[1].content.includes('moment 11'));
     assert.ok(!sent2.messages[1].content.includes('moment 12'));
+  });
+
+  // ------------------------------------------------------------- Cowork (Indus)
+  await check('cowork-letter: 503 with the exact missing variable when Cowork is not configured', async () => {
+    reset();
+    const saved = process.env.COWORK_AGENT_ID;
+    delete process.env.COWORK_AGENT_ID;
+    try {
+      const res = await post('/api/sarvam/cowork-letter', { childName: 'Aarav', entries: [] });
+      assert.equal(res.status, 503);
+      const body = await res.json();
+      assert.equal(body.error, 'COWORK_NOT_CONFIGURED');
+      assert.deepEqual(body.missing, ['COWORK_AGENT_ID']);
+      const schedule = await post('/api/sarvam/cowork-schedule', { childName: 'Aarav' });
+      assert.equal(schedule.status, 503);
+      const status = await (await realFetch(`${base}/api/sarvam/status`)).json();
+      assert.equal(status.coworkConfigured, false);
+    } finally {
+      if (saved === undefined) delete process.env.COWORK_AGENT_ID;
+      else process.env.COWORK_AGENT_ID = saved;
+    }
+  });
+
+  await check('cowork-letter: starts a session, sends the week, waits for the reply and returns the letter', async () => {
+    reset();
+    const saved = process.env.COWORK_AGENT_ID;
+    process.env.COWORK_AGENT_ID = 'agent-test-1';
+    nextUpstream = (call) => {
+      if (call.url.endsWith('/v1/conversations')) return json({ id: 'conv-1' });
+      if (call.url.endsWith('/v1/responses')) return json({ responseId: 'resp-1' }, 202);
+      if (call.url.endsWith('/responses/resp-1/status')) return json({ status: 'completed' });
+      if (call.url.endsWith('/responses/resp-1')) {
+        return json({
+          output: [
+            {
+              parts: [
+                {
+                  type: 'text',
+                  text: '{"subject":"Aarav’s week","letter":"Aarav clapped on Monday."}',
+                },
+              ],
+            },
+          ],
+        });
+      }
+      return json({});
+    };
+    try {
+      const res = await post('/api/sarvam/cowork-letter', {
+        childName: 'Aarav',
+        ageLabel: '12 months',
+        weekRange: '21 Dec – 27 Dec',
+        languageCode: 'en-IN',
+        entries: [{ date: '22 Dec', text: 'Aarav clapped for the first time.' }],
+      });
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.subject, 'Aarav’s week');
+      assert.ok(body.letter.includes('clapped'));
+      assert.equal(upstreamCalls[0].headers.authorization, `Bearer ${KEY}`);
+      assert.equal(upstreamCalls[0].headers['x-panja-origin'], 'managed_agents');
+      const sessionReq = JSON.parse(upstreamCalls[0].body);
+      assert.equal(sessionReq.agentId, 'agent-test-1');
+      const sent = JSON.parse(upstreamCalls[1].body);
+      assert.equal(sent.id, 'conv-1');
+      assert.equal(sent.stream, false);
+      assert.ok(sent.message.parts[0].text.includes('Aarav clapped for the first time.'));
+      assert.ok(sent.message.parts[0].text.includes('"language": "English"'));
+    } finally {
+      if (saved === undefined) delete process.env.COWORK_AGENT_ID;
+      else process.env.COWORK_AGENT_ID = saved;
+    }
+  });
+
+  await check('cowork-letter: a turn that fails upstream is a 502 with a code', async () => {
+    reset();
+    const saved = process.env.COWORK_AGENT_ID;
+    process.env.COWORK_AGENT_ID = 'agent-test-1';
+    nextUpstream = (call) => {
+      if (call.url.endsWith('/v1/conversations')) return json({ id: 'conv-1' });
+      if (call.url.endsWith('/v1/responses')) return json({ responseId: 'resp-1' }, 202);
+      if (call.url.endsWith('/responses/resp-1/status')) return json({ status: 'failed' });
+      return json({});
+    };
+    try {
+      const res = await post('/api/sarvam/cowork-letter', { childName: 'Aarav', entries: [] });
+      assert.equal(res.status, 502);
+      assert.equal((await res.json()).error, 'COWORK_LETTER_FAILED');
+    } finally {
+      if (saved === undefined) delete process.env.COWORK_AGENT_ID;
+      else process.env.COWORK_AGENT_ID = saved;
+    }
+  });
+
+  await check('cowork-schedule: creates the Sunday 19:00 IST task once and reuses it after that', async () => {
+    reset();
+    const saved = process.env.COWORK_AGENT_ID;
+    process.env.COWORK_AGENT_ID = 'agent-test-1';
+    let created = 0;
+    nextUpstream = (call) => {
+      if (call.url.includes('/v2/crons') && call.body === '') {
+        return json({ data: created === 0 ? [] : [{ id: 'cron-1', name: 'LOG · Sunday letter', agentId: 'agent-test-1' }] });
+      }
+      if (call.url.includes('/v2/crons')) {
+        created += 1;
+        return json({ id: 'cron-1', nextFireAt: '2027-01-03T13:30:00Z' });
+      }
+      if (call.url.includes('/v1/channels')) return json({ data: [{ id: 'chan-1' }] });
+      return json({});
+    };
+    try {
+      const first = await post('/api/sarvam/cowork-schedule', { childName: 'Aarav' });
+      assert.equal(first.status, 200);
+      const firstBody = await first.json();
+      assert.equal(firstBody.scheduleId, 'cron-1');
+      const createdCall = upstreamCalls.find((c) => c.url.includes('/v2/crons') && c.body !== '');
+      assert.ok(createdCall, 'expected a POST /v2/crons');
+      const sent = JSON.parse(createdCall.body);
+      assert.equal(sent.agentId, 'agent-test-1');
+      assert.equal(sent.channelId, 'chan-1');
+      assert.equal(sent.scheduleSpec, '0 19 * * 0');
+      assert.equal(sent.timezone, 'Asia/Kolkata');
+      assert.ok(sent.promptTemplate.includes('Aarav'));
+
+      const second = await post('/api/sarvam/cowork-schedule', { childName: 'Aarav' });
+      assert.equal(second.status, 200);
+      const secondBody = await second.json();
+      assert.equal(secondBody.scheduleId, 'cron-1');
+      assert.equal(secondBody.existing, true);
+      assert.equal(created, 1, 'a second call must not create a second task');
+    } finally {
+      if (saved === undefined) delete process.env.COWORK_AGENT_ID;
+      else process.env.COWORK_AGENT_ID = saved;
+    }
   });
 
   // ------------------------------------------------------- Voice Agents (Jaya calls)

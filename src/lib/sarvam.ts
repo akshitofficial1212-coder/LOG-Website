@@ -1191,6 +1191,105 @@ export async function writeWeeklyLetterWithSarvam(
   return { ok: true, subject, letter };
 }
 
+export type CoworkLetterResult =
+  | { ok: true; subject: string; letter: string }
+  | { ok: false; code?: string; error?: SarvamErrorEntry };
+
+/**
+ * The Sunday letter, written by the family's Sarvam Cowork (Indus) agent.
+ * The server holds the key and the agent id; the browser sends only this week's
+ * moments. `code` is 'COWORK_NOT_CONFIGURED' when the server has no
+ * COWORK_AGENT_ID, so the caller can fall back to Sarvam 105B.
+ */
+export async function writeCoworkLetterWithSarvam(
+  request: WeeklyLetterRequest,
+  signal?: AbortSignal,
+): Promise<CoworkLetterResult> {
+  const linked = linkAbort(signal, 70000);
+  try {
+    const res = await fetch('/api/sarvam/cowork-letter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal: linked.signal,
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      subject?: string;
+      letter?: string;
+      error?: string;
+    };
+    if (!res.ok) {
+      const code = typeof data.error === 'string' ? data.error : 'COWORK_LETTER_ERROR';
+      const error = reportSarvamError('letter', res.status, code, '', { optional: true });
+      return { ok: false, code, error };
+    }
+    const letter = typeof data.letter === 'string' ? data.letter.trim() : '';
+    if (!letter) return { ok: false, code: 'COWORK_LETTER_EMPTY' };
+    const subject = typeof data.subject === 'string' ? data.subject.trim() : '';
+    return { ok: true, subject, letter };
+  } catch {
+    if (!signal?.aborted) {
+      const error = reportSarvamError('letter', null, 'COWORK_LETTER_UNREACHABLE', '', { optional: true });
+      return { ok: false, code: 'COWORK_LETTER_UNREACHABLE', error };
+    }
+    return { ok: false };
+  } finally {
+    linked.done();
+  }
+}
+
+export type CoworkScheduleResult =
+  | { ok: true; scheduleId: string; nextFireAt: string | null }
+  | { ok: false; code?: string; error?: SarvamErrorEntry };
+
+/** Create (or find again) the Sunday 19:00 IST Cowork reminder task for the letter agent. */
+export async function createCoworkScheduleWithSarvam(
+  request: { childName: string },
+  signal?: AbortSignal,
+): Promise<CoworkScheduleResult> {
+  const linked = linkAbort(signal, 25000);
+  try {
+    const res = await fetch('/api/sarvam/cowork-schedule', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal: linked.signal,
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      scheduleId?: string;
+      nextFireAt?: string | null;
+      error?: string;
+    };
+    if (!res.ok) {
+      const code = typeof data.error === 'string' ? data.error : 'COWORK_SCHEDULE_ERROR';
+      const error = reportSarvamError('letter', res.status, code, '', { optional: true });
+      return { ok: false, code, error };
+    }
+    if (!data.scheduleId) return { ok: false, code: 'COWORK_SCHEDULE_NO_ID' };
+    return { ok: true, scheduleId: data.scheduleId, nextFireAt: data.nextFireAt ?? null };
+  } catch {
+    if (!signal?.aborted) {
+      const error = reportSarvamError('letter', null, 'COWORK_SCHEDULE_UNREACHABLE', '', { optional: true });
+      return { ok: false, code: 'COWORK_SCHEDULE_UNREACHABLE', error };
+    }
+    return { ok: false };
+  } finally {
+    linked.done();
+  }
+}
+
+/** True when the server has a Cowork letter agent (COWORK_AGENT_ID). */
+export async function checkCoworkStatus(): Promise<boolean> {
+  try {
+    const res = await fetch('/api/sarvam/status', { method: 'GET' });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { coworkConfigured?: boolean };
+    return Boolean(data.coworkConfigured);
+  } catch {
+    return false;
+  }
+}
+
 export interface VoiceCallRequest {
   phoneNumber: string;
   contextNote?: string;
