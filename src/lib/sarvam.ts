@@ -47,28 +47,53 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
-export async function checkSarvamStatus(): Promise<boolean> {
-  try {
-    const res = await fetch('/api/sarvam/status', { method: 'GET' });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { configured?: boolean };
-    return Boolean(data.configured);
-  } catch {
-    return false;
+export interface SarvamStatus {
+  configured: boolean;
+  jayaPhoneNumber: string | null;
+  coworkConfigured: boolean;
+  voiceAgentConfigured: boolean;
+}
+
+const EMPTY_STATUS: SarvamStatus = {
+  configured: false,
+  jayaPhoneNumber: null,
+  coworkConfigured: false,
+  voiceAgentConfigured: false,
+};
+
+let statusPromise: Promise<SarvamStatus> | null = null;
+
+/**
+ * One request for the whole /api/sarvam/status payload. Every caller in the page
+ * shares it, so boot makes one call instead of four.
+ */
+export function fetchSarvamStatus(): Promise<SarvamStatus> {
+  if (!statusPromise) {
+    statusPromise = fetch('/api/sarvam/status', { method: 'GET' })
+      .then(async (res) => {
+        if (!res.ok) return EMPTY_STATUS;
+        const data = (await res.json()) as Partial<SarvamStatus>;
+        return {
+          configured: Boolean(data.configured),
+          jayaPhoneNumber:
+            typeof data.jayaPhoneNumber === 'string' && data.jayaPhoneNumber.trim()
+              ? data.jayaPhoneNumber.trim()
+              : null,
+          coworkConfigured: Boolean(data.coworkConfigured),
+          voiceAgentConfigured: Boolean(data.voiceAgentConfigured),
+        };
+      })
+      .catch(() => EMPTY_STATUS);
   }
+  return statusPromise;
+}
+
+export async function checkSarvamStatus(): Promise<boolean> {
+  return (await fetchSarvamStatus()).configured;
 }
 
 export async function getJayaPhoneNumber(): Promise<string | null> {
-  try {
-    const res = await fetch('/api/sarvam/status', { method: 'GET' });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { jayaPhoneNumber?: string | null };
-    return typeof data.jayaPhoneNumber === 'string' && data.jayaPhoneNumber.trim()
-      ? data.jayaPhoneNumber.trim()
-      : null;
-  } catch {
-    return null;
-  }
+  return (await fetchSarvamStatus()).jayaPhoneNumber;
 }
 
 export interface TranscribeOptions {
@@ -1280,26 +1305,12 @@ export async function createCoworkScheduleWithSarvam(
 
 /** True when the server has a Cowork letter agent (COWORK_AGENT_ID). */
 export async function checkCoworkStatus(): Promise<boolean> {
-  try {
-    const res = await fetch('/api/sarvam/status', { method: 'GET' });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { coworkConfigured?: boolean };
-    return Boolean(data.coworkConfigured);
-  } catch {
-    return false;
-  }
+  return (await fetchSarvamStatus()).coworkConfigured;
 }
 
 /** True when the server has Voice Agents configured for outbound elder calls. */
 export async function checkVoiceAgentStatus(): Promise<boolean> {
-  try {
-    const res = await fetch('/api/sarvam/status', { method: 'GET' });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { voiceAgentConfigured?: boolean };
-    return Boolean(data.voiceAgentConfigured);
-  } catch {
-    return false;
-  }
+  return (await fetchSarvamStatus()).voiceAgentConfigured;
 }
 
 export interface VoiceCallRequest {

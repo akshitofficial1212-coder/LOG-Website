@@ -1,0 +1,284 @@
+diff --git a/fix-a11y-and-privacy.patch b/docs/patches/fix-a11y-and-privacy.patch
+similarity index 100%
+rename from fix-a11y-and-privacy.patch
+rename to docs/patches/fix-a11y-and-privacy.patch
+diff --git a/fix-contrast-regression.patch b/docs/patches/fix-contrast-regression.patch
+similarity index 100%
+rename from fix-contrast-regression.patch
+rename to docs/patches/fix-contrast-regression.patch
+diff --git a/fix-quest-selection.patch b/docs/patches/fix-quest-selection.patch
+similarity index 100%
+rename from fix-quest-selection.patch
+rename to docs/patches/fix-quest-selection.patch
+diff --git a/public/assets/aistudio/BRUTAL_REVIEW_5b70c7a_cda9847e.md b/public/assets/aistudio/BRUTAL_REVIEW_5b70c7a_cda9847e.md
+deleted file mode 100644
+index e50d040..0000000
+--- a/public/assets/aistudio/BRUTAL_REVIEW_5b70c7a_cda9847e.md
++++ /dev/null
+@@ -1,127 +0,0 @@
+-# Brutal review of `5b70c7a` — the applied patch
+-
+-**Commit reviewed:** `5b70c7a` "feat(milestones): add Act 1 quest for newborns and update CI pipeline"
+-**Base it was applied on:** `14f7fab` · **Verified here:** typecheck clean, `npm test` → 26 agent + 77
+-logic + 54 server + theme contrast pass, and the age→quest mapping probed directly.
+-
+-**Verdict:** the patch landed exactly as written — and it is not good enough yet. It fixed the case
+-the audit named and broke the case next to it. Two of the five files are fine; one is a regression
+-of my own making; the rest of the audit is still open.
+-
+----
+-
+-## 1. The patch landed — confirmed
+-
+-| File | In `5b70c7a`? |
+-| --- | --- |
+-| `src/data/milestones.ts` → `q-1-1` Act 1 quest | yes |
+-| `src/components/MilestoneMedallionIcon.tsx` → emblem mapping | yes |
+-| `scripts/logic-tests.ts` → 19-quest count, Act 1 check, smile matcher | yes |
+-| `.github/workflows/ci.yml` → `typecheck` + `build` | yes |
+-| `README.md` → privacy list, eval wording, test count, CDC line | yes |
+-
+-No stale "18 quests" strings left in README, docs or src.
+-
+----
+-
+-## 2. What is actually wrong — the brutal part
+-
+-### 2.1 My patch moved the bug instead of killing it (worst finding)
+-
+-`getStartingQuestIndex` is `MILESTONE_CATALOG.findIndex(q => ageMonths <= q.avgWindowMonths[1] + 2)`
+-— first match wins, and the `+2` slack means a quest still "wins" for two months after its window.
+-
+-Before the patch the catalog started at `q-2-1` (3–4m), so the +2 slack swallowed **0–1 month olds**
+-(the audit's bug). After adding `q-1-1` (1.5–3m) the same slack now swallows **4 and 5 month olds**:
+-
+-```
+-age 0 -> q-1-1   1.5–3 Months
+-age 3 -> q-1-1   1.5–3 Months
+-age 4 -> q-1-1   1.5–3 Months   <-- wrong, should be q-2-1 (3–4m)
+-age 5 -> q-1-1   1.5–3 Months   <-- wrong, should be q-2-2 (5–6m)
+-```
+-
+-I tested 0 and 2 months — the two ages the audit mentioned — and never asserted the band I broke.
+-That is the honest failure of the patch: it fixed the reported case and did not test its neighbour.
+-
+-**Fix (in `fix-quest-selection.patch`):** choose by containment, then by the next upcoming window:
+-
+-```ts
+-export function getStartingQuestIndex(ageMonths: number | null): number {
+-  if (ageMonths === null || !Number.isFinite(ageMonths)) return 0;
+-  const containing = MILESTONE_CATALOG.findIndex(
+-    (q) => ageMonths >= q.avgWindowMonths[0] && ageMonths <= q.avgWindowMonths[1],
+-  );
+-  if (containing >= 0) return containing;
+-  const upcoming = MILESTONE_CATALOG.findIndex((q) => q.avgWindowMonths[0] > ageMonths);
+-  return upcoming >= 0 ? upcoming : MILESTONE_CATALOG.length - 1;
+-}
+-```
+-
+-Probe after the fix: `0,1,2,3 → q-1-1` · `4 → q-2-1` · `5,6 → q-2-2` · `7..14 → q-3-1` ·
+-`24 → q-5-1`. Plus a new check that pins the band: `idFor(0)=q-1-1, idFor(2)=q-1-1, idFor(4)=q-2-1,
+-idFor(5)=q-2-2, idFor(14)=q-3-1`. Logic checks 77 → 78, README count updated to match.
+-
+-### 2.2 The Act 1 quest reuses another quest's emblem
+-
+-`'q-1-1': '03_cooing_voice.svg'` is the same file `q-2-1` uses. Two nodes on the Quest Map, one
+-picture. It silences the dev warning and nothing more — either draw/commission a 19th emblem or
+-accept the duplicate consciously.
+-
+-### 2.3 The new milestone content is unreviewed
+-
+-I wrote `q-1-1` (title, summary, three side quests, teaser, reward fact, guardrail note) from the
+-CDC 2-month checkpoints. It is sourced in the text, but **no paediatrician has read it** — the
+-audit asked for exactly that review. The README line "not a screening tool — ask your paediatrician"
+-mitigates the claim; it does not replace the review.
+-
+-### 2.4 `public/assets/aistudio/` is back
+-
+-Four internal documents are served from the deployed app again:
+-
+-```
+-public/assets/aistudio/AUDIT_FINDINGS_PATCH_ea1edf8a.md   16 KB
+-public/assets/aistudio/FIX_contrast_regression_b7f1e587.md 3 KB
+-public/assets/aistudio/NEXT_AXES_PLAN_b8c5c21e.md         9.5 KB
+-public/assets/aistudio/media_...png                       11 KB
+-```
+-
+-This was cleaned once and returned with this push. Anyone can fetch your audit notes and plans
+-from the live app. Move them to `docs/` and delete the folder.
+-
+-### 2.5 The firefly change is scope creep in the same commit
+-
+-`StorybookBackdrop.tsx` + ~150 lines of `index.css` replaced the sparkles with a firefly system
+-(9 fireflies, drift + glow animations). It is not mentioned in the commit title ("add Act 1 quest
+-and update CI pipeline"). Good: reduced-motion covers the new classes
+-(`.storybook-firefly-drift`, `.storybook-firefly-glow` are in the `prefers-reduced-motion` block).
+-Bad: a decoration rewrite riding in a fix commit is harder to review and to bisect.
+-
+-### 2.6 The new CI `build` step is unverified here
+-
+-This sandbox cannot run `vite build` (1.6 GB memory cap), so I could not confirm that the added
+-`npm run build` step passes on GitHub's runner. If it does not, every push goes red — check the
+-next Actions run before assuming it is green.
+-
+----
+-
+-## 3. Still open from the audit (not code)
+-
+-- Demo video still needs a Google sign-in — make the Drive link link-accessible or move it to YouTube.
+-- No public app URL in the README.
+-- The live 105B eval has not been run (`SARVAM_API_KEY=… npm run eval:ai -- --write-doc`), so the
+-  20/20 is still the offline guardrail set only.
+-- Paediatric / dental review of the milestone text.
+-- `useJayaVoiceEngine.ts` (~3,300 lines) and the large `server.ts` — untouched, as agreed.
+-
+----
+-
+-## 4. Apply the follow-up
+-
+-```bash
+-git apply fix-quest-selection.patch
+-npm run typecheck && npm test     # 26 agent + 78 logic + 54 server + theme contrast
+-```
+-
+-Patch touches: `src/lib/guardrails.ts` (containment-first selection), `scripts/logic-tests.ts`
+-(the age-band check), `README.md` (test count 77 → 78).
+diff --git a/src/components/FamilyCircleScreen.tsx b/src/components/FamilyCircleScreen.tsx
+index 90d43db..defaa5f 100644
+--- a/src/components/FamilyCircleScreen.tsx
++++ b/src/components/FamilyCircleScreen.tsx
+@@ -744,7 +744,7 @@ export const FamilyCircleScreen: React.FC = () => {
+           <div className="mb-4 rounded-3xl border border-meadow-green/35 bg-cream-card/95 p-4 shadow-xs backdrop-blur-sm flex items-center justify-between gap-3 flex-wrap">
+             <div className="min-w-0 flex-1">
+               <p className="font-friendly text-sm font-bold text-ink-black">
+-                See a full week in Family Circle
++                See a full week in the Family tab
+               </p>
+               <p className="font-friendly text-xs text-on-surface-variant mt-0.5">
+                 Loads multilingual voices, a woven page, Then &amp; Now, and Sunday’s letter locally.
+diff --git a/src/context/LogContext.tsx b/src/context/LogContext.tsx
+index c73d02c..c898887 100644
+--- a/src/context/LogContext.tsx
++++ b/src/context/LogContext.tsx
+@@ -548,10 +548,12 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children
+ 
+   const hasSampleData = useMemo(
+     () =>
+-      sampleRevision >= 0 &&
+-      (entries.some((e) => Boolean(e.isSample)) ||
+-        Object.values(progressMap).some((p) => Boolean(p.isSample)) ||
+-        hasSampleFamilyData()),
++      entries.some((e) => Boolean(e.isSample)) ||
++      Object.values(progressMap).some((p) => Boolean(p.isSample)) ||
++      hasSampleFamilyData(),
++    // sampleRevision is a cache-buster: the Family Circle lists live in localStorage,
++    // not React state, so this memo must re-run when sample data is seeded or cleared.
++    // eslint-disable-next-line react-hooks/exhaustive-deps
+     [entries, progressMap, sampleRevision],
+   );
+ 
+diff --git a/src/lib/sarvam.ts b/src/lib/sarvam.ts
+index 64dfc3f..4a5a89e 100644
+--- a/src/lib/sarvam.ts
++++ b/src/lib/sarvam.ts
+@@ -47,28 +47,53 @@ function blobToBase64(blob: Blob): Promise<string> {
+   });
+ }
+ 
+-export async function checkSarvamStatus(): Promise<boolean> {
+-  try {
+-    const res = await fetch('/api/sarvam/status', { method: 'GET' });
+-    if (!res.ok) return false;
+-    const data = (await res.json()) as { configured?: boolean };
+-    return Boolean(data.configured);
+-  } catch {
+-    return false;
++export interface SarvamStatus {
++  configured: boolean;
++  jayaPhoneNumber: string | null;
++  coworkConfigured: boolean;
++  voiceAgentConfigured: boolean;
++}
++
++const EMPTY_STATUS: SarvamStatus = {
++  configured: false,
++  jayaPhoneNumber: null,
++  coworkConfigured: false,
++  voiceAgentConfigured: false,
++};
++
++let statusPromise: Promise<SarvamStatus> | null = null;
++
++/**
++ * One request for the whole /api/sarvam/status payload. Every caller in the page
++ * shares it, so boot makes one call instead of four.
++ */
++export function fetchSarvamStatus(): Promise<SarvamStatus> {
++  if (!statusPromise) {
++    statusPromise = fetch('/api/sarvam/status', { method: 'GET' })
++      .then(async (res) => {
++        if (!res.ok) return EMPTY_STATUS;
++        const data = (await res.json()) as Partial<SarvamStatus>;
++        return {
++          configured: Boolean(data.configured),
++          jayaPhoneNumber:
++            typeof data.jayaPhoneNumber === 'string' && data.jayaPhoneNumber.trim()
++              ? data.jayaPhoneNumber.trim()
++              : null,
++          coworkConfigured: Boolean(data.coworkConfigured),
++          voiceAgentConfigured: Boolean(data.voiceAgentConfigured),
++        };
++      })
++      .catch(() => EMPTY_STATUS);
+   }
++  return statusPromise;
++}
++
++export async function checkSarvamStatus(): Promise<boolean> {
++  return (await fetchSarvamStatus()).configured;
+ }
+ 
+ export async function getJayaPhoneNumber(): Promise<string | null> {
+-  try {
+-    const res = await fetch('/api/sarvam/status', { method: 'GET' });
+-    if (!res.ok) return null;
+-    const data = (await res.json()) as { jayaPhoneNumber?: string | null };
+-    return typeof data.jayaPhoneNumber === 'string' && data.jayaPhoneNumber.trim()
+-      ? data.jayaPhoneNumber.trim()
+-      : null;
+-  } catch {
+-    return null;
+-  }
++  return (await fetchSarvamStatus()).jayaPhoneNumber;
+ }
+ 
+ export interface TranscribeOptions {
+@@ -1280,26 +1305,12 @@ export async function createCoworkScheduleWithSarvam(
+ 
+ /** True when the server has a Cowork letter agent (COWORK_AGENT_ID). */
+ export async function checkCoworkStatus(): Promise<boolean> {
+-  try {
+-    const res = await fetch('/api/sarvam/status', { method: 'GET' });
+-    if (!res.ok) return false;
+-    const data = (await res.json()) as { coworkConfigured?: boolean };
+-    return Boolean(data.coworkConfigured);
+-  } catch {
+-    return false;
+-  }
++  return (await fetchSarvamStatus()).coworkConfigured;
+ }
+ 
+ /** True when the server has Voice Agents configured for outbound elder calls. */
+ export async function checkVoiceAgentStatus(): Promise<boolean> {
+-  try {
+-    const res = await fetch('/api/sarvam/status', { method: 'GET' });
+-    if (!res.ok) return false;
+-    const data = (await res.json()) as { voiceAgentConfigured?: boolean };
+-    return Boolean(data.voiceAgentConfigured);
+-  } catch {
+-    return false;
+-  }
++  return (await fetchSarvamStatus()).voiceAgentConfigured;
+ }
+ 
+ export interface VoiceCallRequest {

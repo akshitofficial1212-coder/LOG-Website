@@ -94,6 +94,7 @@ No key yet? The app still runs on the browser's speech APIs and local text parsi
 - iOS Safari asks for the microphone each session.
 - A hosted server is required in production: the key lives there, never in the client.
 - The age windows follow CDC's developmental milestones (cdc.gov/act-early/milestones) plus AAP/ADA guidance. CDC says its checklists are not a substitute for a validated developmental screen — LOG is a journal, not a screening tool. If something worries you, ask your paediatrician.
+- The 4 moderate npm advisories are in the dev-only coverage tool (`c8` → `test-exclude` → `glob` → `minimatch`).
 
 ## Family Circle — the two features that bring the whole family in
 

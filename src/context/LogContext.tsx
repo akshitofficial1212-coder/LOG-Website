@@ -548,10 +548,12 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const hasSampleData = useMemo(
     () =>
-      sampleRevision >= 0 &&
-      (entries.some((e) => Boolean(e.isSample)) ||
-        Object.values(progressMap).some((p) => Boolean(p.isSample)) ||
-        hasSampleFamilyData()),
+      entries.some((e) => Boolean(e.isSample)) ||
+      Object.values(progressMap).some((p) => Boolean(p.isSample)) ||
+      hasSampleFamilyData(),
+    // sampleRevision is a cache-buster: the Family Circle lists live in localStorage,
+    // not React state, so this memo must re-run when sample data is seeded or cleared.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [entries, progressMap, sampleRevision],
   );
 

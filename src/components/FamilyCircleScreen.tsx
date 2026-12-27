@@ -744,7 +744,7 @@ export const FamilyCircleScreen: React.FC = () => {
           <div className="mb-4 rounded-3xl border border-meadow-green/35 bg-cream-card/95 p-4 shadow-xs backdrop-blur-sm flex items-center justify-between gap-3 flex-wrap">
             <div className="min-w-0 flex-1">
               <p className="font-friendly text-sm font-bold text-ink-black">
-                See a full week in Family Circle
+                See a full week in the Family tab
               </p>
               <p className="font-friendly text-xs text-on-surface-variant mt-0.5">
                 Loads multilingual voices, a woven page, Then &amp; Now, and Sunday’s letter locally.
