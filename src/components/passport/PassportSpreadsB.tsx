@@ -122,12 +122,13 @@ const PocketRadioPlayer: React.FC<{
   const pct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
+    // The stage ignores clicks inside [data-no-swipe], so no stopPropagation here.
     <div
       data-no-swipe="true"
-      onClick={(e) => e.stopPropagation()}
       className="rounded-xl bg-[#272622] border border-[#77f0b6]/30 p-3.5 text-[#f6f2ea] shadow-md"
     >
       {audioUrl && (
+        // eslint-disable-next-line jsx-a11y/media-has-caption -- user-recorded voice note; the transcript is shown on the page
         <audio
           ref={audioRef}
           src={audioUrl}

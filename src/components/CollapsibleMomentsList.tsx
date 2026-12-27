@@ -102,6 +102,7 @@ const MomentAudioPlayer: React.FC<{ blob: Blob }> = ({ blob }) => {
           {dubError}
         </p>
       )}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- user-recorded voice note; the transcript is shown in this row */}
       <audio
         src={url}
         controls
@@ -129,6 +130,7 @@ const MomentMediaThumb: React.FC<{ blob: Blob; kind: MediaKind }> = ({ blob, kin
 
   if (kind === 'video') {
     return (
+      // eslint-disable-next-line jsx-a11y/media-has-caption -- user-recorded video; a captions track does not exist for it
       <video
         src={url}
         controls

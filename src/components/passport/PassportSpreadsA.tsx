@@ -101,22 +101,25 @@ export const CoverFrontFace: React.FC<
   const isStarry = theme === 'starry';
   const coverFrameColor = isStarry ? 'border-[#1E1B4B]' : 'border-[#1B6B42]';
 
+  // Only an interactive cover gets the button role, tab stop and keyboard handler.
+  const openProps = onOpen
+    ? {
+        onClick: onOpen,
+        role: 'button' as const,
+        tabIndex: 0,
+        onKeyDown: (e: React.KeyboardEvent) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onOpen();
+          }
+        },
+        'aria-label': `Open ${stats.childName}'s Baby Passport`,
+      }
+    : {};
+
   return (
     <div
-      onClick={onOpen}
-      role={onOpen ? 'button' : undefined}
-      tabIndex={onOpen ? 0 : undefined}
-      onKeyDown={
-        onOpen
-          ? (e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onOpen();
-              }
-            }
-          : undefined
-      }
-      aria-label={onOpen ? `Open ${stats.childName}'s Baby Passport` : undefined}
+      {...openProps}
       className={`relative w-full h-full bp-leather-front ${
         isStarry ? 'bp-starry' : ''
       } rounded-r-[16px] rounded-l-[4px] overflow-hidden ${

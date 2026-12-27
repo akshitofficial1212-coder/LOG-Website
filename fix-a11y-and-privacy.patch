@@ -1,0 +1,297 @@
+diff --git a/src/components/CaptureScreen.tsx b/src/components/CaptureScreen.tsx
+index 92e9a47..9ebd6be 100644
+--- a/src/components/CaptureScreen.tsx
++++ b/src/components/CaptureScreen.tsx
+@@ -67,6 +67,7 @@ function VoiceClipPreview({ blob }: { blob: Blob }) {
+         <Volume2 className="w-3.5 h-3.5" />
+         <span>Saved voice memory clip</span>
+       </div>
++      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- user-recorded voice note; its transcript is shown as text beside the player */}
+       {url && <audio src={url} controls className="w-full h-8" />}
+     </div>
+   );
+diff --git a/src/components/CollapsibleMomentsList.tsx b/src/components/CollapsibleMomentsList.tsx
+index 58448f6..fbda8a3 100644
+--- a/src/components/CollapsibleMomentsList.tsx
++++ b/src/components/CollapsibleMomentsList.tsx
+@@ -102,6 +102,7 @@ const MomentAudioPlayer: React.FC<{ blob: Blob }> = ({ blob }) => {
+           {dubError}
+         </p>
+       )}
++      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- user-recorded voice note; the transcript is shown in this row */}
+       <audio
+         src={url}
+         controls
+@@ -129,6 +130,7 @@ const MomentMediaThumb: React.FC<{ blob: Blob; kind: MediaKind }> = ({ blob, kin
+ 
+   if (kind === 'video') {
+     return (
++      // eslint-disable-next-line jsx-a11y/media-has-caption -- user-recorded video; a captions track does not exist for it
+       <video
+         src={url}
+         controls
+diff --git a/src/components/DataRightsPanel.tsx b/src/components/DataRightsPanel.tsx
+index 9e5f9e8..53a1fb3 100644
+--- a/src/components/DataRightsPanel.tsx
++++ b/src/components/DataRightsPanel.tsx
+@@ -57,12 +57,16 @@ export const DataRightsPanel: React.FC<DataRightsPanelProps> = ({ open, onClose
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="data-rights-title"
+-      onClick={onClose}
+     >
++      <button
++        type="button"
++        aria-label="Close your data panel"
++        onClick={onClose}
++        className="absolute inset-0 w-full h-full cursor-default bg-transparent"
++      />
+       <div
+         ref={dialogRef}
+-        className="w-full max-w-lg rounded-t-[28px] sm:rounded-2xl bg-cream-card border border-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[88dvh] animate-sheet-enter sm:animate-pop-in focus:outline-none"
+-        onClick={(e) => e.stopPropagation()}
++        className="relative w-full max-w-lg rounded-t-[28px] sm:rounded-2xl bg-cream-card border border-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[88dvh] animate-sheet-enter sm:animate-pop-in focus:outline-none"
+       >
+         <div className="px-6 py-4 border-b border-outline-variant flex items-center justify-between gap-3 shrink-0">
+           <div className="flex items-center gap-2.5">
+@@ -95,8 +99,9 @@ export const DataRightsPanel: React.FC<DataRightsPanelProps> = ({ open, onClose
+               </li>
+               <li>
+                 <strong className="text-ink-black">Sent to Sarvam AI when you ask Jaya:</strong>{' '}
+-                command audio, your text/active draft, and Jaya’s reply audio — routed through the
+-                server proxy with no API key in the browser.
++                command audio, your text, the open draft, and a small context block — parent name,
++                child’s first name and age, and a short summary of recent memories — plus Jaya’s
++                reply audio. Routed through the server proxy; no API key in the browser.
+               </li>
+               <li>
+                 <strong className="text-ink-black">Sunday letter &amp; Cowork:</strong> only receives
+@@ -110,7 +115,7 @@ export const DataRightsPanel: React.FC<DataRightsPanelProps> = ({ open, onClose
+             <h3 className="font-friendly text-base font-bold text-ink-black">Export a copy</h3>
+             <p className="text-xs text-on-surface-variant">
+               Download your child’s profile, milestone progress, and journal entries as a portable
+-              JSON file.
++              JSON file. Text and dates only — photos and voice clips stay in this browser.
+             </p>
+             <button
+               type="button"
+diff --git a/src/components/PassportScreen.tsx b/src/components/PassportScreen.tsx
+index a1d138b..ace5379 100644
+--- a/src/components/PassportScreen.tsx
++++ b/src/components/PassportScreen.tsx
+@@ -467,6 +467,35 @@ export const PassportScreen: React.FC = () => {
+     else goNext();
+   };
+ 
++  // The book stage is a pointer surface (click left/right half, double-click to
++  // zoom, arrow keys to turn a page). The listeners are attached to the element
++  // itself so the stage keeps its own keyboard handling without wrapping the
++  // page in a button.
++  const stageRef = useRef<HTMLDivElement | null>(null);
++  const stageHandlersRef = useRef({ handleStageClick, handleStageDoubleClick, goPrev, goNext });
++  stageHandlersRef.current = { handleStageClick, handleStageDoubleClick, goPrev, goNext };
++  useEffect(() => {
++    const el = stageRef.current;
++    if (!el) return;
++    el.tabIndex = 0; // focusable so the arrow keys reach the stage
++    const onClick = (e: MouseEvent) =>
++      stageHandlersRef.current.handleStageClick(e as unknown as React.MouseEvent<HTMLDivElement>);
++    const onDblClick = (e: MouseEvent) =>
++      stageHandlersRef.current.handleStageDoubleClick(e as unknown as React.MouseEvent<HTMLDivElement>);
++    const onKeyDown = (e: KeyboardEvent) => {
++      if (e.key === 'ArrowLeft') stageHandlersRef.current.goPrev();
++      if (e.key === 'ArrowRight') stageHandlersRef.current.goNext();
++    };
++    el.addEventListener('click', onClick);
++    el.addEventListener('dblclick', onDblClick);
++    el.addEventListener('keydown', onKeyDown);
++    return () => {
++      el.removeEventListener('click', onClick);
++      el.removeEventListener('dblclick', onDblClick);
++      el.removeEventListener('keydown', onKeyDown);
++    };
++  }, []);
++
+   // Horizontal book centering shift depending on closed / open / unfolded / back-cover states
+   const bookShiftX = useMemo(() => {
+     if (spreadIndex === 0) return -PAGE_W / 2; // center the closed front cover
+@@ -630,9 +659,10 @@ export const PassportScreen: React.FC = () => {
+ 
+         {/* Main Centered 3D Passport Stage */}
+         <div
++          ref={stageRef}
+           className="relative z-10 w-full h-full flex items-center justify-center"
+-          onClick={handleStageClick}
+-          onDoubleClick={handleStageDoubleClick}
++          role="application"
++          aria-label="Passport pages — use the Left and Right arrow keys to turn a page"
+         >
+           <div
+             className={`bp-book-scene relative flex items-center justify-center ${
+diff --git a/src/components/PrivacyTermsModal.tsx b/src/components/PrivacyTermsModal.tsx
+index c059613..b859b0f 100644
+--- a/src/components/PrivacyTermsModal.tsx
++++ b/src/components/PrivacyTermsModal.tsx
+@@ -39,12 +39,16 @@ export const PrivacyTermsModal: React.FC<PrivacyTermsModalProps> = ({
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="privacy-modal-title"
+-      onClick={onClose}
+     >
++      <button
++        type="button"
++        aria-label="Close privacy and terms"
++        onClick={onClose}
++        className="absolute inset-0 w-full h-full cursor-default bg-transparent"
++      />
+       <div
+         ref={dialogRef}
+-        className="w-full max-w-lg rounded-t-[28px] sm:rounded-2xl bg-cream-card border border-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[88dvh] animate-sheet-enter sm:animate-pop-in focus:outline-none"
+-        onClick={(e) => e.stopPropagation()}
++        className="relative w-full max-w-lg rounded-t-[28px] sm:rounded-2xl bg-cream-card border border-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[88dvh] animate-sheet-enter sm:animate-pop-in focus:outline-none"
+       >
+         <div className="px-6 py-4 border-b border-outline-variant flex items-center justify-between gap-3 shrink-0">
+           <div className="flex items-center gap-2.5">
+diff --git a/src/components/StorybookBackdrop.tsx b/src/components/StorybookBackdrop.tsx
+index ce1d72c..ada1a95 100644
+--- a/src/components/StorybookBackdrop.tsx
++++ b/src/components/StorybookBackdrop.tsx
+@@ -1,4 +1,4 @@
+-import React, { useEffect, useRef } from 'react';
++import React, { useCallback, useEffect, useRef } from 'react';
+ import { APP_IMAGES } from '../lib/images';
+ import type { AppScreen } from '../types/log';
+ 
+@@ -94,7 +94,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
+   const isDark = theme === 'dark' || theme === 'starry';
+   const showButterflies = isOutdoor && (!isDark || activeKey === 'quests');
+ 
+-  const emitSparklesAt = (x: number, y: number, count = 8) => {
++  const emitSparklesAt = useCallback((x: number, y: number, count = 8) => {
+     const container = burstContainerRef.current;
+     if (!container) return;
+     const colors =
+@@ -117,7 +117,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
+       container.appendChild(dot);
+       window.setTimeout(() => dot.remove(), 750);
+     }
+-  };
++  }, [theme]);
+ 
+   // Unified GPU-composited cursor + phone/tablet gyroscope parallax (no React re-renders)
+   useEffect(() => {
+@@ -293,7 +293,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
+ 
+     window.addEventListener('pointerdown', spawnBurst, { passive: true });
+     return () => window.removeEventListener('pointerdown', spawnBurst);
+-  }, [theme]);
++  }, [theme, emitSparklesAt]);
+ 
+   // Random, unpredictable butterfly flights to the active milestone medallion & back home
+   useEffect(() => {
+@@ -305,6 +305,9 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
+ 
+     let cancelled = false;
+     let scheduleTimer: number | undefined;
++    // Captured once so the cleanup below tears down exactly what this run started.
++    const flights = activeFlightsRef.current;
++    const butterflies = butterflyRefs.current;
+ 
+     const sendButterflyHome = (idx: number, fromTap = false) => {
+       const bfEl = butterflyRefs.current[idx];
+@@ -490,16 +493,16 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
+     return () => {
+       cancelled = true;
+       if (scheduleTimer) window.clearTimeout(scheduleTimer);
+-      for (const [idx, entry] of activeFlightsRef.current.entries()) {
++      for (const [idx, entry] of flights.entries()) {
+         if (entry.timer) window.clearTimeout(entry.timer);
+         entry.anim.cancel();
+-        const el = butterflyRefs.current[idx];
++        const el = butterflies[idx];
+         const inner = el?.firstElementChild as HTMLElement | null;
+         if (inner) inner.style.animationPlayState = 'running';
+       }
+-      activeFlightsRef.current.clear();
++      flights.clear();
+     };
+-  }, [activeKey, showButterflies, theme]);
++  }, [activeKey, showButterflies, theme, emitSparklesAt]);
+ 
+   const handleButterflyTap = (idx: number, e: React.MouseEvent<HTMLButtonElement>) => {
+     e.stopPropagation();
+diff --git a/src/components/passport/PassportCardModal.tsx b/src/components/passport/PassportCardModal.tsx
+index 3b97074..82c9ce2 100644
+--- a/src/components/passport/PassportCardModal.tsx
++++ b/src/components/passport/PassportCardModal.tsx
+@@ -56,6 +56,7 @@ export const PassportCardModal: React.FC<PassportCardModalProps> = ({
+ 
+           {selectedCard.mediaBlob && cardMediaUrl ? (
+             selectedCard.mediaKind === 'video' ? (
++              // eslint-disable-next-line jsx-a11y/media-has-caption -- user-recorded video; a captions track does not exist for it
+               <video
+                 src={cardMediaUrl}
+                 controls
+diff --git a/src/components/passport/PassportSpreadsA.tsx b/src/components/passport/PassportSpreadsA.tsx
+index 6086b33..6977c3a 100644
+--- a/src/components/passport/PassportSpreadsA.tsx
++++ b/src/components/passport/PassportSpreadsA.tsx
+@@ -101,22 +101,25 @@ export const CoverFrontFace: React.FC<
+   const isStarry = theme === 'starry';
+   const coverFrameColor = isStarry ? 'border-[#1E1B4B]' : 'border-[#1B6B42]';
+ 
++  // Only an interactive cover gets the button role, tab stop and keyboard handler.
++  const openProps = onOpen
++    ? {
++        onClick: onOpen,
++        role: 'button' as const,
++        tabIndex: 0,
++        onKeyDown: (e: React.KeyboardEvent) => {
++          if (e.key === 'Enter' || e.key === ' ') {
++            e.preventDefault();
++            onOpen();
++          }
++        },
++        'aria-label': `Open ${stats.childName}'s Baby Passport`,
++      }
++    : {};
++
+   return (
+     <div
+-      onClick={onOpen}
+-      role={onOpen ? 'button' : undefined}
+-      tabIndex={onOpen ? 0 : undefined}
+-      onKeyDown={
+-        onOpen
+-          ? (e) => {
+-              if (e.key === 'Enter' || e.key === ' ') {
+-                e.preventDefault();
+-                onOpen();
+-              }
+-            }
+-          : undefined
+-      }
+-      aria-label={onOpen ? `Open ${stats.childName}'s Baby Passport` : undefined}
++      {...openProps}
+       className={`relative w-full h-full bp-leather-front ${
+         isStarry ? 'bp-starry' : ''
+       } rounded-r-[16px] rounded-l-[4px] overflow-hidden ${
+diff --git a/src/components/passport/PassportSpreadsB.tsx b/src/components/passport/PassportSpreadsB.tsx
+index f9101c2..077bb64 100644
+--- a/src/components/passport/PassportSpreadsB.tsx
++++ b/src/components/passport/PassportSpreadsB.tsx
+@@ -122,12 +122,13 @@ const PocketRadioPlayer: React.FC<{
+   const pct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+ 
+   return (
++    // The stage ignores clicks inside [data-no-swipe], so no stopPropagation here.
+     <div
+       data-no-swipe="true"
+-      onClick={(e) => e.stopPropagation()}
+       className="rounded-xl bg-[#272622] border border-[#77f0b6]/30 p-3.5 text-[#f6f2ea] shadow-md"
+     >
+       {audioUrl && (
++        // eslint-disable-next-line jsx-a11y/media-has-caption -- user-recorded voice note; the transcript is shown on the page
+         <audio
+           ref={audioRef}
+           src={audioUrl}

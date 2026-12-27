@@ -54,7 +54,7 @@ Cowork never reads `IndexedDB` on its own — the parent exports a JSON summary 
 
 Notes, photos (up to three per memory), voice clips and chats live in `IndexedDB` and `localStorage` on your device. No account, no feed, no cloud copy of the journal.
 
-What is sent to Sarvam to get an answer: the audio of a voice note (to transcribe it), the text you said, and a small context block — the parent's name, the child's first name and age, the open draft, and a short summary of recent memories — so Jaya can answer sensibly. Jaya's reply comes back as text and, when spoken, as audio.
+What is sent to Sarvam to get an answer: the audio of a voice note (to transcribe it), the text you said, and a small context block — the parent's name, the child's first name and age, the open draft, and the saved entry count — so Jaya can answer sensibly. Past memories are not sent automatically on every turn (the client no longer sends a summary, and the server only forwards one on a recall turn). Jaya's reply comes back as text and, when spoken, as audio.
 
 What the server keeps: nothing. Its log line has the request id, route, status and duration — never the text or the audio. Your key stays on the server; what Sarvam retains is governed by Sarvam's API terms. **Your data** on the Profile screen shows the same list, with export and delete.
 

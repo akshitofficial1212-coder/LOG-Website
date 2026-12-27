@@ -467,6 +467,27 @@ export const PassportScreen: React.FC = () => {
     else goNext();
   };
 
+  // The book stage is a pointer surface (click left/right half, double-click to
+  // zoom). Arrow-key navigation stays in the single window keydown handler above
+  // so pressing Left/Right never double-turns two spreads at once.
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const stageHandlersRef = useRef({ handleStageClick, handleStageDoubleClick });
+  stageHandlersRef.current = { handleStageClick, handleStageDoubleClick };
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const onClick = (e: MouseEvent) =>
+      stageHandlersRef.current.handleStageClick(e as unknown as React.MouseEvent<HTMLDivElement>);
+    const onDblClick = (e: MouseEvent) =>
+      stageHandlersRef.current.handleStageDoubleClick(e as unknown as React.MouseEvent<HTMLDivElement>);
+    el.addEventListener('click', onClick);
+    el.addEventListener('dblclick', onDblClick);
+    return () => {
+      el.removeEventListener('click', onClick);
+      el.removeEventListener('dblclick', onDblClick);
+    };
+  }, []);
+
   // Horizontal book centering shift depending on closed / open / unfolded / back-cover states
   const bookShiftX = useMemo(() => {
     if (spreadIndex === 0) return -PAGE_W / 2; // center the closed front cover
@@ -630,9 +651,10 @@ export const PassportScreen: React.FC = () => {
 
         {/* Main Centered 3D Passport Stage */}
         <div
+          ref={stageRef}
           className="relative z-10 w-full h-full flex items-center justify-center"
-          onClick={handleStageClick}
-          onDoubleClick={handleStageDoubleClick}
+          role="region"
+          aria-label="Passport pages — use the Left and Right arrow keys to turn a page"
         >
           <div
             className={`bp-book-scene relative flex items-center justify-center ${

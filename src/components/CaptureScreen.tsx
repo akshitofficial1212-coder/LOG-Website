@@ -67,6 +67,7 @@ function VoiceClipPreview({ blob }: { blob: Blob }) {
         <Volume2 className="w-3.5 h-3.5" />
         <span>Saved voice memory clip</span>
       </div>
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- user-recorded voice note; its transcript is shown as text beside the player */}
       {url && <audio src={url} controls className="w-full h-8" />}
     </div>
   );

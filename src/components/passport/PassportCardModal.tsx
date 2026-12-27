@@ -56,6 +56,7 @@ export const PassportCardModal: React.FC<PassportCardModalProps> = ({
 
           {selectedCard.mediaBlob && cardMediaUrl ? (
             selectedCard.mediaKind === 'video' ? (
+              // eslint-disable-next-line jsx-a11y/media-has-caption -- user-recorded video; a captions track does not exist for it
               <video
                 src={cardMediaUrl}
                 controls

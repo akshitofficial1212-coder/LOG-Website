@@ -39,12 +39,17 @@ export const PrivacyTermsModal: React.FC<PrivacyTermsModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="privacy-modal-title"
-      onClick={onClose}
     >
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={onClose}
+        className="absolute inset-0 w-full h-full cursor-default bg-transparent border-0"
+      />
       <div
         ref={dialogRef}
-        className="w-full max-w-lg rounded-t-[28px] sm:rounded-2xl bg-cream-card border border-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[88dvh] animate-sheet-enter sm:animate-pop-in focus:outline-none"
-        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-lg rounded-t-[28px] sm:rounded-2xl bg-cream-card border border-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[88dvh] animate-sheet-enter sm:animate-pop-in focus:outline-none"
       >
         <div className="px-6 py-4 border-b border-outline-variant flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -93,7 +98,10 @@ export const PrivacyTermsModal: React.FC<PrivacyTermsModalProps> = ({
             </p>
             <ul className="list-disc pl-5 flex flex-col gap-1">
               <li>Audio from your command (for speech-to-text transcription).</li>
-              <li>The transcribed text, your active unsaved draft, and brief turn state.</li>
+              <li>
+                The transcribed text, your active unsaved draft, parent name, child’s first name and
+                age, saved entry count, and brief turn state.
+              </li>
               <li>Photo filenames or folder names when you ask Jaya to look up a photo by name.</li>
               <li>Text that needs translation when you switch between supported Indian languages.</li>
               <li>Jaya’s short reply text (to generate spoken audio).</li>

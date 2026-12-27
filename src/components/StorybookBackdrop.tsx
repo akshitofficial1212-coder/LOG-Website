@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { APP_IMAGES } from '../lib/images';
 import type { AppScreen } from '../types/log';
 
@@ -94,7 +94,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
   const isDark = theme === 'dark' || theme === 'starry';
   const showButterflies = isOutdoor && (!isDark || activeKey === 'quests');
 
-  const emitSparklesAt = (x: number, y: number, count = 8) => {
+  const emitSparklesAt = useCallback((x: number, y: number, count = 8) => {
     const container = burstContainerRef.current;
     if (!container) return;
     const colors =
@@ -117,7 +117,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
       container.appendChild(dot);
       window.setTimeout(() => dot.remove(), 750);
     }
-  };
+  }, [theme]);
 
   // Unified GPU-composited cursor + phone/tablet gyroscope parallax (no React re-renders)
   useEffect(() => {
@@ -293,7 +293,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
 
     window.addEventListener('pointerdown', spawnBurst, { passive: true });
     return () => window.removeEventListener('pointerdown', spawnBurst);
-  }, [theme]);
+  }, [theme, emitSparklesAt]);
 
   // Random, unpredictable butterfly flights to the active milestone medallion & back home
   useEffect(() => {
@@ -305,6 +305,9 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
 
     let cancelled = false;
     let scheduleTimer: number | undefined;
+    // Captured once so the cleanup below tears down exactly what this run started.
+    const flights = activeFlightsRef.current;
+    const butterflies = butterflyRefs.current;
 
     const sendButterflyHome = (idx: number, fromTap = false) => {
       const bfEl = butterflyRefs.current[idx];
@@ -490,16 +493,16 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
     return () => {
       cancelled = true;
       if (scheduleTimer) window.clearTimeout(scheduleTimer);
-      for (const [idx, entry] of activeFlightsRef.current.entries()) {
+      for (const [idx, entry] of flights.entries()) {
         if (entry.timer) window.clearTimeout(entry.timer);
         entry.anim.cancel();
-        const el = butterflyRefs.current[idx];
+        const el = butterflies[idx];
         const inner = el?.firstElementChild as HTMLElement | null;
         if (inner) inner.style.animationPlayState = 'running';
       }
-      activeFlightsRef.current.clear();
+      flights.clear();
     };
-  }, [activeKey, showButterflies, theme]);
+  }, [activeKey, showButterflies, theme, emitSparklesAt]);
 
   const handleButterflyTap = (idx: number, e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();

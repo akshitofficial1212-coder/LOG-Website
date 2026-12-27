@@ -57,12 +57,17 @@ export const DataRightsPanel: React.FC<DataRightsPanelProps> = ({ open, onClose 
       role="dialog"
       aria-modal="true"
       aria-labelledby="data-rights-title"
-      onClick={onClose}
     >
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={onClose}
+        className="absolute inset-0 w-full h-full cursor-default bg-transparent border-0"
+      />
       <div
         ref={dialogRef}
-        className="w-full max-w-lg rounded-t-[28px] sm:rounded-2xl bg-cream-card border border-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[88dvh] animate-sheet-enter sm:animate-pop-in focus:outline-none"
-        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-lg rounded-t-[28px] sm:rounded-2xl bg-cream-card border border-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[88dvh] animate-sheet-enter sm:animate-pop-in focus:outline-none"
       >
         <div className="px-6 py-4 border-b border-outline-variant flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -95,8 +100,11 @@ export const DataRightsPanel: React.FC<DataRightsPanelProps> = ({ open, onClose 
               </li>
               <li>
                 <strong className="text-ink-black">Sent to Sarvam AI when you ask Jaya:</strong>{' '}
-                command audio, your text/active draft, and Jaya’s reply audio — routed through the
-                server proxy with no API key in the browser.
+                command audio, your text, the open draft, and a small context block — parent name,
+                child’s first name and age, and saved entry count — plus Jaya’s reply audio. Past
+                memories are not sent automatically on every turn; the server only forwards a
+                summary when a turn asks about the past. Routed through the server proxy; no API key
+                in the browser.
               </li>
               <li>
                 <strong className="text-ink-black">Sunday letter &amp; Cowork:</strong> only receives
@@ -110,7 +118,7 @@ export const DataRightsPanel: React.FC<DataRightsPanelProps> = ({ open, onClose 
             <h3 className="font-friendly text-base font-bold text-ink-black">Export a copy</h3>
             <p className="text-xs text-on-surface-variant">
               Download your child’s profile, milestone progress, and journal entries as a portable
-              JSON file.
+              JSON file. Text and dates only — photos and voice clips stay in this browser.
             </p>
             <button
               type="button"
