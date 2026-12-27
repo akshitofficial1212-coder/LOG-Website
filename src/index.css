@@ -408,21 +408,155 @@
   animation: wingFlap 0.36s ease-in-out infinite;
 }
 
-@keyframes sparkleTwinkle {
-  0%, 100% {
-    opacity: 0.15;
-    transform: scale(0.7) translateY(0px);
+@keyframes fireflyDrift {
+  0% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  12.5% {
+    transform: translate3d(calc(var(--ff-dx, 14px) * 0.72), calc(var(--ff-dy, 9px) * -0.92), 0);
+  }
+  25% {
+    transform: translate3d(var(--ff-dx, 14px), 0px, 0);
+  }
+  37.5% {
+    transform: translate3d(calc(var(--ff-dx, 14px) * 0.68), calc(var(--ff-dy, 9px) * 0.94), 0);
   }
   50% {
-    opacity: 0.92;
-    transform: scale(1.2) translateY(-10px);
+    transform: translate3d(0px, 0px, 0);
+  }
+  62.5% {
+    transform: translate3d(calc(var(--ff-dx, 14px) * -0.7), calc(var(--ff-dy, 9px) * -0.9), 0);
+  }
+  75% {
+    transform: translate3d(calc(var(--ff-dx, 14px) * -1), 0px, 0);
+  }
+  87.5% {
+    transform: translate3d(calc(var(--ff-dx, 14px) * -0.66), calc(var(--ff-dy, 9px) * 0.92), 0);
+  }
+  100% {
+    transform: translate3d(0px, 0px, 0);
   }
 }
 
-.storybook-sparkle {
-  animation-name: sparkleTwinkle;
+@keyframes fireflyGlow {
+  0%, 100% {
+    opacity: 0.08;
+    transform: scale(0.76);
+  }
+  18% {
+    opacity: 0.12;
+    transform: scale(0.8);
+  }
+  34% {
+    opacity: 0.96;
+    transform: scale(1.08);
+  }
+  44% {
+    opacity: 0.88;
+    transform: scale(1.03);
+  }
+  60% {
+    opacity: 0.18;
+    transform: scale(0.84);
+  }
+  78% {
+    opacity: 0.06;
+    transform: scale(0.74);
+  }
+}
+
+.storybook-firefly-drift {
+  will-change: transform;
+  animation-name: fireflyDrift;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
+}
+
+.storybook-firefly-glow {
+  position: relative;
+  display: block;
+  transform-origin: center;
+  will-change: transform, opacity;
+  mix-blend-mode: screen;
+  animation-name: fireflyGlow;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.storybook-firefly-halo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(251, 191, 36, 0.34) 0%,
+    rgba(245, 158, 11, 0.16) 36%,
+    rgba(245, 158, 11, 0.05) 64%,
+    transparent 100%
+  );
+}
+
+.storybook-firefly-bloom {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 247, 204, 0.9) 0%,
+    rgba(251, 191, 36, 0.56) 44%,
+    rgba(245, 158, 11, 0) 100%
+  );
+}
+
+.storybook-firefly-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    #fffdf2 0%,
+    #fff7cc 48%,
+    rgba(251, 191, 36, 0.85) 100%
+  );
+  box-shadow: 0 0 2px rgba(255, 247, 204, 0.9);
+}
+
+.storybook-firefly--starry .storybook-firefly-halo {
+  background: radial-gradient(
+    circle,
+    rgba(253, 230, 138, 0.42) 0%,
+    rgba(245, 158, 11, 0.19) 38%,
+    rgba(217, 119, 6, 0.05) 66%,
+    transparent 100%
+  );
+}
+
+.storybook-firefly--starry .storybook-firefly-bloom {
+  background: radial-gradient(
+    circle,
+    rgba(255, 251, 235, 0.96) 0%,
+    rgba(253, 230, 138, 0.64) 42%,
+    rgba(245, 158, 11, 0) 100%
+  );
+}
+
+.storybook-firefly--starry .storybook-firefly-core {
+  background: radial-gradient(
+    circle,
+    #ffffff 0%,
+    #fffbeb 46%,
+    rgba(253, 230, 138, 0.92) 100%
+  );
+  box-shadow: 0 0 2px rgba(255, 251, 235, 0.95);
 }
 
 @keyframes sunbeamPulse {
@@ -467,7 +601,8 @@
   .storybook-cloud,
   .storybook-butterfly,
   .storybook-wing-flap,
-  .storybook-sparkle,
+  .storybook-firefly-drift,
+  .storybook-firefly-glow,
   .storybook-sunbeam,
   .storybook-burst-spark,
   .active-pulse,
@@ -475,6 +610,9 @@
   .medallion-icon-wave,
   .pin-gentle-float {
     animation: none !important;
+  }
+  .storybook-firefly-glow {
+    opacity: 0.52;
   }
   .storybook-parallax-stage {
     transform: none !important;

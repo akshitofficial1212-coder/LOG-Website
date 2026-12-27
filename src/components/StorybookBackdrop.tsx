@@ -43,16 +43,33 @@ const SCENE_IMAGE: Record<
   },
 };
 
-const SPARKLE_SPOTS = [
-  { top: '12%', left: '14%', size: 8, delay: '0s', duration: '4.2s' },
-  { top: '24%', left: '82%', size: 10, delay: '0.8s', duration: '4.8s' },
-  { top: '42%', left: '26%', size: 7, delay: '1.6s', duration: '3.9s' },
-  { top: '58%', left: '88%', size: 9, delay: '0.4s', duration: '5.1s' },
-  { top: '74%', left: '18%', size: 8, delay: '2.1s', duration: '4.5s' },
-  { top: '18%', left: '54%', size: 6, delay: '1.1s', duration: '3.7s' },
-  { top: '66%', left: '62%', size: 8, delay: '2.6s', duration: '4.9s' },
-  { top: '84%', left: '78%', size: 7, delay: '1.4s', duration: '4.1s' },
-  { top: '34%', left: '70%', size: 6, delay: '2.9s', duration: '4.4s' },
+interface FireflySpec {
+  top: string;
+  left: string;
+  core: number;
+  bloom: number;
+  halo: number;
+  driftX: number;
+  driftY: number;
+  driftDuration: string;
+  driftDelay: string;
+  glowDuration: string;
+  glowDelay: string;
+}
+
+const FIREFLIES: FireflySpec[] = [
+  { top: '11%', left: '12%', core: 2, bloom: 5, halo: 11, driftX: 15, driftY: 9, driftDuration: '14.5s', driftDelay: '-2.1s', glowDuration: '4.6s', glowDelay: '-0.8s' },
+  { top: '19%', left: '84%', core: 2, bloom: 5, halo: 12, driftX: -14, driftY: 10, driftDuration: '16.2s', driftDelay: '-6.4s', glowDuration: '5.4s', glowDelay: '-2.7s' },
+  { top: '34%', left: '22%', core: 1.5, bloom: 4, halo: 10, driftX: 11, driftY: -7, driftDuration: '12.8s', driftDelay: '-9.2s', glowDuration: '3.9s', glowDelay: '-1.5s' },
+  { top: '52%', left: '90%', core: 2, bloom: 5, halo: 11, driftX: -16, driftY: 8, driftDuration: '15.4s', driftDelay: '-4.0s', glowDuration: '5.8s', glowDelay: '-3.9s' },
+  { top: '72%', left: '14%', core: 2, bloom: 5, halo: 12, driftX: 13, driftY: -9, driftDuration: '17.1s', driftDelay: '-11.3s', glowDuration: '4.9s', glowDelay: '-0.4s' },
+  { top: '14%', left: '49%', core: 1.5, bloom: 4, halo: 9, driftX: -10, driftY: 6, driftDuration: '11.6s', driftDelay: '-3.5s', glowDuration: '3.7s', glowDelay: '-2.1s' },
+  { top: '65%', left: '66%', core: 2, bloom: 5, halo: 11, driftX: 14, driftY: 8, driftDuration: '15.9s', driftDelay: '-8.7s', glowDuration: '6.2s', glowDelay: '-4.6s' },
+  { top: '83%', left: '79%', core: 1.5, bloom: 4, halo: 10, driftX: -12, driftY: -8, driftDuration: '13.4s', driftDelay: '-1.8s', glowDuration: '4.3s', glowDelay: '-1.2s' },
+  { top: '28%', left: '71%', core: 1.5, bloom: 4, halo: 9, driftX: 9, driftY: 7, driftDuration: '10.9s', driftDelay: '-5.6s', glowDuration: '4.1s', glowDelay: '-3.1s' },
+  { top: '44%', left: '6%', core: 1.5, bloom: 4, halo: 10, driftX: 12, driftY: -6, driftDuration: '14.1s', driftDelay: '-10.4s', glowDuration: '5.1s', glowDelay: '-0.6s' },
+  { top: '86%', left: '34%', core: 2, bloom: 5, halo: 11, driftX: -13, driftY: 9, driftDuration: '16.8s', driftDelay: '-7.1s', glowDuration: '6.6s', glowDelay: '-5.2s' },
+  { top: '23%', left: '35%', core: 1.5, bloom: 4, halo: 10, driftX: -11, driftY: -8, driftDuration: '12.2s', driftDelay: '-0.9s', glowDuration: '4.5s', glowDelay: '-2.9s' },
 ];
 
 const CLOUDS = [
@@ -597,25 +614,52 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
           <div className="storybook-sunbeam absolute -top-20 right-[-10%] w-[55vw] h-[75vh]" />
         )}
 
-        {/* Twinkling golden fireflies / stars across all screens */}
-        <div className="absolute inset-0 overflow-hidden">
-          {SPARKLE_SPOTS.map((sp, idx) => (
-            <span
-              key={idx}
-              className={`storybook-sparkle absolute rounded-full ${
-                isDark ? 'bg-[#FDE68A] shadow-[0_0_12px_rgba(253,230,138,0.85)]' : 'bg-[#FFF7CC] shadow-[0_0_10px_rgba(245,158,11,0.7)]'
-              }`}
-              style={{
-                top: sp.top,
-                left: sp.left,
-                width: `${sp.size}px`,
-                height: `${sp.size}px`,
-                animationDuration: sp.duration,
-                animationDelay: sp.delay,
-              }}
-            />
-          ))}
-        </div>
+        {/* Layered ambient fireflies — Evening (dark) and Night (starry) modes only */}
+        {isDark && (
+          <div
+            className={`absolute inset-0 overflow-hidden ${
+              theme === 'starry' ? 'storybook-firefly--starry' : 'storybook-firefly--evening'
+            }`}
+          >
+            {FIREFLIES.map((ff, idx) => (
+              <span
+                key={idx}
+                className="storybook-firefly-drift absolute"
+                style={{
+                  top: ff.top,
+                  left: ff.left,
+                  animationDuration: ff.driftDuration,
+                  animationDelay: ff.driftDelay,
+                  ['--ff-dx' as string]: `${ff.driftX}px`,
+                  ['--ff-dy' as string]: `${ff.driftY}px`,
+                }}
+              >
+                <span
+                  className="storybook-firefly-glow"
+                  style={{
+                    width: `${ff.halo}px`,
+                    height: `${ff.halo}px`,
+                    animationDuration: ff.glowDuration,
+                    animationDelay: ff.glowDelay,
+                  }}
+                >
+                  <span
+                    className="storybook-firefly-halo"
+                    style={{ width: `${ff.halo}px`, height: `${ff.halo}px` }}
+                  />
+                  <span
+                    className="storybook-firefly-bloom"
+                    style={{ width: `${ff.bloom}px`, height: `${ff.bloom}px` }}
+                  />
+                  <span
+                    className="storybook-firefly-core"
+                    style={{ width: `${ff.core}px`, height: `${ff.core}px` }}
+                  />
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Interactive storybook butterflies floating cleanly above medallions (below nav & modals) */}
