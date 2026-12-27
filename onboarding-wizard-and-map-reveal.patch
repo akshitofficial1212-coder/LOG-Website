@@ -1,0 +1,189 @@
+diff --git a/src/components/QuestMapScreen.tsx b/src/components/QuestMapScreen.tsx
+index a35f490..0844fea 100644
+--- a/src/components/QuestMapScreen.tsx
++++ b/src/components/QuestMapScreen.tsx
+@@ -698,29 +698,43 @@ export const QuestMapScreen: React.FC = () => {
+       return;
+     }
+ 
+-    const vh = window.innerHeight || 800;
+-    const bandTop = vh * 0.08;
+-    const bandBottom = vh * 0.92;
+-    for (const node of nodes) {
+-      const r = node.getBoundingClientRect();
+-      const inBand = r.bottom > bandTop && r.top < bandBottom;
+-      node.dataset.revealed = inBand ? 'true' : 'false';
+-    }
++    // Only the four labels closest to the middle of the screen stay readable at
++    // once; everything else fades back so the map never reads as a wall of text.
++    const MAX_REVEALED = 4;
++    let rafId = 0;
+ 
+-    const io = new IntersectionObserver(
+-      (entriesList) => {
+-        for (const item of entriesList) {
+-          (item.target as HTMLElement).dataset.revealed = item.isIntersecting ? 'true' : 'false';
++    const applyReveal = () => {
++      rafId = 0;
++      const vh = window.innerHeight || 800;
++      const centre = vh / 2;
++      const inView: Array<{ node: HTMLElement; dist: number }> = [];
++      for (const node of nodes) {
++        const r = node.getBoundingClientRect();
++        if (r.bottom <= 0 || r.top >= vh) {
++          node.dataset.revealed = 'false';
++          continue;
+         }
+-      },
+-      {
+-        rootMargin: '-10% 0px -10% 0px',
+-        threshold: [0, 0.08],
+-      },
+-    );
++        inView.push({ node, dist: Math.abs((r.top + r.bottom) / 2 - centre) });
++      }
++      inView.sort((a, b) => a.dist - b.dist);
++      inView.forEach(({ node }, index) => {
++        node.dataset.revealed = index < MAX_REVEALED ? 'true' : 'false';
++      });
++    };
++
++    const schedule = () => {
++      if (rafId) return;
++      rafId = window.requestAnimationFrame(applyReveal);
++    };
+ 
+-    for (const node of nodes) io.observe(node);
+-    return () => io.disconnect();
++    applyReveal();
++    window.addEventListener('scroll', schedule, { passive: true });
++    window.addEventListener('resize', schedule);
++    return () => {
++      if (rafId) window.cancelAnimationFrame(rafId);
++      window.removeEventListener('scroll', schedule);
++      window.removeEventListener('resize', schedule);
++    };
+   }, [visibleCatalog, showEarlierChapters, expandedMomentGroups]);
+ 
+   const pinText = profile.childName
+diff --git a/src/components/SignInScreen.tsx b/src/components/SignInScreen.tsx
+index 4c16f65..ac7d45c 100644
+--- a/src/components/SignInScreen.tsx
++++ b/src/components/SignInScreen.tsx
+@@ -12,6 +12,10 @@ import { PrivacyTermsModal } from './PrivacyTermsModal';
+ import { DataRightsPanel } from './DataRightsPanel';
+ import { PWAInstallButton } from './PWAInstallButton';
+ 
++// First-run onboarding is a four-step wizard so one screen never shows every field at once.
++const TOTAL_STEPS = 4;
++const STEP_LABELS = ['The child', 'The grown-ups', 'Languages', 'Consent'] as const;
++
+ export const SignInScreen: React.FC = () => {
+   const {
+     profile,
+@@ -24,6 +28,9 @@ export const SignInScreen: React.FC = () => {
+     sarvamStatusChecked,
+   } = useLog();
+ 
++  const [step, setStep] = useState(0);
++  const isFirstRun = !profile.hasCompletedProfileSetup;
++  const showStep = (n: number) => !isFirstRun || step === n;
+   const [childName, setChildName] = useState(profile.childName);
+   const [dob, setDob] = useState(profile.dob);
+   const [primaryCaregiver, setPrimaryCaregiver] = useState(
+@@ -87,6 +94,7 @@ export const SignInScreen: React.FC = () => {
+     setLanguageCode('en-IN');
+     setSecondParentLanguageCode('hi-IN');
+     setSampleSeedPending(true);
++    setStep(TOTAL_STEPS - 1);
+     // Intentionally leave consentChecked untouched so the DPDP gate remains manual.
+   };
+ 
+@@ -278,7 +286,7 @@ export const SignInScreen: React.FC = () => {
+               <LogWordmark className="h-9 w-auto lg:hidden mt-1" />
+             </div>
+ 
+-            {!profile.hasCompletedProfileSetup && (
++            {isFirstRun && step === 0 && (
+               <div className="animate-stagger-item flex flex-col gap-3" style={{ animationDelay: '70ms' }}>
+                 <button
+                   type="button"
+@@ -296,6 +304,25 @@ export const SignInScreen: React.FC = () => {
+             )}
+ 
+             <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
++              {isFirstRun && (
++                <div className="flex flex-col gap-1.5" aria-live="polite">
++                  <div className="flex items-center justify-between gap-3">
++                    <span className="font-friendly text-xs font-bold uppercase tracking-wide text-meadow-green">
++                      Step {step + 1} of {TOTAL_STEPS}
++                    </span>
++                    <span className="font-friendly text-xs font-semibold text-on-surface-variant">
++                      {STEP_LABELS[step]}
++                    </span>
++                  </div>
++                  <div className="h-1.5 w-full rounded-full bg-surface-container overflow-hidden" aria-hidden="true">
++                    <div
++                      className="h-full rounded-full bg-meadow-green transition-[width] duration-300"
++                      style={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }}
++                    />
++                  </div>
++                </div>
++              )}
++              {showStep(0) && (<>
+               {/* Child Section */}
+               <div
+                 className="animate-stagger-item flex flex-col gap-1.5 transition-transform duration-200 focus-within:-translate-y-0.5"
+@@ -358,6 +385,8 @@ export const SignInScreen: React.FC = () => {
+ 
+               <div className="h-px bg-outline-variant/60 my-0.5" aria-hidden="true" />
+ 
++              </>)}
++              {showStep(1) && (<>
+               {/* Parents & Voice Language Section */}
+               <div
+                 className="animate-stagger-item grid grid-cols-1 sm:grid-cols-2 gap-3"
+@@ -393,6 +422,8 @@ export const SignInScreen: React.FC = () => {
+                 </div>
+               </div>
+ 
++              </>)}
++              {showStep(2) && (<>
+               <div
+                 className="animate-stagger-item flex flex-col gap-1.5 transition-transform duration-150 focus-within:-translate-y-0.5"
+                 style={{ animationDelay: '225ms' }}
+@@ -449,6 +480,8 @@ export const SignInScreen: React.FC = () => {
+                 </a>
+               )}
+ 
++              </>)}
++              {showStep(3) && (<>
+               {/* Verifiable Parental Consent (DPDP s.9(1)) */}
+               <div
+                 className="animate-stagger-item rounded-2xl bg-surface-lowest border border-outline-variant px-3.5 py-3 flex flex-col gap-1.5"
+@@ -519,6 +552,25 @@ export const SignInScreen: React.FC = () => {
+                   <span>Save &amp; Open Quest Map</span>
+                 )}
+               </button>
++              </>)}
++              {isFirstRun && step < TOTAL_STEPS - 1 && (
++                <button
++                  type="button"
++                  onClick={() => setStep((s) => Math.min(TOTAL_STEPS - 1, s + 1))}
++                  className="min-h-[52px] w-full px-6 rounded-xl bg-ink-black text-on-ink-black font-friendly text-base font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer"
++                >
++                  Next
++                </button>
++              )}
++              {isFirstRun && step > 0 && (
++                <button
++                  type="button"
++                  onClick={() => setStep((s) => Math.max(0, s - 1))}
++                  className="min-h-[44px] w-full px-6 rounded-xl border border-outline-variant bg-cream-card text-ink-black font-friendly text-sm font-bold hover:bg-surface-low hover:opacity-95 cursor-pointer"
++                >
++                  Back
++                </button>
++              )}
+             </form>
+           </div>
+ 

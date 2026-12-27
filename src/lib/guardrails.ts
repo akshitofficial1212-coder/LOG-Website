@@ -333,13 +333,31 @@ export function evaluateToothToggle(
   return null;
 }
 
-/** First-run or unconsented devices land on Family Profile so parental consent is reachable; consented returning devices resume their last tab or Quest Map. */
+/** Returns true once at least one personal onboarding detail (child name, DOB, or caregiver name) has been added. */
+export function hasOnboardingDetails(profile: {
+  childName?: string;
+  dob?: string;
+  primaryParentName?: string;
+  motherName?: string;
+  fatherName?: string;
+}): boolean {
+  return Boolean(
+    profile.childName?.trim() ||
+      profile.dob?.trim() ||
+      profile.primaryParentName?.trim() ||
+      profile.motherName?.trim() ||
+      profile.fatherName?.trim(),
+  );
+}
+
+/** First-run, incomplete, or unconsented devices land on Family Profile; consented returning devices resume their last tab or Quest Map. */
 export function getInitialScreenAfterSplash(
   hasCompletedProfileSetup: boolean,
   consentAt?: string,
   savedScreen?: AppScreen | null,
+  hasDetails = true,
 ): 'profile' | 'quests' | 'capture' | 'passport' | 'family' {
-  if (!hasCompletedProfileSetup || !consentAt) return 'profile';
+  if (!hasCompletedProfileSetup || !consentAt || !hasDetails) return 'profile';
   if (
     savedScreen === 'quests' ||
     savedScreen === 'capture' ||

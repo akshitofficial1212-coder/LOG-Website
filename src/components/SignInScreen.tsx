@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Loader2, Phone, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { useLog } from '../context/LogContext';
-import { formatChildAge, calculateAgeMonths } from '../lib/guardrails';
+import { formatChildAge, calculateAgeMonths, hasOnboardingDetails } from '../lib/guardrails';
 import { getWeekKey } from '../lib/familyCircle';
 import { seedSampleFamilyData } from '../lib/familyCircleStore';
 import { APP_IMAGES } from '../lib/images';
@@ -11,6 +11,10 @@ import { LogWordmark } from './LogWordmark';
 import { PrivacyTermsModal } from './PrivacyTermsModal';
 import { DataRightsPanel } from './DataRightsPanel';
 import { PWAInstallButton } from './PWAInstallButton';
+
+// First-run onboarding is a four-step wizard so one screen never shows every field at once.
+const TOTAL_STEPS = 4;
+const STEP_LABELS = ['The child', 'The grown-ups', 'Languages', 'Consent'] as const;
 
 export const SignInScreen: React.FC = () => {
   const {
@@ -24,6 +28,9 @@ export const SignInScreen: React.FC = () => {
     sarvamStatusChecked,
   } = useLog();
 
+  const [step, setStep] = useState(0);
+  const isFirstRun = !profile.hasCompletedProfileSetup;
+  const showStep = (n: number) => !isFirstRun || step === n;
   const [childName, setChildName] = useState(profile.childName);
   const [dob, setDob] = useState(profile.dob);
   const [primaryCaregiver, setPrimaryCaregiver] = useState(
@@ -47,6 +54,7 @@ export const SignInScreen: React.FC = () => {
     ),
   );
   const [consentError, setConsentError] = useState('');
+  const [detailsError, setDetailsError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [dataRightsOpen, setDataRightsOpen] = useState(false);
@@ -87,11 +95,33 @@ export const SignInScreen: React.FC = () => {
     setLanguageCode('en-IN');
     setSecondParentLanguageCode('hi-IN');
     setSampleSeedPending(true);
+    setDetailsError('');
+    setStep(TOTAL_STEPS - 1);
     // Intentionally leave consentChecked untouched so the DPDP gate remains manual.
   };
 
+  const hasAddedDetails = hasOnboardingDetails({
+    childName,
+    dob,
+    primaryParentName: primaryCaregiver,
+    motherName: primaryCaregiver,
+    fatherName: coCaregiver,
+  });
+
+  const DETAILS_REQUIRED_MSG =
+    'Please add at least one detail (child’s name, date of birth, or a caregiver’s name) to open the app.';
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!hasAddedDetails) {
+      setDetailsError(DETAILS_REQUIRED_MSG);
+      if (isFirstRun) setStep(0);
+      window.requestAnimationFrame(() => {
+        document.getElementById('child-name')?.focus();
+      });
+      return;
+    }
+    setDetailsError('');
     if (!consentChecked) {
       setConsentError('Please confirm parental or guardian consent to continue.');
       document.getElementById('parental-consent')?.focus();
@@ -183,7 +213,7 @@ export const SignInScreen: React.FC = () => {
           <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/25 pointer-events-none" />
 
           {/* Top-left floating Back control & top-right active Profile button (one-way DPDP gate until setup + consent are saved) */}
-          {profile.hasCompletedProfileSetup && Boolean(profile.consentAt) && (
+          {profile.hasCompletedProfileSetup && Boolean(profile.consentAt) && hasOnboardingDetails(profile) && (
             <>
               <div className="absolute top-[max(1rem,env(safe-area-inset-top))] sm:top-6 left-[max(1rem,env(safe-area-inset-left))] sm:left-6 z-10">
                 <button
@@ -278,7 +308,7 @@ export const SignInScreen: React.FC = () => {
               <LogWordmark className="h-9 w-auto lg:hidden mt-1" />
             </div>
 
-            {!profile.hasCompletedProfileSetup && (
+            {isFirstRun && step === 0 && (
               <div className="animate-stagger-item flex flex-col gap-3" style={{ animationDelay: '70ms' }}>
                 <button
                   type="button"
@@ -296,6 +326,25 @@ export const SignInScreen: React.FC = () => {
             )}
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+              {isFirstRun && (
+                <div className="flex flex-col gap-1.5" aria-live="polite">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-friendly text-xs font-bold uppercase tracking-wide text-meadow-green">
+                      Step {step + 1} of {TOTAL_STEPS}
+                    </span>
+                    <span className="font-friendly text-xs font-semibold text-on-surface-variant">
+                      {STEP_LABELS[step]}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-surface-container overflow-hidden" aria-hidden="true">
+                    <div
+                      className="h-full rounded-full bg-meadow-green transition-[width] duration-300"
+                      style={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+              {showStep(0) && (<>
               {/* Child Section */}
               <div
                 className="animate-stagger-item flex flex-col gap-1.5 transition-transform duration-200 focus-within:-translate-y-0.5"
@@ -309,7 +358,10 @@ export const SignInScreen: React.FC = () => {
                   id="child-name"
                   type="text"
                   value={childName}
-                  onChange={(e) => setChildName(e.target.value)}
+                  onChange={(e) => {
+                    setChildName(e.target.value);
+                    if (e.target.value.trim()) setDetailsError('');
+                  }}
                   placeholder="Enter child’s name"
                   className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base font-semibold text-ink-black placeholder:text-on-surface-variant/75 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
                 />
@@ -335,7 +387,10 @@ export const SignInScreen: React.FC = () => {
                     type="date"
                     value={dob}
                     max={todayIso}
-                    onChange={(e) => setDob(e.target.value)}
+                    onChange={(e) => {
+                      setDob(e.target.value);
+                      if (e.target.value.trim()) setDetailsError('');
+                    }}
                     className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-3.5 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
                   />
                 </div>
@@ -358,6 +413,8 @@ export const SignInScreen: React.FC = () => {
 
               <div className="h-px bg-outline-variant/60 my-0.5" aria-hidden="true" />
 
+              </>)}
+              {showStep(1) && (<>
               {/* Parents & Voice Language Section */}
               <div
                 className="animate-stagger-item grid grid-cols-1 sm:grid-cols-2 gap-3"
@@ -371,7 +428,10 @@ export const SignInScreen: React.FC = () => {
                     id="primary-caregiver"
                     type="text"
                     value={primaryCaregiver}
-                    onChange={(e) => setPrimaryCaregiver(e.target.value)}
+                    onChange={(e) => {
+                      setPrimaryCaregiver(e.target.value);
+                      if (e.target.value.trim()) setDetailsError('');
+                    }}
                     placeholder="e.g. Priya, Mom, Dad, Nani"
                     className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black placeholder:text-on-surface-variant/75 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
                   />
@@ -386,13 +446,18 @@ export const SignInScreen: React.FC = () => {
                     id="co-caregiver"
                     type="text"
                     value={coCaregiver}
-                    onChange={(e) => setCoCaregiver(e.target.value)}
+                    onChange={(e) => {
+                      setCoCaregiver(e.target.value);
+                      if (e.target.value.trim()) setDetailsError('');
+                    }}
                     placeholder="Partner, grandparent, or helper"
                     className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black placeholder:text-on-surface-variant/75 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
                   />
                 </div>
               </div>
 
+              </>)}
+              {showStep(2) && (<>
               <div
                 className="animate-stagger-item flex flex-col gap-1.5 transition-transform duration-150 focus-within:-translate-y-0.5"
                 style={{ animationDelay: '225ms' }}
@@ -449,6 +514,8 @@ export const SignInScreen: React.FC = () => {
                 </a>
               )}
 
+              </>)}
+              {showStep(3) && (<>
               {/* Verifiable Parental Consent (DPDP s.9(1)) */}
               <div
                 className="animate-stagger-item rounded-2xl bg-surface-lowest border border-outline-variant px-3.5 py-3 flex flex-col gap-1.5"
@@ -519,6 +586,42 @@ export const SignInScreen: React.FC = () => {
                   <span>Save &amp; Open Quest Map</span>
                 )}
               </button>
+              </>)}
+              {detailsError && (
+                <p
+                  id="onboarding-details-error"
+                  role="alert"
+                  className="font-friendly text-xs font-bold text-coral-joy"
+                >
+                  {detailsError}
+                </p>
+              )}
+              {isFirstRun && step < TOTAL_STEPS - 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (step === 1 && !hasAddedDetails) {
+                      setDetailsError(DETAILS_REQUIRED_MSG);
+                      document.getElementById('primary-caregiver')?.focus();
+                      return;
+                    }
+                    setDetailsError('');
+                    setStep((s) => Math.min(TOTAL_STEPS - 1, s + 1));
+                  }}
+                  className="min-h-[52px] w-full px-6 rounded-xl bg-ink-black text-on-ink-black font-friendly text-base font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer"
+                >
+                  Next
+                </button>
+              )}
+              {isFirstRun && step > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => Math.max(0, s - 1))}
+                  className="min-h-[44px] w-full px-6 rounded-xl border border-outline-variant bg-cream-card text-ink-black font-friendly text-sm font-bold hover:bg-surface-low hover:opacity-95 cursor-pointer"
+                >
+                  Back
+                </button>
+              )}
             </form>
           </div>
 

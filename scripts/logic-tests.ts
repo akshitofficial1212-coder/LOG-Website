@@ -22,6 +22,7 @@ import {
   evaluateMilestoneVerification,
   evaluateToothToggle,
   getInitialScreenAfterSplash,
+  hasOnboardingDetails,
 } from '../src/lib/guardrails';
 import { MILESTONE_ACTS, MILESTONE_CATALOG, TEETH_CATALOG, getMilestoneById } from '../src/data/milestones';
 import { computePassportYearStats } from '../src/lib/passportMetrics';
@@ -366,6 +367,13 @@ check('funnel: first-run or unconsented profile routes to profile setup, consent
   assert.equal(getInitialScreenAfterSplash(true, '2026-12-26T00:00:00.000Z', 'capture'), 'capture');
   assert.equal(getInitialScreenAfterSplash(true, '2026-12-26T00:00:00.000Z', 'profile'), 'quests');
   assert.equal(getInitialScreenAfterSplash(false, undefined, 'family'), 'profile');
+  assert.equal(getInitialScreenAfterSplash(true, '2026-12-26T00:00:00.000Z', 'quests', false), 'profile');
+  assert.equal(hasOnboardingDetails({}), false);
+  assert.equal(hasOnboardingDetails({ childName: '   ', dob: '', primaryParentName: '' }), false);
+  assert.equal(hasOnboardingDetails({ childName: 'Aarav' }), true);
+  assert.equal(hasOnboardingDetails({ dob: '2025-01-01' }), true);
+  assert.equal(hasOnboardingDetails({ primaryParentName: 'Priya' }), true);
+  assert.equal(hasOnboardingDetails({ fatherName: 'Rohan' }), true);
 
   store.clear();
   assert.equal(loadLastScreen(), null);

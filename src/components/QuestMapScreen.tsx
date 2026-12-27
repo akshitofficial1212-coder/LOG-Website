@@ -698,29 +698,43 @@ export const QuestMapScreen: React.FC = () => {
       return;
     }
 
-    const vh = window.innerHeight || 800;
-    const bandTop = vh * 0.08;
-    const bandBottom = vh * 0.92;
-    for (const node of nodes) {
-      const r = node.getBoundingClientRect();
-      const inBand = r.bottom > bandTop && r.top < bandBottom;
-      node.dataset.revealed = inBand ? 'true' : 'false';
-    }
+    // Only the four labels closest to the middle of the screen stay readable at
+    // once; everything else fades back so the map never reads as a wall of text.
+    const MAX_REVEALED = 4;
+    let rafId = 0;
 
-    const io = new IntersectionObserver(
-      (entriesList) => {
-        for (const item of entriesList) {
-          (item.target as HTMLElement).dataset.revealed = item.isIntersecting ? 'true' : 'false';
+    const applyReveal = () => {
+      rafId = 0;
+      const vh = window.innerHeight || 800;
+      const centre = vh / 2;
+      const inView: Array<{ node: HTMLElement; dist: number }> = [];
+      for (const node of nodes) {
+        const r = node.getBoundingClientRect();
+        if (r.bottom <= 0 || r.top >= vh) {
+          node.dataset.revealed = 'false';
+          continue;
         }
-      },
-      {
-        rootMargin: '-10% 0px -10% 0px',
-        threshold: [0, 0.08],
-      },
-    );
+        inView.push({ node, dist: Math.abs((r.top + r.bottom) / 2 - centre) });
+      }
+      inView.sort((a, b) => a.dist - b.dist);
+      inView.forEach(({ node }, index) => {
+        node.dataset.revealed = index < MAX_REVEALED ? 'true' : 'false';
+      });
+    };
 
-    for (const node of nodes) io.observe(node);
-    return () => io.disconnect();
+    const schedule = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(applyReveal);
+    };
+
+    applyReveal();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
   }, [visibleCatalog, showEarlierChapters, expandedMomentGroups]);
 
   const pinText = profile.childName

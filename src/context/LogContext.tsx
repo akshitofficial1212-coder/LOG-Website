@@ -21,7 +21,7 @@ import {
   hasSampleFamilyData,
   seedSampleFamilyData,
 } from '../lib/familyCircleStore';
-import { calculateAgeMonths } from '../lib/guardrails';
+import { calculateAgeMonths, hasOnboardingDetails } from '../lib/guardrails';
 import { checkSarvamStatus, checkVoiceAgentStatus } from '../lib/sarvam';
 import { getIstThemeInfo, type AppThemeMode, type IstThemeInfo } from '../lib/istTheme';
 import { triggerHaptic } from '../lib/haptics';
@@ -381,8 +381,18 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateProfile = useCallback(
     (next: Partial<FamilyProfile> & { completeSetup?: boolean }) => {
+      const merged: FamilyProfile = {
+        ...profile,
+        ...next,
+        primaryParentName:
+          next.primaryParentName ??
+          next.motherName ??
+          next.fatherName ??
+          profile.primaryParentName,
+      };
+      const canComplete = Boolean(next.completeSetup) && hasOnboardingDetails(merged);
       setProfile((prev) => {
-        const updated: FamilyProfile = {
+        const nextMerged: FamilyProfile = {
           ...prev,
           ...next,
           primaryParentName:
@@ -390,12 +400,18 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             next.motherName ??
             next.fatherName ??
             prev.primaryParentName,
-          hasCompletedProfileSetup: next.completeSetup ? true : prev.hasCompletedProfileSetup,
+        };
+        const updated: FamilyProfile = {
+          ...nextMerged,
+          hasCompletedProfileSetup:
+            Boolean(next.completeSetup) && hasOnboardingDetails(nextMerged)
+              ? true
+              : prev.hasCompletedProfileSetup,
         };
         saveFamilyProfile(updated);
         return updated;
       });
-      if (next.completeSetup) {
+      if (canComplete) {
         setScreen('quests');
         const label = next.childName?.trim() || 'your family';
         pushToast({
@@ -405,7 +421,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
       }
     },
-    [pushToast],
+    [profile, pushToast],
   );
 
   const openCaptureForQuest = useCallback((questId: string, title: string) => {

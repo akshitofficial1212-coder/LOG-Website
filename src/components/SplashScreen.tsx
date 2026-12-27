@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { useLog } from '../context/LogContext';
 import { LogWordmark } from './LogWordmark';
 import { APP_IMAGES } from '../lib/images';
-import { getInitialScreenAfterSplash } from '../lib/guardrails';
+import { getInitialScreenAfterSplash, hasOnboardingDetails } from '../lib/guardrails';
 import { loadLastScreen } from '../lib/storage';
 
 import type { AppScreen } from '../types/log';
@@ -22,6 +22,7 @@ export const SplashScreen: React.FC = () => {
     profile.hasCompletedProfileSetup,
     profile.consentAt,
     loadLastScreen(),
+    hasOnboardingDetails(profile),
   );
 
   useEffect(() => {
