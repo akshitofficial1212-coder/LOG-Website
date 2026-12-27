@@ -3,8 +3,14 @@ import { isMilestoneCompleted, type AppScreen, type MilestoneDefinition, type Mi
 
 export function getStartingQuestIndex(ageMonths: number | null): number {
   if (ageMonths === null || !Number.isFinite(ageMonths)) return 0;
-  const idx = MILESTONE_CATALOG.findIndex((q) => ageMonths <= q.avgWindowMonths[1] + 2);
-  return idx >= 0 ? idx : Math.max(0, MILESTONE_CATALOG.length - 1);
+  // The quest whose average window contains the age...
+  const containing = MILESTONE_CATALOG.findIndex(
+    (q) => ageMonths >= q.avgWindowMonths[0] && ageMonths <= q.avgWindowMonths[1],
+  );
+  if (containing >= 0) return containing;
+  // ...else the next quest that opens after this age, else the last quest.
+  const upcoming = MILESTONE_CATALOG.findIndex((q) => q.avgWindowMonths[0] > ageMonths);
+  return upcoming >= 0 ? upcoming : MILESTONE_CATALOG.length - 1;
 }
 
 export function getActiveQuestForChild(

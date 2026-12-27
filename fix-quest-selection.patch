@@ -1,0 +1,54 @@
+diff --git a/README.md b/README.md
+index 2ebe03a..8b1517b 100644
+--- a/README.md
++++ b/README.md
+@@ -67,7 +67,7 @@ npm install
+ cp .env.example .env        # add SARVAM_API_KEY
+ npm run typecheck           # tsc --noEmit
+ npm run lint                # eslint src server.ts scripts
+-npm test                    # 26 agent + 77 logic + 54 server + 45 theme contrast checks
++npm test                    # 26 agent + 78 logic + 54 server + 45 theme contrast checks
+ npm run eval:ai             # 20/20 offline age guardrails — deterministic, no key.
+                             # The live 105B tool-decision eval is a separate run with SARVAM_API_KEY (docs/AI_EVAL.md)
+ npm run build && npm run perf:report  # bundle & asset budget report (docs/PERF.md)
+diff --git a/scripts/logic-tests.ts b/scripts/logic-tests.ts
+index 0ccf367..8fd10e5 100644
+--- a/scripts/logic-tests.ts
++++ b/scripts/logic-tests.ts
+@@ -269,6 +269,15 @@ check('quest order: unknown age starts at the top, a big age lands at the end',
+   assert.ok(getStartingQuestIndex(14) > 0);
+ });
+ 
++check('quest order: the starting quest is the one whose window holds the age, not an earlier one', () => {
++  const idFor = (age: number) => MILESTONE_CATALOG[getStartingQuestIndex(age)].id;
++  assert.equal(idFor(0), 'q-1-1');
++  assert.equal(idFor(2), 'q-1-1');
++  assert.equal(idFor(4), 'q-2-1');
++  assert.equal(idFor(5), 'q-2-2');
++  assert.equal(idFor(14), 'q-3-1');
++});
++
+ check('active quest: first incomplete quest from the age onward', () => {
+   const active = getActiveQuestForChild(14, {});
+   assert.ok(active.id);
+diff --git a/src/lib/guardrails.ts b/src/lib/guardrails.ts
+index e724be8..d3379d8 100644
+--- a/src/lib/guardrails.ts
++++ b/src/lib/guardrails.ts
+@@ -3,8 +3,14 @@ import { isMilestoneCompleted, type AppScreen, type MilestoneDefinition, type Mi
+ 
+ export function getStartingQuestIndex(ageMonths: number | null): number {
+   if (ageMonths === null || !Number.isFinite(ageMonths)) return 0;
+-  const idx = MILESTONE_CATALOG.findIndex((q) => ageMonths <= q.avgWindowMonths[1] + 2);
+-  return idx >= 0 ? idx : Math.max(0, MILESTONE_CATALOG.length - 1);
++  // The quest whose average window contains the age...
++  const containing = MILESTONE_CATALOG.findIndex(
++    (q) => ageMonths >= q.avgWindowMonths[0] && ageMonths <= q.avgWindowMonths[1],
++  );
++  if (containing >= 0) return containing;
++  // ...else the next quest that opens after this age, else the last quest.
++  const upcoming = MILESTONE_CATALOG.findIndex((q) => q.avgWindowMonths[0] > ageMonths);
++  return upcoming >= 0 ? upcoming : MILESTONE_CATALOG.length - 1;
+ }
+ 
+ export function getActiveQuestForChild(

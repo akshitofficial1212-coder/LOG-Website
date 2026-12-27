@@ -67,7 +67,7 @@ npm install
 cp .env.example .env        # add SARVAM_API_KEY
 npm run typecheck           # tsc --noEmit
 npm run lint                # eslint src server.ts scripts
-npm test                    # 26 agent + 77 logic + 54 server + 45 theme contrast checks
+npm test                    # 26 agent + 78 logic + 54 server + 45 theme contrast checks
 npm run eval:ai             # 20/20 offline age guardrails — deterministic, no key.
                             # The live 105B tool-decision eval is a separate run with SARVAM_API_KEY (docs/AI_EVAL.md)
 npm run build && npm run perf:report  # bundle & asset budget report (docs/PERF.md)

@@ -269,6 +269,15 @@ check('quest order: unknown age starts at the top, a big age lands at the end', 
   assert.ok(getStartingQuestIndex(14) > 0);
 });
 
+check('quest order: the starting quest is the one whose window holds the age, not an earlier one', () => {
+  const idFor = (age: number) => MILESTONE_CATALOG[getStartingQuestIndex(age)].id;
+  assert.equal(idFor(0), 'q-1-1');
+  assert.equal(idFor(2), 'q-1-1');
+  assert.equal(idFor(4), 'q-2-1');
+  assert.equal(idFor(5), 'q-2-2');
+  assert.equal(idFor(14), 'q-3-1');
+});
+
 check('active quest: first incomplete quest from the age onward', () => {
   const active = getActiveQuestForChild(14, {});
   assert.ok(active.id);
