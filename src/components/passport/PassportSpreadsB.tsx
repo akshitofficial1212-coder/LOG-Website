@@ -913,16 +913,16 @@ export const BackCoverPrintLeft: React.FC<SpreadCommonProps> = ({ stats, theme }
     <div
       className={`relative w-full h-full bp-leather-back ${
         isStarry ? 'bp-starry' : ''
-      } rounded-l-[16px] rounded-r-[4px] overflow-hidden select-none shadow-[0_28px_60px_rgba(6,20,12,0.52),0_8px_18px_rgba(6,20,12,0.36)] border-l border-t border-b border-white/10`}
+      } rounded-l-[16px] rounded-r-[4px] overflow-hidden select-none shadow-[0_28px_60px_rgba(0,0,0,0.58),0_8px_18px_rgba(0,0,0,0.42)] border-l border-t border-b border-white/15`}
     >
-      <LeatherGrainOverlay opacity={0.3} />
+      <LeatherGrainOverlay opacity={0.22} />
       <div
         aria-hidden="true"
-        className="absolute right-[26px] top-0 bottom-0 w-[11px] bg-[linear-gradient(90deg,rgba(8,24,14,0.45)_0%,rgba(255,255,255,0.1)_55%,rgba(8,24,14,0.55)_100%)]"
+        className="absolute right-[26px] top-0 bottom-0 w-[11px] bg-[linear-gradient(90deg,rgba(0,0,0,0.56)_0%,rgba(255,255,255,0.1)_55%,rgba(0,0,0,0.68)_100%)]"
       />
       <div
         aria-hidden="true"
-        className="absolute inset-[10px] right-[40px] rounded-l-[10px] border border-dashed border-[#F4CE54]/24 pointer-events-none"
+        className="absolute inset-[10px] right-[40px] rounded-l-[10px] border border-dashed border-[#F4CE54]/35 pointer-events-none"
       />
       <div className="absolute inset-0 flex items-center justify-center pr-[20px]">
         <DotMatrixFoxLogo variant="deboss" starry={isStarry} />

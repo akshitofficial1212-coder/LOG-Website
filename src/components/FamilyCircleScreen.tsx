@@ -719,7 +719,7 @@ export const FamilyCircleScreen: React.FC = () => {
   return (
     <main className="flex-1 px-4 sm:px-8 pt-4 pb-28 lg:pb-16">
       <div className="max-w-2xl mx-auto">
-        <header className="mb-4 rounded-3xl border border-outline-variant bg-cream-card/92 p-4 shadow-xs backdrop-blur-sm">
+        <header className="mb-4 rounded-3xl border border-outline-variant bg-cream-card md:bg-cream-card/92 p-4 shadow-xs md:backdrop-blur-sm">
           <h1 className="font-storybook text-2xl sm:text-3xl font-bold text-ink-black leading-tight">
             One question. Every voice. One page.
           </h1>
@@ -730,7 +730,7 @@ export const FamilyCircleScreen: React.FC = () => {
         </header>
 
         {hasSampleData ? (
-          <div className="mb-4 px-4 py-2 rounded-2xl bg-sun-gold-light/95 dark:bg-[#1E1B4B]/92 backdrop-blur-md border border-sun-gold/55 text-on-sun-gold dark:text-[#FDE68A] font-friendly text-xs font-semibold shadow-xs flex items-center justify-between gap-3 flex-wrap">
+          <div className="mb-4 px-4 py-2 rounded-2xl bg-sun-gold-light md:bg-sun-gold-light/95 dark:bg-[#1E1B4B] dark:md:bg-[#1E1B4B]/92 md:backdrop-blur-md border border-sun-gold/55 text-on-sun-gold dark:text-[#FDE68A] font-friendly text-xs font-semibold shadow-xs flex items-center justify-between gap-3 flex-wrap">
             <span>Showing sample family voices, Then &amp; Now, and letter.</span>
             <button
               type="button"
@@ -741,7 +741,7 @@ export const FamilyCircleScreen: React.FC = () => {
             </button>
           </div>
         ) : isFamilyEmpty ? (
-          <div className="mb-4 rounded-3xl border border-meadow-green/35 bg-cream-card/95 p-4 shadow-xs backdrop-blur-sm flex items-center justify-between gap-3 flex-wrap">
+          <div className="mb-4 rounded-3xl border border-meadow-green/35 bg-cream-card md:bg-cream-card/95 p-4 shadow-xs md:backdrop-blur-sm flex items-center justify-between gap-3 flex-wrap">
             <div className="min-w-0 flex-1">
               <p className="font-friendly text-sm font-bold text-ink-black">
                 See a full week in the Family tab
@@ -999,7 +999,7 @@ export const FamilyCircleScreen: React.FC = () => {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-outline-variant bg-cream-card/92 px-3.5 py-2 shadow-xs backdrop-blur-sm">
+            <div className="rounded-2xl border border-outline-variant bg-cream-card md:bg-cream-card/92 px-3.5 py-2 shadow-xs md:backdrop-blur-sm">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-friendly text-xs text-on-surface-variant truncate">
                   <strong className="font-bold uppercase tracking-wide">Jaya’s pen</strong> ·{' '}
@@ -1037,7 +1037,7 @@ export const FamilyCircleScreen: React.FC = () => {
             </div>
 
             {weekVoices.length === 0 ? (
-              <p className="rounded-3xl border border-outline-variant bg-cream-card/95 px-5 py-3.5 text-center font-friendly text-sm font-semibold text-on-surface-variant shadow-xs backdrop-blur-sm">
+              <p className="rounded-3xl border border-outline-variant bg-cream-card md:bg-cream-card/95 px-5 py-3.5 text-center font-friendly text-sm font-semibold text-on-surface-variant shadow-xs md:backdrop-blur-sm">
                 {members.length === 0
                   ? 'Add someone above and record a voice to weave this week’s page.'
                   : 'Record or type at least one voice above to weave this week’s page.'}
@@ -1247,7 +1247,7 @@ export const FamilyCircleScreen: React.FC = () => {
             )}
 
             {!elder || !childMomentText.trim() || !elderAnswer.trim() ? (
-              <p className="rounded-3xl border border-outline-variant bg-cream-card/95 px-5 py-3.5 text-center font-friendly text-sm font-semibold text-on-surface-variant shadow-xs backdrop-blur-sm">
+              <p className="rounded-3xl border border-outline-variant bg-cream-card md:bg-cream-card/95 px-5 py-3.5 text-center font-friendly text-sm font-semibold text-on-surface-variant shadow-xs md:backdrop-blur-sm">
                 {!elder
                   ? 'Pick an elder above and add both memories to join them.'
                   : !elderAnswer.trim()
@@ -1284,7 +1284,7 @@ export const FamilyCircleScreen: React.FC = () => {
 
             {thenNowPages.length > 0 && (
               <div>
-                <h2 className="inline-block rounded-xl border border-outline-variant bg-cream-card/92 px-3 py-1 font-friendly text-sm font-bold text-ink-black mb-2 shadow-xs backdrop-blur-sm">
+                <h2 className="inline-block rounded-xl border border-outline-variant bg-cream-card md:bg-cream-card/92 px-3 py-1 font-friendly text-sm font-bold text-ink-black mb-2 shadow-xs md:backdrop-blur-sm">
                   Saved pairs
                 </h2>
                 <ul className="flex flex-col gap-3">
@@ -1394,7 +1394,7 @@ export const FamilyCircleScreen: React.FC = () => {
         )}
 
         {nudge && !nudgeDismissed && (
-          <div className="mt-6 rounded-3xl border border-meadow-green/40 bg-cream-card/95 p-4 shadow-xs backdrop-blur-sm">
+          <div className="mt-6 rounded-3xl border border-meadow-green/40 bg-cream-card md:bg-cream-card/95 p-4 shadow-xs md:backdrop-blur-sm">
             <div className="flex items-start gap-2">
               <Bell className="w-5 h-5 text-meadow-green shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">

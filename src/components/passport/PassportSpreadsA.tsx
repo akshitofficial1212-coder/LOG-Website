@@ -99,7 +99,7 @@ export const CoverFrontFace: React.FC<
   SpreadCommonProps & { onOpen?: () => void }
 > = ({ stats, theme, onOpen }) => {
   const isStarry = theme === 'starry';
-  const coverFrameColor = isStarry ? 'border-[#1E1B4B]' : 'border-[#1B6B42]';
+  const coverFrameColor = 'border-[#161616]';
 
   // Only an interactive cover gets the button role, tab stop and keyboard handler.
   const openProps = onOpen
@@ -124,14 +124,14 @@ export const CoverFrontFace: React.FC<
         isStarry ? 'bp-starry' : ''
       } rounded-r-[16px] rounded-l-[4px] overflow-hidden ${
         onOpen ? 'cursor-pointer' : ''
-      } select-none shadow-[0_28px_60px_rgba(6,20,12,0.52),0_8px_18px_rgba(6,20,12,0.36)] border-r border-t border-b border-white/10 ${coverFrameColor}`}
+      } select-none shadow-[0_28px_60px_rgba(0,0,0,0.58),0_8px_18px_rgba(0,0,0,0.42)] border-r border-t border-b border-white/15 ${coverFrameColor}`}
     >
-      <LeatherGrainOverlay opacity={0.26} />
+      <LeatherGrainOverlay opacity={0.22} />
 
       {/* Recessed vertical spine groove on the left */}
       <div
         aria-hidden="true"
-        className="absolute left-[26px] top-0 bottom-0 w-[11px] bg-[linear-gradient(90deg,rgba(8,24,14,0.55)_0%,rgba(255,255,255,0.1)_55%,rgba(8,24,14,0.45)_100%)]"
+        className="absolute left-[26px] top-0 bottom-0 w-[11px] bg-[linear-gradient(90deg,rgba(0,0,0,0.68)_0%,rgba(255,255,255,0.1)_55%,rgba(0,0,0,0.56)_100%)]"
       />
       <div
         aria-hidden="true"
@@ -141,25 +141,19 @@ export const CoverFrontFace: React.FC<
       {/* Subtle perimeter blind-stitch border */}
       <div
         aria-hidden="true"
-        className="absolute inset-[10px] left-[40px] rounded-r-[10px] border border-dashed border-[#F4CE54]/28 pointer-events-none"
+        className="absolute inset-[10px] left-[40px] rounded-r-[10px] border border-dashed border-[#F4CE54]/35 pointer-events-none"
       />
 
       {/* Gold Foil Header */}
-      <div className="relative z-10 flex items-start justify-between px-8 pl-[50px] pt-[28px]">
-        <span className="bp-font-mono text-[11px] font-medium tracking-[0.1em] bp-foil-text pt-1 uppercase">
-          LOG · EST. {stats.birthYear}
-        </span>
-        <div className="text-center leading-[0.94] bp-font-display text-[30px] tracking-[0.02em] bp-foil-text">
+      <div className="relative z-10 flex items-center justify-center pl-[40px] pr-[10px] pt-[40px]">
+        <div className="text-center leading-[0.94] bp-font-display text-[34px] tracking-[0.04em] bp-foil-text">
           <div>BABY</div>
           <div>PASSPORT</div>
         </div>
-        <span className="bp-font-mono text-[11px] font-medium tracking-[0.06em] bp-foil-text pt-1 tabular-nums">
-          {stats.selectedYear}
-        </span>
       </div>
 
       {/* Center Dot-Matrix Fox Foil Emblem */}
-      <div className="relative z-10 flex items-center justify-center mt-[66px] pl-[14px]">
+      <div className="relative z-10 flex items-center justify-center mt-[46px] pl-[40px] pr-[10px]">
         <div className="relative overflow-hidden rounded-2xl">
           <DotMatrixFoxLogo variant="foil" starry={isStarry} />
           <div
@@ -169,12 +163,19 @@ export const CoverFrontFace: React.FC<
         </div>
       </div>
 
+      {/* Year centered directly below the fox emblem */}
+      <div className="relative z-10 flex items-center justify-center mt-[28px] pl-[40px] pr-[10px]">
+        <span className="bp-font-display text-[32px] leading-none font-bold tracking-[0.14em] bp-foil-text tabular-nums">
+          {stats.selectedYear}
+        </span>
+      </div>
+
       {/* Bottom Embossed Holder Name & Age Span */}
-      <div className="absolute bottom-[34px] left-[36px] right-[18px] flex flex-col items-center z-10 text-center">
-        <span className="bp-font-sans text-[13px] font-extrabold tracking-[0.16em] bp-foil-text uppercase truncate max-w-full">
+      <div className="absolute bottom-[40px] left-[40px] right-[10px] px-4 flex flex-col items-center z-10 text-center">
+        <span className="bp-font-sans text-[20px] leading-tight font-extrabold tracking-[0.1em] bp-foil-text uppercase truncate max-w-full">
           {stats.childName} · {stats.ageSpanLabel}
         </span>
-        <span className="bp-font-mono text-[11px] tracking-[0.18em] text-[#F4CE54]/75 uppercase mt-1">
+        <span className="bp-font-mono text-[11px] tracking-[0.18em] text-[#F4CE54]/90 uppercase mt-1.5">
           YOUR CHILD&apos;S BOOK · ON DEVICE
         </span>
       </div>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
+import { shouldUseLiteMode } from '../hooks/useLiteMode';
 import { APP_IMAGES } from '../lib/images';
 import type { AppScreen } from '../types/log';
 
@@ -122,11 +123,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
   // Unified GPU-composited cursor + phone/tablet gyroscope parallax (no React re-renders)
   useEffect(() => {
     const el = layerRef.current;
-    if (!el) return;
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    if (!el || shouldUseLiteMode()) return;
 
     let targetX = 0;
     let targetY = 0;
@@ -148,13 +145,28 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
     };
 
     const tick = () => {
+      if (document.visibilityState !== 'visible') {
+        rafId = 0;
+        return;
+      }
       currentX += (targetX - currentX) * 0.12;
       currentY += (targetY - currentY) * 0.12;
       el.style.setProperty('--parallax-x', `${currentX.toFixed(2)}px`);
       el.style.setProperty('--parallax-y', `${currentY.toFixed(2)}px`);
       rafId = window.requestAnimationFrame(tick);
     };
-    rafId = window.requestAnimationFrame(tick);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && rafId === 0) {
+        rafId = window.requestAnimationFrame(tick);
+      } else if (document.visibilityState !== 'visible' && rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    if (document.visibilityState === 'visible') {
+      rafId = window.requestAnimationFrame(tick);
+    }
 
     const handlePointerMove = (e: PointerEvent) => {
       // Let gyroscope own tilt on touch phones/tablets when active; use cursor on mouse/trackpad
@@ -268,7 +280,8 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
     window.addEventListener('touchmove', handleTouchMove, { passive: true });
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('touchmove', handleTouchMove);
       window.removeEventListener('deviceorientation', handleOrientation);
@@ -297,11 +310,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
 
   // Random, unpredictable butterfly flights to the active milestone medallion & back home
   useEffect(() => {
-    if (activeKey !== 'quests' || !showButterflies) return;
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    if (activeKey !== 'quests' || !showButterflies || shouldUseLiteMode()) return;
 
     let cancelled = false;
     let scheduleTimer: number | undefined;
@@ -549,7 +558,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
     <>
       <div
         aria-hidden="true"
-        className="fixed inset-0 z-0 overflow-hidden pointer-events-none select-none print:hidden"
+        className="fixed inset-0 z-0 overflow-hidden pointer-events-none select-none print:hidden [contain:paint]"
       >
         {/* Full-screen cross-fading cartoon scene layer with parallax & slow Ken Burns drift */}
         <div
@@ -565,6 +574,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
                 width={SCENE_IMAGE[key].width}
                 height={SCENE_IMAGE[key].height}
                 loading={isCurrent ? 'eager' : 'lazy'}
+                fetchPriority={isCurrent ? 'high' : 'auto'}
                 decoding="async"
                 alt=""
                 className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700 ${
@@ -617,10 +627,10 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
           <div className="storybook-sunbeam absolute -top-20 right-[-10%] w-[55vw] h-[75vh]" />
         )}
 
-        {/* Layered ambient fireflies — Evening (dark) and Night (starry) modes only */}
-        {isDark && (
+        {/* Layered ambient fireflies — Quest Map in Evening (dark) and Night (starry) modes */}
+        {isDark && activeKey === 'quests' && (
           <div
-            className={`absolute inset-0 overflow-hidden ${
+            className={`absolute inset-0 overflow-hidden [contain:paint] ${
               theme === 'starry' ? 'storybook-firefly--starry' : 'storybook-firefly--evening'
             }`}
           >
@@ -669,7 +679,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
       {showButterflies && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-[15] overflow-hidden pointer-events-none select-none print:hidden"
+          className="fixed inset-0 z-[15] overflow-hidden pointer-events-none select-none print:hidden [contain:paint]"
         >
           {BUTTERFLIES.map((bf, idx) => {
             const wingMain = isDark ? '#FDE68A' : bf.color;

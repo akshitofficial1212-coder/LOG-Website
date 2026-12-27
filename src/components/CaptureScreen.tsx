@@ -291,7 +291,7 @@ export const CaptureScreen: React.FC = () => {
 
           {/* Progressive-Disclosure Draft Memory Card */}
           {engine.draft && (
-            <section className="animate-pop-in rounded-2xl bg-cream-card/90 backdrop-blur-md border border-outline-variant/75 p-3.5 sm:p-4 flex flex-col gap-2.5 shadow-sm">
+            <section className="animate-pop-in rounded-2xl bg-cream-card md:bg-cream-card/90 md:backdrop-blur-md border border-outline-variant/75 p-3.5 sm:p-4 flex flex-col gap-2.5 shadow-sm">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant">
                   <span className="font-friendly text-sm font-bold text-ink-black">Draft Memory</span>

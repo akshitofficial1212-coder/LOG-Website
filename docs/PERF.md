@@ -6,21 +6,21 @@ Measured from `npm run build` on 2026-12-27.
 
 | Metric | Measured | Budget | Status |
 | --- | --- | --- | --- |
-| Largest JS chunk (`index-BJGJ33C1.js`) | 211.9 KB gzip (725.1 KB raw) | < 400.0 KB gzip | PASS |
-| Total JS (11 chunks) | 282.3 KB gzip (1042.0 KB raw) | — | — |
-| Total CSS (1 files) | 24.0 KB gzip (142.0 KB raw) | — | — |
-| Milestone emblems (18 files) | 138.8 KB | < 200.0 KB | PASS |
+| Largest JS chunk (`index-Dkv67F2O.js`) | 219.3 KB gzip (1041.1 KB raw) | < 400.0 KB gzip | PASS |
+| Total JS (10 chunks) | 302.6 KB gzip (1444.9 KB raw) | — | — |
+| Total CSS (1 files) | 26.3 KB gzip (185.9 KB raw) | — | — |
+| Milestone emblems (19 files) | 115.0 KB | < 200.0 KB | PASS |
 | README screenshots (3 files) | 695.0 KB | — | — |
 
 ## Heaviest Build Assets
 
 | Asset | Raw | Gzip |
 | --- | --- | --- |
-| `index-BJGJ33C1.js` | 725.1 KB | 211.9 KB |
-| `PassportScreen-CKX6esMv.js` | 144.2 KB | 30.4 KB |
-| `index-f8bh0cO2.css` | 142.0 KB | 24.0 KB |
-| `QuestMapScreen-B2SZqpMO.js` | 63.0 KB | 14.9 KB |
-| `FamilyCircleScreen-DIEPYUQ1.js` | 53.4 KB | 11.8 KB |
+| `index-Dkv67F2O.js` | 1041.1 KB | 219.3 KB |
+| `PassportScreen-BXZH16qo.js` | 175.1 KB | 35.5 KB |
+| `index-CfmcbODW.css` | 185.9 KB | 26.3 KB |
+| `QuestMapScreen-J56v6CZv.js` | 89.1 KB | 18.7 KB |
+| `FamilyCircleScreen-SMl03I_l.js` | 76.8 KB | 15.4 KB |
 
 ## Offline Verification
 

@@ -227,7 +227,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
       {selectedQuest && (
         <div
           role="presentation"
-          className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-black/[0.02] backdrop-blur-md p-0 sm:p-4 transition-opacity duration-200 focus:outline-none ${
+          className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 md:bg-ink-black/[0.02] md:backdrop-blur-md p-0 sm:p-4 transition-opacity duration-200 focus:outline-none ${
             isDismissingSheet ? 'opacity-0' : 'opacity-100'
           }`}
           onClick={(e) => {
@@ -247,7 +247,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
               !sheetEntered && !isDraggingSheet && dragY === 0 && !isDismissingSheet
                 ? 'animate-sheet-enter '
                 : ''
-            }w-full max-w-2xl max-h-[88dvh] overscroll-contain overflow-y-auto rounded-t-[28px] sm:rounded-3xl bg-white/[0.02] dark:bg-white/[0.02] backdrop-blur-xl backdrop-saturate-150 border border-white/35 dark:border-white/15 shadow-[0_24px_60px_rgba(20,30,60,0.14),inset_0_1px_0_rgba(255,255,255,0.45)] p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-5 will-change-transform`}
+            }w-full max-w-2xl max-h-[88dvh] overscroll-contain overflow-y-auto rounded-t-[28px] sm:rounded-3xl bg-cream-card md:bg-white/[0.02] dark:md:bg-white/[0.02] md:backdrop-blur-xl md:backdrop-saturate-150 border border-outline-variant/80 md:border-white/35 dark:md:border-white/15 shadow-[0_24px_60px_rgba(20,30,60,0.14),inset_0_1px_0_rgba(255,255,255,0.45)] p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-5`}
             style={
               sheetEntered || isDraggingSheet || dragY !== 0 || isDismissingSheet
                 ? {
@@ -307,7 +307,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
                   type="button"
                   onClick={dismissSheet}
                   aria-label="Close quest details"
-                  className="min-w-[44px] min-h-[44px] rounded-full bg-white/[0.02] dark:bg-white/[0.02] backdrop-blur-md border border-white/35 dark:border-white/15 text-ink-black flex items-center justify-center hover:bg-white/20 dark:hover:bg-white/10 cursor-pointer shrink-0 transition-colors"
+                  className="min-w-[44px] min-h-[44px] rounded-full bg-surface-low md:bg-white/[0.02] dark:md:bg-white/[0.02] md:backdrop-blur-md border border-outline-variant/70 md:border-white/35 dark:md:border-white/15 text-ink-black flex items-center justify-center hover:bg-surface-container md:hover:bg-white/20 dark:hover:bg-white/10 cursor-pointer shrink-0 transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -320,7 +320,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
 
             {/* Dual Fun Facts */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-sun-gold-light/[0.02] dark:bg-sun-gold/[0.02] backdrop-blur-md border border-sun-gold/35 p-4">
+              <div className="rounded-2xl bg-sun-gold-light/90 md:bg-sun-gold-light/[0.02] dark:bg-[#1E1B4B] dark:md:bg-sun-gold/[0.02] md:backdrop-blur-md border border-sun-gold/35 p-4">
                 <p className="font-friendly text-xs font-extrabold text-ink-black">
                   Upcoming Quest Teaser
                 </p>
@@ -329,10 +329,10 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
                 </p>
               </div>
               <div
-                className={`rounded-2xl border backdrop-blur-md p-4 flex items-center gap-3 ${
+                className={`rounded-2xl border md:backdrop-blur-md p-4 flex items-center gap-3 ${
                   isMilestoneCompleted(progressMap[selectedQuest.id])
-                    ? 'bg-meadow-light/[0.02] dark:bg-meadow-green/[0.02] border-meadow-green/35'
-                    : 'bg-white/[0.02] dark:bg-white/[0.02] border-white/35 dark:border-white/15'
+                    ? 'bg-meadow-light/80 md:bg-meadow-light/[0.02] dark:bg-meadow-green/20 dark:md:bg-meadow-green/[0.02] border-meadow-green/35'
+                    : 'bg-surface-low md:bg-white/[0.02] dark:md:bg-white/[0.02] border-outline-variant/70 md:border-white/35 dark:md:border-white/15'
                 }`}
               >
                 {isMilestoneCompleted(progressMap[selectedQuest.id]) && (
@@ -363,7 +363,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
               const questEntries = momentsByQuestId[selectedQuest.id] ?? [];
               const isOpen = sheetSections.moments;
               return (
-                <div className="rounded-2xl border border-white/35 dark:border-white/15 bg-white/[0.02] dark:bg-white/[0.02] backdrop-blur-md overflow-hidden">
+                <div className="rounded-2xl border border-outline-variant/70 md:border-white/35 dark:md:border-white/15 bg-surface-low md:bg-white/[0.02] dark:md:bg-white/[0.02] md:backdrop-blur-md overflow-hidden">
                   <button
                     type="button"
                     aria-expanded={isOpen}
@@ -407,7 +407,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
               ).length;
               const isOpen = sheetSections.sideQuests;
               return (
-                <div className="rounded-2xl border border-white/35 dark:border-white/15 bg-white/[0.02] dark:bg-white/[0.02] backdrop-blur-md overflow-hidden">
+                <div className="rounded-2xl border border-outline-variant/70 md:border-white/35 dark:md:border-white/15 bg-surface-low md:bg-white/[0.02] dark:md:bg-white/[0.02] md:backdrop-blur-md overflow-hidden">
                   <button
                     type="button"
                     aria-expanded={isOpen}
@@ -432,10 +432,10 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
                             key={sq.id}
                             type="button"
                             onClick={() => void toggleSideQuest(selectedQuest.id, sq.id)}
-                            className={`w-full text-left rounded-xl border backdrop-blur-sm p-3 flex items-start gap-3 transition-colors cursor-pointer ${
+                            className={`w-full text-left rounded-xl border md:backdrop-blur-sm p-3 flex items-start gap-3 transition-colors cursor-pointer ${
                               done
-                                ? 'bg-meadow-light/[0.02] dark:bg-meadow-green/[0.02] border-meadow-green/40'
-                                : 'bg-white/[0.02] dark:bg-white/[0.02] border-white/30 dark:border-white/15 hover:bg-white/18 dark:hover:bg-white/10'
+                                ? 'bg-meadow-light/80 md:bg-meadow-light/[0.02] dark:bg-meadow-green/20 dark:md:bg-meadow-green/[0.02] border-meadow-green/40'
+                                : 'bg-cream-card md:bg-white/[0.02] dark:md:bg-white/[0.02] border-outline-variant/70 md:border-white/30 dark:md:border-white/15 hover:bg-surface-container md:hover:bg-white/18 dark:hover:bg-white/10'
                             }`}
                           >
                             <CheckCircle2
@@ -483,7 +483,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
             )}
 
             {selectedQuest.isDentalQuest && selectedQuest.actNumber >= 7 && (
-              <div className="rounded-2xl bg-white/[0.02] dark:bg-white/[0.02] backdrop-blur-md border border-white/35 dark:border-white/15 overflow-hidden">
+              <div className="rounded-2xl bg-surface-low md:bg-white/[0.02] dark:md:bg-white/[0.02] md:backdrop-blur-md border border-outline-variant/70 md:border-white/35 dark:md:border-white/15 overflow-hidden">
                 <button
                   type="button"
                   aria-expanded={sheetSections.dental}
@@ -509,7 +509,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
                     {PERMANENT_DENTAL_PHASES.map((phase) => (
                       <div
                         key={phase.ageLabel}
-                        className="rounded-xl bg-white/[0.02] dark:bg-white/[0.02] backdrop-blur-sm border border-white/30 dark:border-white/15 px-3.5 py-2.5 flex flex-col gap-0.5"
+                        className="rounded-xl bg-cream-card md:bg-white/[0.02] dark:md:bg-white/[0.02] md:backdrop-blur-sm border border-outline-variant/70 md:border-white/30 dark:md:border-white/15 px-3.5 py-2.5 flex flex-col gap-0.5"
                       >
                         <div className="flex items-baseline justify-between gap-2 flex-wrap">
                           <span className="font-friendly text-xs font-bold text-ink-black">
@@ -552,7 +552,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
       {selectedSubQuest && (
         <div
           role="presentation"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-black/[0.02] backdrop-blur-md p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 md:bg-ink-black/[0.02] md:backdrop-blur-md p-0 sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) onSelectSubQuest(null);
           }}
@@ -562,7 +562,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="sub-quest-title"
-            className="animate-sheet-enter w-full max-w-md rounded-t-[28px] sm:rounded-3xl bg-white/[0.02] dark:bg-white/[0.02] backdrop-blur-xl backdrop-saturate-150 border border-white/35 dark:border-white/15 shadow-[0_24px_60px_rgba(20,30,60,0.14),inset_0_1px_0_rgba(255,255,255,0.45)] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-4 focus:outline-none"
+            className="animate-sheet-enter w-full max-w-md rounded-t-[28px] sm:rounded-3xl bg-cream-card md:bg-white/[0.02] dark:md:bg-white/[0.02] md:backdrop-blur-xl md:backdrop-saturate-150 border border-outline-variant/80 md:border-white/35 dark:md:border-white/15 shadow-[0_24px_60px_rgba(20,30,60,0.14),inset_0_1px_0_rgba(255,255,255,0.45)] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-4 focus:outline-none"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -580,7 +580,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
                 type="button"
                 onClick={() => onSelectSubQuest(null)}
                 aria-label="Close sub-milestone details"
-                className="min-w-[44px] min-h-[44px] rounded-full bg-white/[0.02] dark:bg-white/[0.02] backdrop-blur-md border border-white/35 dark:border-white/15 text-ink-black flex items-center justify-center hover:bg-white/20 dark:hover:bg-white/10 cursor-pointer shrink-0 transition-colors"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-surface-low md:bg-white/[0.02] dark:md:bg-white/[0.02] md:backdrop-blur-md border border-outline-variant/70 md:border-white/35 dark:md:border-white/15 text-ink-black flex items-center justify-center hover:bg-surface-container md:hover:bg-white/20 dark:hover:bg-white/10 cursor-pointer shrink-0 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -637,7 +637,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
                       onSelectSubQuest(null);
                       onSelectQuest(q);
                     }}
-                    className="min-h-[44px] w-full px-4 rounded-xl bg-white/[0.02] dark:bg-white/[0.02] backdrop-blur-md border border-white/35 dark:border-white/15 font-friendly text-xs font-semibold text-ink-black hover:bg-white/20 dark:hover:bg-white/10 cursor-pointer transition-colors"
+                    className="min-h-[44px] w-full px-4 rounded-xl bg-surface-low md:bg-white/[0.02] dark:md:bg-white/[0.02] md:backdrop-blur-md border border-outline-variant/70 md:border-white/35 dark:md:border-white/15 font-friendly text-xs font-semibold text-ink-black hover:bg-surface-container md:hover:bg-white/20 dark:hover:bg-white/10 cursor-pointer transition-colors"
                   >
                     Open Full Milestone ({shortLabels[selectedSubQuest.quest.id] ?? selectedSubQuest.quest.title})
                   </button>

@@ -111,7 +111,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
         {/* Bottom Cozy Cottage Family Summary */}
         <div className="p-4 flex flex-col gap-2">
-          <div className="rounded-2xl overflow-hidden bg-surface-lowest/85 backdrop-blur-sm border border-outline-variant/80 flex flex-col shadow-xs">
+          <div className="rounded-2xl overflow-hidden bg-surface-lowest md:bg-surface-lowest/85 md:backdrop-blur-sm border border-outline-variant/80 flex flex-col shadow-xs">
             <div className="h-20 w-full overflow-hidden relative">
               <img
                 src={APP_IMAGES.cottageFoxRoom.src}

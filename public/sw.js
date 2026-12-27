@@ -1,4 +1,4 @@
-const CACHE_NAME = 'log-app-shell-v3';
+const CACHE_NAME = 'log-app-shell-v4';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.json',
@@ -14,7 +14,7 @@ function isStaleWhileRevalidateAsset(pathname) {
     pathname === '/apple-touch-icon.png' ||
     pathname === '/manifest.json' ||
     /^\/pwa-.*\.png$/.test(pathname) ||
-    /^\/assets\/milestone-icons\/.*\.svg$/.test(pathname) ||
+    /^\/assets\/milestone-icons\/.*\.(png|svg)$/.test(pathname) ||
     /^\/assets\/.*$/.test(pathname)
   );
 }

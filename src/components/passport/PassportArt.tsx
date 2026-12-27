@@ -81,7 +81,7 @@ export const DotMatrixFoxLogo: React.FC<{
   if (variant === 'deboss') {
     return (
       <svg viewBox="0 0 240 240" className="w-[104px] h-[104px]" aria-hidden="true">
-        <g fill={starry ? '#120f30' : '#0f3e26'} opacity="0.72">
+        <g fill={starry ? '#030304' : '#040404'} opacity="0.82">
           {dots.map((d, idx) => (
             <circle key={idx} cx={d.cx} cy={d.cy} r={d.r} opacity={d.shade} />
           ))}
