@@ -1,0 +1,50 @@
+diff --git a/scripts/logic-tests.ts b/scripts/logic-tests.ts
+index 8fd10e5..2639a51 100644
+--- a/scripts/logic-tests.ts
++++ b/scripts/logic-tests.ts
+@@ -331,11 +331,15 @@ check('tooth toggle: unchecking never warns, a prerequisite gap does', () => {
+ 
+ // ---------------------------------------------------------- passport metrics
+ check('passport: counts entries, formats, days and months', () => {
++  // Local-time instants: the passport groups by the device's local day, so two
++  // UTC strings eight hours apart can land on two different local days.
+   const entries = [
+-    entry('a', '2025-03-02T10:00:00.000Z', { format: 'voice', milestoneId: 'q-3-1' }),
+-    entry('b', '2025-03-02T18:00:00.000Z'),
+-    entry('c', '2025-07-10T10:00:00.000Z', { format: 'voice' }),
+-    entry('d', '2026-01-01T10:00:00.000Z'),
++    entry('a', new Date(2025, 2, 2, 10, 0).toISOString(), { format: 'voice', milestoneId: 'q-3-1' }),
++    entry('b', new Date(2025, 2, 2, 18, 0).toISOString()),
++    entry('c', new Date(2025, 6, 10, 10, 0).toISOString(), { format: 'voice' }),
++    // Explicit year: in UTC+13 the local 1 Jan instant is 31 Dec in UTC, so the
++    // helper's UTC-derived year would put it in 2025.
++    entry('d', new Date(2026, 0, 1, 10, 0).toISOString(), { year: 2026 }),
+   ];
+   const stats = computePassportYearStats(profile, entries, progressMap, 2025);
+   assert.equal(stats.totalEntries, 3);
+@@ -844,8 +848,10 @@ check('VAD: voice band sums 300-3400 Hz, floor tracks room noise, single loud fr
+ 
+ // ------------------------------------------------------------ Family Circle
+ check('family: week key is the ISO week of the local date', () => {
+-  assert.equal(getWeekKey('2026-12-26T10:00:00+05:30'), '2026-W52');
+-  assert.equal(getWeekKey('2025-12-29T09:00:00+05:30'), '2026-W01');
++  // Local-time constructors: these helpers read the device's own calendar date,
++  // so a fixed +05:30 string would fail on a machine in another timezone.
++  assert.equal(getWeekKey(new Date(2026, 11, 26, 10, 0)), '2026-W52');
++  assert.equal(getWeekKey(new Date(2025, 11, 29, 9, 0)), '2026-W01');
+   assert.equal(getWeekKey('not a date'), '');
+ });
+ 
+@@ -1054,9 +1060,9 @@ check('family: store round-trip — members, voices, pages and pairs persist loc
+ 
+ // ------------------------------------------------------- Jaya's nudge (Token Factory)
+ check('nudge: date key is local and daysSince counts whole days', () => {
+-  assert.equal(localDateKey('2026-12-26T10:00:00+05:30'), '2026-12-26');
+-  assert.equal(daysSince('2026-12-20T00:00:00', '2026-12-26'), 6);
+-  assert.equal(daysSince('2026-12-26T00:00:00', '2026-12-26'), 0);
++  assert.equal(localDateKey(new Date(2026, 11, 26, 10, 0)), '2026-12-26');
++  assert.equal(daysSince(new Date(2026, 11, 20, 0, 0).toISOString(), '2026-12-26'), 6);
++  assert.equal(daysSince(new Date(2026, 11, 26, 0, 0).toISOString(), '2026-12-26'), 0);
+ });
+ 
+ check('nudge: quiet hours are 21:00 to 08:00', () => {

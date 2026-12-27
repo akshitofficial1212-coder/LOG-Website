@@ -9,7 +9,7 @@ interface MilestoneMedallionIconProps {
 }
 
 const MILESTONE_SVG_MAP: Record<string, string> = {
-  'q-1-1': '03_cooing_voice.svg',
+  'q-1-1': '01_first_smile.svg',
   'q-2-1': '03_cooing_voice.svg',
   'q-2-2': '04_rolling_over.svg',
   'q-3-1': '07_first_tooth.svg',
