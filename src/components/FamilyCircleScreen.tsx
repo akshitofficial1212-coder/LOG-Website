@@ -198,6 +198,7 @@ export const FamilyCircleScreen: React.FC = () => {
   // ------------------------------------------------------- Jaya's pen (Token Factory)
   const [pen, setPen] = useState<string>(() => loadJayaPen());
   const [pens, setPens] = useState<JayaPen[]>(JAYA_PENS);
+  const [penOpen, setPenOpen] = useState(false);
   useEffect(() => {
     let cancelled = false;
     void listTokenFactoryModels().then((models) => {
@@ -281,7 +282,7 @@ export const FamilyCircleScreen: React.FC = () => {
     setLetters(addWeeklyLetter(next));
     setLetterBusy(false);
     pushToast({
-      title: source === 'local' ? 'Sunday letter kept on this device' : 'Sunday letter written',
+      title: source === 'local' ? 'Letter kept on this device' : 'Letter written',
       subtitle:
         source === 'cowork'
           ? 'Your Cowork agent wrote this week’s letter.'
@@ -323,7 +324,7 @@ export const FamilyCircleScreen: React.FC = () => {
 
   const shareLetter = useCallback(async () => {
     if (!currentLetter) return;
-    const result = await shareCardNoteWithFamily(currentLetter.subject || 'Sunday letter', currentLetter.letter);
+    const result = await shareCardNoteWithFamily(currentLetter.subject || 'Letter', currentLetter.letter);
     if (result.method === 'copied') {
       pushToast({ title: 'Letter copied', subtitle: 'Paste it wherever the family talks.', tone: 'meadow' });
     }
@@ -687,23 +688,20 @@ export const FamilyCircleScreen: React.FC = () => {
   const canAddMoreVoices = weekVoices.length < MAX_VOICES_PER_PAGE;
 
   return (
-    <main className="flex-1 px-4 sm:px-8 pt-4 pb-40 lg:pb-16">
-      <div className="max-w-3xl mx-auto">
-        <header className="mb-4">
-          <p className="font-friendly text-xs font-bold uppercase tracking-[0.18em] text-meadow-green">
-            Family Circle
-          </p>
+    <main className="flex-1 px-4 sm:px-8 pt-4 pb-28 lg:pb-16">
+      <div className="max-w-2xl mx-auto">
+        <header className="mb-4 rounded-3xl border border-outline-variant bg-cream-card/92 p-4 shadow-xs backdrop-blur-sm">
           <h1 className="font-storybook text-2xl sm:text-3xl font-bold text-ink-black leading-tight">
             One question. Every voice. One page.
           </h1>
           <p className="font-friendly text-sm text-on-surface-variant mt-1">
-            No chat, no likes, no one in charge. The family speaks once a week and Jaya threads the voices into a
-            page for {childName || 'your little one'}’s book.
+            One question a week. Everyone answers in their own language — Jaya turns it into a page for{' '}
+            {childName || 'your little one'}’s book.
           </p>
         </header>
 
         {nudge && !nudgeDismissed && (
-          <div className="mb-4 rounded-3xl border border-meadow-green/40 bg-meadow-light/50 p-4">
+          <div className="mb-4 rounded-3xl border border-meadow-green/40 bg-cream-card/95 p-4 shadow-xs backdrop-blur-sm">
             <div className="flex items-start gap-2">
               <Bell className="w-5 h-5 text-meadow-green shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
@@ -741,7 +739,7 @@ export const FamilyCircleScreen: React.FC = () => {
                 </div>
                 {notifState === 'denied' && (
                   <p className="font-friendly text-xs text-on-surface-variant mt-1">
-                    Notifications are blocked in this browser’s site settings.
+                    Notifications are blocked in your browser settings.
                   </p>
                 )}
                 {notifState === 'unsupported' && (
@@ -762,7 +760,7 @@ export const FamilyCircleScreen: React.FC = () => {
           </div>
         )}
 
-        <div className="flex gap-2 mb-4" role="tablist" aria-label="Family Circle">
+        <div className="flex gap-2 mb-4" role="tablist" aria-label="Family">
           <button
             type="button"
             role="tab"
@@ -813,11 +811,7 @@ export const FamilyCircleScreen: React.FC = () => {
               <p className="font-storybook text-xl sm:text-2xl font-bold text-ink-black mt-2 leading-snug">
                 {questionText}
               </p>
-              <p className="font-friendly text-xs text-on-surface-variant mt-2">
-                Pass the phone around. Amma can speak in Hindi, Ajji in Tamil — every voice is kept in the language
-                it was given in.
-              </p>
-            </div>
+              </div>
 
             <div className="rounded-3xl border border-outline-variant bg-cream-card p-4 shadow-xs">
               <div className="flex items-center justify-between gap-2 mb-2">
@@ -833,7 +827,9 @@ export const FamilyCircleScreen: React.FC = () => {
 
               {weekVoices.length === 0 ? (
                 <p className="font-friendly text-sm text-on-surface-variant">
-                  No voice yet. Tap a name below and answer in one sentence — that is enough.
+                  {members.length === 0
+                    ? 'Add someone below to start this week’s page.'
+                    : 'No voice yet. Tap a name to speak.'}
                 </p>
               ) : (
                 <ul className="flex flex-col gap-2">
@@ -895,11 +891,6 @@ export const FamilyCircleScreen: React.FC = () => {
                         </button>
                       );
                     })}
-                    {members.length === 0 && (
-                      <p className="font-friendly text-sm text-on-surface-variant">
-                        Add your first family member below.
-                      </p>
-                    )}
                   </div>
 
                   {speakingAs && (
@@ -1008,34 +999,60 @@ export const FamilyCircleScreen: React.FC = () => {
               </div>
             </div>
 
-            <label className="flex items-center gap-2 font-friendly text-xs text-on-surface-variant">
-              <span className="font-bold uppercase tracking-wide">Jaya’s pen</span>
-              <select
-                value={pen}
-                onChange={(e) => {
-                  setPen(e.target.value);
-                  saveJayaPen(e.target.value);
-                }}
-                aria-label="Which model writes the page"
-                className="min-h-[40px] flex-1 rounded-2xl border border-outline-variant bg-cream-card px-2 font-friendly text-xs text-ink-black"
-              >
-                {pens.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label} — {p.note}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="rounded-2xl border border-outline-variant bg-cream-card/92 px-3.5 py-2 shadow-xs backdrop-blur-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-friendly text-xs text-on-surface-variant truncate">
+                  <strong className="font-bold uppercase tracking-wide">Jaya’s pen</strong> ·{' '}
+                  {pens.find((p) => p.id === pen)?.label ?? 'Sarvam 105B'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPenOpen((v) => !v)}
+                  aria-expanded={penOpen}
+                  className="min-h-[36px] px-2.5 rounded-xl font-friendly text-xs font-bold text-meadow-green hover:bg-surface-low cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  {penOpen ? 'Done' : 'Change'}
+                </button>
+              </div>
+              {penOpen && (
+                <label className="mt-2 flex items-center gap-2 font-friendly text-xs text-on-surface-variant">
+                  <span className="font-bold uppercase tracking-wide whitespace-nowrap shrink-0">Model</span>
+                  <select
+                    value={pen}
+                    onChange={(e) => {
+                      setPen(e.target.value);
+                      saveJayaPen(e.target.value);
+                    }}
+                    aria-label="Which model writes the page"
+                    className="min-h-[40px] flex-1 min-w-0 rounded-2xl border border-outline-variant bg-cream-card px-2 font-friendly text-xs text-ink-black"
+                  >
+                    {pens.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label} — {p.note}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
 
-            <button
-              type="button"
-              onClick={() => void weavePage()}
-              disabled={weaving || weekVoices.length === 0}
-              className="min-h-[52px] rounded-3xl bg-ink-black text-on-ink-black font-friendly text-base font-bold inline-flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
-            >
-              <Sparkles className="w-5 h-5" />
-              {weaving ? 'Jaya is threading the voices…' : 'Weave this week’s page'}
-            </button>
+            {weekVoices.length === 0 ? (
+              <p className="rounded-3xl border border-outline-variant bg-cream-card/95 px-5 py-3.5 text-center font-friendly text-sm font-semibold text-on-surface-variant shadow-xs backdrop-blur-sm">
+                {members.length === 0
+                  ? 'Add someone above and record a voice to weave this week’s page.'
+                  : 'Record or type at least one voice above to weave this week’s page.'}
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void weavePage()}
+                disabled={weaving}
+                className="min-h-[52px] rounded-3xl bg-ink-black text-on-ink-black font-friendly text-base font-bold inline-flex items-center justify-center gap-2 disabled:opacity-65 cursor-pointer"
+              >
+                <Sparkles className="w-5 h-5" />
+                {weaving ? 'Jaya is threading the voices…' : 'Weave this week’s page'}
+              </button>
+            )}
 
             {currentPage && (
               <article className="rounded-3xl border border-meadow-green/40 bg-cream-card p-5 shadow-xs">
@@ -1079,8 +1096,7 @@ export const FamilyCircleScreen: React.FC = () => {
                 {chosenElderQuestion.text}
               </p>
               <p className="font-friendly text-xs text-on-surface-variant mt-2">
-                Ask an elder the question the child is living right now. Jaya sets the two moments side by side —
-                neither one is the lesson.
+                One question to an elder about their own childhood.
               </p>
             </div>
 
@@ -1186,7 +1202,7 @@ export const FamilyCircleScreen: React.FC = () => {
                 Or let Jaya ring
               </p>
               <p className="font-friendly text-xs text-on-surface-variant mt-1">
-                Voice Agents places a call and asks the elder this question by voice.
+                Jaya calls and asks this question aloud.
               </p>
               <div className="flex flex-wrap gap-2 mt-2">
                 <input
@@ -1209,15 +1225,25 @@ export const FamilyCircleScreen: React.FC = () => {
               {callNote && <p className="font-friendly text-xs text-ink-black/80 mt-2">{callNote}</p>}
             </div>
 
-            <button
-              type="button"
-              onClick={() => void writeThread()}
-              disabled={writingThread || !elder || !childMomentText.trim() || !elderAnswer.trim()}
-              className="min-h-[52px] rounded-3xl bg-ink-black text-on-ink-black font-friendly text-base font-bold inline-flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
-            >
-              <Sparkles className="w-5 h-5" />
-              {writingThread ? 'Jaya is listening to both…' : 'Join the two childhoods'}
-            </button>
+            {!elder || !childMomentText.trim() || !elderAnswer.trim() ? (
+              <p className="rounded-3xl border border-outline-variant bg-cream-card/95 px-5 py-3.5 text-center font-friendly text-sm font-semibold text-on-surface-variant shadow-xs backdrop-blur-sm">
+                {!elder
+                  ? 'Pick an elder above and add both memories to join them.'
+                  : !elderAnswer.trim()
+                    ? `Add ${elder.name}’s memory above to join the two childhoods.`
+                    : 'Add the child’s memory above to join the two childhoods.'}
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void writeThread()}
+                disabled={writingThread}
+                className="min-h-[52px] rounded-3xl bg-ink-black text-on-ink-black font-friendly text-base font-bold inline-flex items-center justify-center gap-2 disabled:opacity-65 cursor-pointer"
+              >
+                <Sparkles className="w-5 h-5" />
+                {writingThread ? 'Jaya is listening to both…' : 'Join the two childhoods'}
+              </button>
+            )}
 
             {thread && (
               <article className="rounded-3xl border border-meadow-green/40 bg-cream-card p-5 shadow-xs">
@@ -1237,7 +1263,9 @@ export const FamilyCircleScreen: React.FC = () => {
 
             {thenNowPages.length > 0 && (
               <div>
-                <h2 className="font-friendly text-sm font-bold text-ink-black mb-2">Saved pairs</h2>
+                <h2 className="inline-block rounded-xl border border-outline-variant bg-cream-card/92 px-3 py-1 font-friendly text-sm font-bold text-ink-black mb-2 shadow-xs backdrop-blur-sm">
+                  Saved pairs
+                </h2>
                 <ul className="flex flex-col gap-3">
                   {[...thenNowPages]
                     .reverse()
@@ -1272,17 +1300,17 @@ export const FamilyCircleScreen: React.FC = () => {
             )}
           </section>
         ) : (
-          <section aria-label="Sunday letter" className="flex flex-col gap-4">
+          <section aria-label="Letter" className="flex flex-col gap-4">
             <div className="rounded-3xl border border-outline-variant bg-cream-card p-5 shadow-xs">
               <p className="font-friendly text-xs font-bold uppercase tracking-wide text-on-surface-variant">
-                Sunday letter{weekRange ? ` · ${weekRange}` : ''}
+                Letter{weekRange ? ` · ${weekRange}` : ''}
               </p>
               <p className="font-storybook text-xl sm:text-2xl font-bold text-ink-black mt-2 leading-snug">
                 This week, in a letter for the family.
               </p>
               <p className="font-friendly text-xs text-on-surface-variant mt-2">
                 {weekEntries.length === 0
-                  ? 'No moments were saved this week — the letter can still be written.'
+                  ? 'Quiet week. The letter can still be written.'
                   : `${weekEntries.length} ${weekEntries.length === 1 ? 'moment was' : 'moments were'} saved this week.`}
               </p>
             </div>
@@ -1291,7 +1319,7 @@ export const FamilyCircleScreen: React.FC = () => {
               type="button"
               onClick={() => void writeLetter()}
               disabled={letterBusy}
-              className="min-h-[52px] rounded-3xl bg-ink-black text-on-ink-black font-friendly text-base font-bold inline-flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
+              className="min-h-[52px] rounded-3xl bg-ink-black text-on-ink-black font-friendly text-base font-bold inline-flex items-center justify-center gap-2 disabled:opacity-65 cursor-pointer"
             >
               <Sparkles className="w-5 h-5" />
               {letterBusy ? 'Jaya is writing the letter…' : 'Write this week’s letter'}
@@ -1343,11 +1371,6 @@ export const FamilyCircleScreen: React.FC = () => {
             )}
           </section>
         )}
-
-        <p className="font-friendly text-xs text-on-surface-variant mt-6 leading-relaxed">
-          Everything on this page stays on this device. No accounts, no messages, no notifications — one question a
-          week is the whole ritual. {ageLabel ? `${childName || 'Your child'} is ${ageLabel}.` : ''}
-        </p>
       </div>
     </main>
   );

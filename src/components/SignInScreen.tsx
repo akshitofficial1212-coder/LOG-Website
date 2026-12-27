@@ -213,8 +213,7 @@ export const SignInScreen: React.FC = () => {
             <div className="max-w-md text-center rounded-2xl bg-cream-paper border border-outline-variant/80 px-6 py-4 shadow-sm flex flex-col items-center gap-1">
               <LogWordmark className="text-3xl" />
               <p className="font-friendly text-sm font-semibold text-on-surface-variant mt-1 leading-relaxed">
-                Saved memories, photos, and milestones stay on this device. Voice commands are
-                processed securely via Sarvam AI.
+                Saved on this device. Voice replies go through Sarvam AI.
               </p>
             </div>
           </div>
@@ -232,7 +231,7 @@ export const SignInScreen: React.FC = () => {
                   {profile.hasCompletedProfileSetup ? 'Family Setup' : 'Begin Your Book'}
                 </h1>
                 <p className="font-friendly text-sm font-medium text-on-surface-variant leading-relaxed">
-                  Local-first setup for Jaya’s greetings and milestone age tips.
+                  Used for Jaya’s greetings and age tips.
                 </p>
                 {hasSampleData && (
                   <div className="mt-1.5 rounded-xl bg-sun-gold-light/70 border border-sun-gold/45 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
@@ -507,7 +506,7 @@ export const SignInScreen: React.FC = () => {
           >
             <ShieldCheck className="w-4 h-4 text-meadow-green shrink-0" />
             <span className="font-friendly text-xs sm:text-sm font-semibold text-on-surface-variant">
-              Saved locally; voice replies processed by Sarvam AI.
+              Saved on this device. Voice replies go through Sarvam AI.
             </span>
             <button
               type="button"

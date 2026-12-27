@@ -1,0 +1,84 @@
+diff --git a/src/components/FamilyCircleScreen.tsx b/src/components/FamilyCircleScreen.tsx
+index eaa8409..d168591 100644
+--- a/src/components/FamilyCircleScreen.tsx
++++ b/src/components/FamilyCircleScreen.tsx
+@@ -689,7 +689,7 @@ export const FamilyCircleScreen: React.FC = () => {
+   return (
+     <main className="flex-1 px-4 sm:px-8 pt-4 pb-40 lg:pb-16">
+       <div className="max-w-3xl mx-auto">
+-        <header className="mb-4">
++        <header className="mb-4 rounded-3xl border border-outline-variant bg-cream-card/92 p-4 shadow-xs backdrop-blur-sm">
+           <p className="font-friendly text-xs font-bold uppercase tracking-[0.18em] text-meadow-green">
+             Family Circle
+           </p>
+@@ -697,13 +697,13 @@ export const FamilyCircleScreen: React.FC = () => {
+             One question. Every voice. One page.
+           </h1>
+           <p className="font-friendly text-sm text-on-surface-variant mt-1">
+-            No chat, no likes, no one in charge. The family speaks once a week and Jaya threads the voices into a
+-            page for {childName || 'your little one'}’s book.
++            One question a week. Everyone answers in their own language — Jaya turns it into a page for{' '}
++            {childName || 'your little one'}’s book.
+           </p>
+         </header>
+ 
+         {nudge && !nudgeDismissed && (
+-          <div className="mb-4 rounded-3xl border border-meadow-green/40 bg-meadow-light/50 p-4">
++          <div className="mb-4 rounded-3xl border border-meadow-green/40 bg-cream-card/95 p-4 shadow-xs backdrop-blur-sm">
+             <div className="flex items-start gap-2">
+               <Bell className="w-5 h-5 text-meadow-green shrink-0 mt-0.5" />
+               <div className="flex-1 min-w-0">
+@@ -741,7 +741,7 @@ export const FamilyCircleScreen: React.FC = () => {
+                 </div>
+                 {notifState === 'denied' && (
+                   <p className="font-friendly text-xs text-on-surface-variant mt-1">
+-                    Notifications are blocked in this browser’s site settings.
++                    Notifications are blocked in your browser settings.
+                   </p>
+                 )}
+                 {notifState === 'unsupported' && (
+@@ -1008,7 +1008,7 @@ export const FamilyCircleScreen: React.FC = () => {
+               </div>
+             </div>
+ 
+-            <label className="flex items-center gap-2 font-friendly text-xs text-on-surface-variant">
++            <label className="flex items-center gap-2 font-friendly text-xs text-on-surface-variant rounded-2xl border border-outline-variant bg-cream-card/92 px-3 py-2 shadow-xs">
+               <span className="font-bold uppercase tracking-wide">Jaya’s pen</span>
+               <select
+                 value={pen}
+@@ -1344,9 +1344,9 @@ export const FamilyCircleScreen: React.FC = () => {
+           </section>
+         )}
+ 
+-        <p className="font-friendly text-xs text-on-surface-variant mt-6 leading-relaxed">
+-          Everything on this page stays on this device. No accounts, no messages, no notifications — one question a
+-          week is the whole ritual. {ageLabel ? `${childName || 'Your child'} is ${ageLabel}.` : ''}
++        <p className="font-friendly text-xs text-on-surface-variant mt-6 leading-relaxed rounded-2xl border border-outline-variant bg-cream-card/92 px-4 py-3 shadow-xs">
++          Stays on this device. No accounts, no messages.{' '}
++          {ageLabel ? `${childName || 'Your child'} is ${ageLabel}.` : ''}
+         </p>
+       </div>
+     </main>
+diff --git a/src/components/SignInScreen.tsx b/src/components/SignInScreen.tsx
+index 960f02a..d05ffa0 100644
+--- a/src/components/SignInScreen.tsx
++++ b/src/components/SignInScreen.tsx
+@@ -213,8 +213,7 @@ export const SignInScreen: React.FC = () => {
+             <div className="max-w-md text-center rounded-2xl bg-cream-paper border border-outline-variant/80 px-6 py-4 shadow-sm flex flex-col items-center gap-1">
+               <LogWordmark className="text-3xl" />
+               <p className="font-friendly text-sm font-semibold text-on-surface-variant mt-1 leading-relaxed">
+-                Saved memories, photos, and milestones stay on this device. Voice commands are
+-                processed securely via Sarvam AI.
++                Saved on this device. Voice replies go through Sarvam AI.
+               </p>
+             </div>
+           </div>
+@@ -232,7 +231,7 @@ export const SignInScreen: React.FC = () => {
+                   {profile.hasCompletedProfileSetup ? 'Family Setup' : 'Begin Your Book'}
+                 </h1>
+                 <p className="font-friendly text-sm font-medium text-on-surface-variant leading-relaxed">
+-                  Local-first setup for Jaya’s greetings and milestone age tips.
++                  Used for Jaya’s greetings and age tips.
+                 </p>
+                 {hasSampleData && (
+                   <div className="mt-1.5 rounded-xl bg-sun-gold-light/70 border border-sun-gold/45 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">

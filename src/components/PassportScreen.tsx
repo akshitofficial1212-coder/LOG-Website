@@ -138,12 +138,22 @@ export const PassportScreen: React.FC = () => {
   const isCompact = viewport.vw < 1024;
   const inPlaceWall = isCompact || zoom > 1.05;
 
+  const isClosedFront = spreadIndex === 0;
+  const isClosedBack = spreadIndex === TOTAL_LEAVES;
+
   const fitScale = useMemo(() => {
     const { vw, vh } = viewport;
-    const targetW = spreadIndex === 2 && wallOpen && !inPlaceWall ? 1320 : vw < 640 ? 990 : 1120;
+    const targetW =
+      spreadIndex === 2 && wallOpen && !inPlaceWall
+        ? 1320
+        : vw < 640
+          ? isClosedFront
+            ? 680
+            : 1020
+          : 1120;
     const targetH = vh < 680 ? 670 : 730;
     return Math.max(0.32, Math.min(vw / targetW, vh / targetH, 1.12));
-  }, [viewport, spreadIndex, wallOpen, inPlaceWall]);
+  }, [viewport, spreadIndex, wallOpen, inPlaceWall, isClosedFront]);
 
   const halfFitScale = useMemo(() => {
     const { vw, vh } = viewport;
@@ -305,7 +315,7 @@ export const PassportScreen: React.FC = () => {
         document.body.removeChild(ta);
       }
       pushToast({
-        title: 'Weekly letter copied',
+        title: 'Letter copied',
         subtitle: 'Paste into your Cowork agent.',
         tone: 'meadow',
       });
@@ -529,9 +539,6 @@ export const PassportScreen: React.FC = () => {
     ],
   );
 
-  const isClosedFront = spreadIndex === 0;
-  const isClosedBack = spreadIndex === TOTAL_LEAVES;
-
   return (
     <div
       className="passport-print-root fixed inset-0 z-40 overflow-hidden select-none"
@@ -567,11 +574,11 @@ export const PassportScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => void handleCopyWeeklyLetter()}
-              aria-label="Copy weekly letter prompt and summary for Cowork"
+              aria-label="Copy letter prompt and summary for Cowork"
               className="min-h-[44px] px-3 rounded-full bg-black/35 hover:bg-black/50 text-[#FFFDF8] flex items-center gap-1.5 backdrop-blur-md border border-white/15 transition-colors cursor-pointer"
             >
               <Mail className="w-3.5 h-3.5" />
-              <span className="bp-font-sans text-xs font-bold">Weekly letter</span>
+              <span className="bp-font-sans text-xs font-bold">Letter</span>
             </button>
             <div className="flex items-center rounded-full bg-black/35 backdrop-blur-md border border-white/15 p-1 text-white">
               <button
@@ -627,7 +634,9 @@ export const PassportScreen: React.FC = () => {
           onDoubleClick={handleStageDoubleClick}
         >
           <div
-            className="bp-book-scene relative flex items-center justify-center"
+            className={`bp-book-scene relative flex items-center justify-center ${
+              zoom <= 1.05 ? 'transition-transform duration-500 ease-out motion-reduce:transition-none' : ''
+            }`}
             data-hide-micro={effectiveScale < 0.58 ? 'true' : undefined}
             style={{
               width: `${SPREAD_W}px`,
@@ -651,9 +660,18 @@ export const PassportScreen: React.FC = () => {
               }}
             />
 
+            {/* Entrance wrapper separated from bookShiftX translateX so CSS animation never overrides centering */}
+            <div
+              className={isClosedFront ? 'bp-cover-enter relative' : 'relative'}
+              style={{
+                width: `${SPREAD_W}px`,
+                height: `${PAGE_H}px`,
+                transformStyle: 'preserve-3d',
+              }}
+            >
             {/* Sliding 3D Book Shell */}
             <div
-              className={`bp-book-shell relative ${isClosedFront ? 'bp-cover-enter' : ''}`}
+              className="bp-book-shell relative"
               style={{
                 width: `${SPREAD_W}px`,
                 height: `${PAGE_H}px`,
@@ -787,6 +805,7 @@ export const PassportScreen: React.FC = () => {
                   />
                 </div>
               )}
+            </div>
             </div>
           </div>
         </div>
