@@ -88,7 +88,7 @@ export const TourOverlay: React.FC = () => {
     const h = window.innerHeight;
     setViewport({ w, h });
 
-    const bottomBarEl = w < 1024 ? findVisibleTourTarget('bottom-bar') : null;
+    const bottomBarEl = findVisibleTourTarget('bottom-bar');
     if (bottomBarEl) {
       const barRect = bottomBarEl.getBoundingClientRect();
       setBottomBarHeight(Math.max(0, Math.round(h - barRect.top)));
@@ -237,18 +237,10 @@ export const TourOverlay: React.FC = () => {
 
   // Anchor the mascot directly on top of the lower tab bar (mobile/tablet) or flush on the
   // viewport bottom / sidebar spotlight edge (desktop) so the bust portrait never floats in air.
-  const isMobileOrTablet = viewport.w < 1024;
   const targetCoversBottom =
     Boolean(rect) &&
     rect!.top + rect!.height > viewport.h - 140 &&
     rect!.top > viewport.h * 0.45 &&
-    !appDialogOpen;
-
-  const targetCoversBottomLeftSidebar =
-    Boolean(rect) &&
-    !isMobileOrTablet &&
-    rect!.left < 280 &&
-    rect!.top + rect!.height > viewport.h - 150 &&
     !appDialogOpen;
 
   const spotlightBottomPx =
@@ -256,13 +248,9 @@ export const TourOverlay: React.FC = () => {
 
   const dockBottomPx = appDialogOpen
     ? 0
-    : isMobileOrTablet
-      ? bottomBarHeight > 0
-        ? bottomBarHeight
-        : spotlightBottomPx
-      : targetCoversBottomLeftSidebar && rect
-        ? Math.max(0, Math.round(viewport.h - rect.top))
-        : 0;
+    : bottomBarHeight > 0
+      ? bottomBarHeight
+      : spotlightBottomPx;
 
   // Use safe-area inset only when sitting flush against the viewport bottom edge (the tab bar
   // itself already accounts for env(safe-area-inset-bottom) when measured via getBoundingClientRect).

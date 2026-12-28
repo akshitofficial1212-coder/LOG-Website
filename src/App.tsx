@@ -15,7 +15,6 @@ import { LogProvider, useLog } from './context/LogContext';
 import { useLiteMode } from './hooks/useLiteMode';
 import { lazyWithRetry } from './lib/lazyWithRetry';
 import { isMapGatedForTour } from './lib/tourSteps';
-import { DemoShowcaseModal } from './components/tour/DemoShowcaseModal';
 import { TourOverlay } from './components/tour/TourOverlay';
 
 // Secondary views load on demand (with transient retry) and prefetch on idle right after first paint.
@@ -138,7 +137,6 @@ function LogRouter() {
     <>
       <div id="app-root">{body}</div>
       {tour.active && <TourOverlay />}
-      <DemoShowcaseModal />
     </>
   );
 }

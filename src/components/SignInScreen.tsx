@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Compass, Loader2, Phone, Play, Sparkles, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Compass, Loader2, Phone, UserRound, Users } from 'lucide-react';
 import { useLog } from '../context/LogContext';
-import { formatChildAge, calculateAgeMonths, hasOnboardingDetails } from '../lib/guardrails';
-import { getWeekKey } from '../lib/familyCircle';
-import { seedSampleFamilyData } from '../lib/familyCircleStore';
+import { formatChildAge, hasOnboardingDetails } from '../lib/guardrails';
 import { APP_IMAGES } from '../lib/images';
 import type { MascotKind } from '../lib/mascots';
 import { getJayaPhoneNumber } from '../lib/sarvam';
@@ -38,15 +36,12 @@ export const SignInScreen: React.FC = () => {
     profile,
     setScreen,
     updateProfile,
-    commitEntry,
     sarvamConfigured,
     sarvamStatusChecked,
     startTour,
     onboardingPreview,
     onboardingPreviewStep,
     endOnboardingPreview,
-    startDemoFromBeginning,
-    setDemoOpen,
   } = useLog();
 
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -90,7 +85,6 @@ export const SignInScreen: React.FC = () => {
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [dataRightsOpen, setDataRightsOpen] = useState(false);
   const [jayaPhoneNumber, setJayaPhoneNumber] = useState<string | null>(null);
-  const [sampleSeedPending, setSampleSeedPending] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -105,24 +99,6 @@ export const SignInScreen: React.FC = () => {
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const ageLabel = useMemo(() => formatChildAge(dob), [dob]);
   const currentYear = new Date().getFullYear();
-
-  const handleFillSampleData = () => {
-    const fourteenMonthsAgo = new Date();
-    fourteenMonthsAgo.setMonth(fourteenMonthsAgo.getMonth() - 14);
-    const yyyy = fourteenMonthsAgo.getFullYear();
-    const mm = String(fourteenMonthsAgo.getMonth() + 1).padStart(2, '0');
-    const dd = String(fourteenMonthsAgo.getDate()).padStart(2, '0');
-    setChildName('Aarav');
-    setDob(`${yyyy}-${mm}-${dd}`);
-    if (!primaryCaregiver.trim()) setPrimaryCaregiver('Priya');
-    if (!coCaregiver.trim()) setCoCaregiver('Rohan');
-    setLanguageCode('en-IN');
-    setSecondParentLanguageCode('hi-IN');
-    setSampleSeedPending(true);
-    setDetailsError('');
-    setStep(TOTAL_STEPS - 1);
-    // Intentionally leave consentChecked untouched so the DPDP gate remains manual.
-  };
 
   const hasAddedDetails = hasOnboardingDetails({
     childName,
@@ -159,72 +135,26 @@ export const SignInScreen: React.FC = () => {
       Boolean(profile.consentAt) &&
       profile.consentPolicyVersion === CURRENT_CONSENT_POLICY_VERSION;
     window.setTimeout(() => {
-      void (async () => {
-        if (sampleSeedPending) {
-          const daysAgoIso = (days: number) => {
-            const d = new Date();
-            d.setDate(d.getDate() - days);
-            return d.toISOString();
-          };
-          await commitEntry({
-            format: 'text',
-            transcript: 'Aarav lifted his head steadily during tummy time on the living room mat.',
-            mediaBlobs: [],
-            mediaTypes: [],
-            milestoneId: 'q-2-1',
-            verificationStatus: 'verified',
-            createdAt: daysAgoIso(210),
-            isSample: true,
-          });
-          await commitEntry({
-            format: 'text',
-            transcript: 'Aarav pointed at the window and said "baba" clearly for the first time.',
-            mediaBlobs: [],
-            mediaTypes: [],
-            milestoneId: 'q-3-2',
-            verificationStatus: 'verified',
-            createdAt: daysAgoIso(60),
-            isSample: true,
-          });
-          await commitEntry({
-            format: 'text',
-            transcript: 'Aarav took his first independent step across the park grass!',
-            mediaBlobs: [],
-            mediaTypes: [],
-            milestoneId: 'q-3-3',
-            verificationStatus: 'verified',
-            createdAt: new Date().toISOString(),
-            isSample: true,
-          });
-        }
-        const nextProfileData = {
-          childName: childName.trim(),
-          dob: dob.trim(),
-          fatherName: coCaregiver.trim(),
-          motherName: primaryCaregiver.trim(),
-          primaryParentName: primaryCaregiver.trim() || coCaregiver.trim() || profile.primaryParentName,
-          languageCode,
-          secondParentLanguageCode,
-          mascotId,
-          appStartYear: Math.min(currentYear, Math.max(2000, Math.round(Number(appStartYear) || currentYear))),
-          consentAt: keepExistingConsent ? profile.consentAt : new Date().toISOString(),
-          consentPolicyVersion: CURRENT_CONSENT_POLICY_VERSION,
-          completeSetup: true,
-        };
-        if (sampleSeedPending) {
-          seedSampleFamilyData(
-            { ...profile, ...nextProfileData, hasCompletedProfileSetup: true },
-            calculateAgeMonths(nextProfileData.dob),
-            getWeekKey(),
-          );
-        }
-        updateProfile(nextProfileData);
-        if (isWizardMode) {
-          endOnboardingPreview();
-          startTour();
-        }
-        setSubmitting(false);
-      })();
+      const nextProfileData = {
+        childName: childName.trim(),
+        dob: dob.trim(),
+        fatherName: coCaregiver.trim(),
+        motherName: primaryCaregiver.trim(),
+        primaryParentName: primaryCaregiver.trim() || coCaregiver.trim() || profile.primaryParentName,
+        languageCode,
+        secondParentLanguageCode,
+        mascotId,
+        appStartYear: Math.min(currentYear, Math.max(2000, Math.round(Number(appStartYear) || currentYear))),
+        consentAt: keepExistingConsent ? profile.consentAt : new Date().toISOString(),
+        consentPolicyVersion: CURRENT_CONSENT_POLICY_VERSION,
+        completeSetup: true,
+      };
+      updateProfile(nextProfileData);
+      if (isWizardMode) {
+        endOnboardingPreview();
+        startTour();
+      }
+      setSubmitting(false);
     }, 180);
   };
 
@@ -232,7 +162,7 @@ export const SignInScreen: React.FC = () => {
     <div className="min-h-[100svh] flex flex-col">
       <div className="flex-1 flex flex-col lg:grid lg:grid-cols-2 lg:items-stretch">
         {/* Illustrated Welcome Stage */}
-        <header className="relative h-56 sm:h-68 lg:h-auto lg:min-h-[100svh] overflow-hidden shrink-0 flex flex-col justify-between">
+        <header className="relative h-52 sm:h-60 md:h-48 lg:h-auto lg:min-h-[100svh] overflow-hidden shrink-0 flex flex-col justify-between">
           {/* Mobile top fox cottage banner */}
           <img
             src={APP_IMAGES.signinCottageFox.src}
@@ -254,7 +184,7 @@ export const SignInScreen: React.FC = () => {
                     endOnboardingPreview();
                     setScreen('quests');
                   }}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-2xl bg-cream-card/90 surface-frosted border border-outline-variant font-friendly text-sm font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-cream-card/78 hover:bg-cream-card/90 backdrop-blur-md font-friendly text-sm font-semibold text-ink-black neu-tint-recessed cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Back to Map</span>
@@ -265,7 +195,7 @@ export const SignInScreen: React.FC = () => {
                   type="button"
                   aria-label="Family circle"
                   onClick={() => setScreen('family')}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream-card/90 surface-frosted border border-outline-variant font-friendly text-xs font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream-card/78 hover:bg-cream-card/90 backdrop-blur-md font-friendly text-xs md:text-sm font-semibold text-ink-black neu-tint-recessed cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
                 >
                   <Users className="w-4 h-4 shrink-0" />
                   <span>Family</span>
@@ -275,7 +205,7 @@ export const SignInScreen: React.FC = () => {
                   aria-current="page"
                   aria-label="Family profile (current page)"
                   onClick={() => setScreen('profile')}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream-card/90 surface-frosted border border-meadow-green/60 font-friendly text-xs font-semibold text-meadow-green shadow-sm cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-meadow-light/95 font-friendly text-xs md:text-sm font-semibold text-meadow-green neu-tint-raised cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
                 >
                   <UserRound className="w-4 h-4 shrink-0" />
                   <span>Profile</span>
@@ -297,20 +227,14 @@ export const SignInScreen: React.FC = () => {
                 className="w-full h-auto object-cover"
               />
             </div>
-
-            <div className="max-w-md text-center rounded-2xl bg-cream-paper border border-outline-variant/80 px-6 py-4 shadow-sm flex flex-col items-center gap-1">
-              <LogWordmark className="h-11 w-auto" />
-              <p className="font-friendly text-sm font-semibold text-on-surface-variant mt-1 leading-relaxed">
-                Saved on this device. Voice replies go through Sarvam AI.
-              </p>
-            </div>
+            <LogWordmark className="h-11 w-auto drop-shadow-[0_2px_10px_rgba(255,253,248,0.65)]" />
           </div>
         </header>
 
         {/* Frosted Cream Family Signup / Profile Sheet */}
-        <main className="animate-sheet-enter relative z-10 -mt-7 lg:mt-0 flex-1 bg-cream-paper rounded-t-[32px] lg:rounded-none border-t lg:border-t-0 lg:border-l border-outline-variant/80 px-5 sm:px-10 lg:px-14 xl:px-20 pt-7 pb-[max(2rem,env(safe-area-inset-bottom))] flex flex-col justify-between gap-6 shadow-2xl lg:shadow-none">
+        <main className="animate-sheet-enter relative z-10 -mt-7 md:mt-0 flex-1 bg-cream-paper rounded-t-[32px] md:rounded-3xl lg:rounded-none md:max-w-xl md:w-full md:mx-auto lg:max-w-none lg:mx-0 md:my-6 lg:my-0 border-t md:border lg:border-t-0 lg:border-r-0 lg:border-b-0 lg:border-l border-outline-variant/80 px-5 sm:px-8 lg:px-14 xl:px-20 pt-7 pb-[max(2rem,env(safe-area-inset-bottom))] flex flex-col justify-between gap-6 shadow-2xl lg:shadow-none">
           {/* Subtle mobile bottom-sheet handle */}
-          <div className="lg:hidden w-10 h-1.5 rounded-full bg-outline-variant/80 mx-auto -mt-3 mb-1" aria-hidden="true" />
+          <div className="md:hidden w-10 h-1.5 rounded-full bg-outline-variant/80 mx-auto -mt-3 mb-1" aria-hidden="true" />
 
           <div className="w-full max-w-md mx-auto lg:my-auto flex flex-col gap-5">
             <div className="animate-stagger-item flex items-start justify-between gap-3" style={{ animationDelay: '50ms' }}>
@@ -331,23 +255,6 @@ export const SignInScreen: React.FC = () => {
               </div>
               <LogWordmark className="h-9 w-auto lg:hidden mt-1" />
             </div>
-
-            {isWizardMode && step === 0 && (
-              <div className="animate-stagger-item flex flex-col gap-3" style={{ animationDelay: '70ms' }}>
-                <button
-                  type="button"
-                  onClick={handleFillSampleData}
-                  className="chip-neu-raised min-h-[44px] w-full px-5 py-2.5 rounded-full font-friendly text-sm font-bold text-meadow-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 cursor-pointer"
-                >
-                  Try with sample data (Aarav, 14m)
-                </button>
-                <div className="flex items-center gap-3 text-xs font-friendly font-semibold text-on-surface-variant" aria-hidden="true">
-                  <span className="flex-1 h-px bg-outline-variant/80" />
-                  <span>or set up your own</span>
-                  <span className="flex-1 h-px bg-outline-variant/80" />
-                </div>
-              </div>
-            )}
 
             <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
               {isWizardMode && (
@@ -679,34 +586,14 @@ export const SignInScreen: React.FC = () => {
                 </div>
               )}
               {!isWizardMode && (
-                <div className="flex flex-col gap-2">
-                  <button
-                    type="button"
-                    onClick={() => startDemoFromBeginning({ startStep: 0, withSplash: true })}
-                    className="min-h-[48px] w-full px-4 rounded-xl bg-meadow-light/75 hover:bg-meadow-light border border-meadow-green/40 text-meadow-green font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
-                  >
-                    <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
-                    <span>Replay full demo from beginning</span>
-                  </button>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={startTour}
-                      className="min-h-[48px] w-full px-4 rounded-xl border border-outline-variant bg-surface-lowest hover:bg-surface-low text-ink-black font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
-                    >
-                      <Compass className="w-4 h-4 text-meadow-green shrink-0" aria-hidden="true" />
-                      <span>Show me around again</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDemoOpen(true)}
-                      className="min-h-[48px] w-full px-4 rounded-xl border border-outline-variant bg-surface-lowest hover:bg-surface-low text-ink-black font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
-                    >
-                      <Sparkles className="w-4 h-4 text-meadow-green shrink-0" aria-hidden="true" />
-                      <span>Demo Hub</span>
-                    </button>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  onClick={startTour}
+                  className="min-h-[48px] w-full px-4 rounded-xl border border-outline-variant bg-surface-lowest hover:bg-surface-low text-ink-black font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                >
+                  <Compass className="w-4 h-4 text-meadow-green shrink-0" aria-hidden="true" />
+                  <span>Show me around again</span>
+                </button>
               )}
             </form>
           </div>

@@ -311,6 +311,13 @@
   height: calc(4rem + env(safe-area-inset-bottom));
 }
 
+@media (min-width: 768px) {
+  .safe-bottom-bar {
+    padding-bottom: 0;
+    height: 4rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pop-in,
   .animate-sheet-enter,

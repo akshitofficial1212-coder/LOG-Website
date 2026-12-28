@@ -117,7 +117,6 @@ export const FamilyCircleScreen: React.FC = () => {
     pushToast,
     hasSampleData,
     sampleRevision,
-    seedSampleData,
     clearSampleData,
     voiceAgentConfigured,
   } = useLog();
@@ -717,110 +716,150 @@ export const FamilyCircleScreen: React.FC = () => {
   }, [askingAloud, chosenElderQuestion.text, profile.languageCode]);
 
   const canAddMoreVoices = weekVoices.length < MAX_VOICES_PER_PAGE;
-  const isFamilyEmpty =
-    weekVoices.length === 0 && !currentPage && thenNowPages.length === 0 && letters.length === 0;
 
   return (
-    <main className="flex-1 px-4 sm:px-8 pt-4 pb-28 lg:pb-16">
-      <div className="max-w-2xl mx-auto">
-        <header className="mb-4 rounded-3xl border border-outline-variant surface-baked p-4 shadow-xs">
-          <h1 className="font-storybook text-2xl sm:text-3xl font-bold text-ink-black leading-tight">
-            One question. Every voice. One page.
-          </h1>
-          <p className="font-friendly text-sm text-on-surface-variant mt-1">
-            One question a week for {childName || 'your little one'}’s book.
-          </p>
-        </header>
+    <main className="flex-1 px-4 md:px-6 lg:px-8 pt-4 md:pt-6 pb-28 lg:pb-32">
+      <div className="max-w-2xl md:max-w-3xl lg:max-w-5xl mx-auto">
+        <div className="lg:max-w-3xl lg:mx-auto">
+          <header className="mb-4 rounded-3xl border border-outline-variant surface-baked p-4 md:p-5 shadow-xs">
+            <h1 className="font-storybook text-2xl sm:text-3xl font-bold text-ink-black leading-tight">
+              One question. Every voice. One page.
+            </h1>
+            <p className="font-friendly text-sm text-on-surface-variant mt-1">
+              One question a week for {childName || 'your little one'}’s book.
+            </p>
+          </header>
 
-        {hasSampleData ? (
-          <div className="mb-4 px-4 py-2 rounded-2xl bg-sun-gold-light dark:bg-[#1E1B4B] border border-sun-gold/55 text-on-sun-gold dark:text-[#FDE68A] font-friendly text-xs font-semibold shadow-xs flex items-center justify-between gap-3 flex-wrap">
-            <span>Showing sample family voices, Then &amp; Now, and letter.</span>
-            <button
-              type="button"
-              onClick={() => void clearSampleData()}
-              className="font-friendly text-xs font-bold underline hover:opacity-80 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green rounded-sm"
-            >
-              Clear sample data
-            </button>
-          </div>
-        ) : isFamilyEmpty ? (
-          <div className="mb-4 rounded-3xl border border-meadow-green/35 surface-baked p-4 shadow-xs flex items-center justify-between gap-3 flex-wrap">
-            <div className="min-w-0 flex-1">
-              <p className="font-friendly text-sm font-bold text-ink-black">
-                See a full week in the Family tab
-              </p>
-              <p className="font-friendly text-xs text-on-surface-variant mt-0.5">
-                Loads multilingual voices, a woven page, Then &amp; Now, and this week’s letter locally.
-              </p>
+          {hasSampleData && (
+            <div className="mb-4 px-4 py-2 rounded-2xl bg-sun-gold-light dark:bg-[#1E1B4B] border border-sun-gold/55 text-on-sun-gold dark:text-[#FDE68A] font-friendly text-xs font-semibold shadow-xs flex items-center justify-between gap-3 flex-wrap">
+              <span>Showing sample family voices, Then &amp; Now, and letter.</span>
+              <button
+                type="button"
+                onClick={() => void clearSampleData()}
+                className="font-friendly text-xs font-bold underline hover:opacity-80 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green rounded-sm"
+              >
+                Clear sample data
+              </button>
             </div>
+          )}
+
+          <div
+            className="chip-neu-recessed grid grid-cols-3 gap-2 p-1.5 rounded-[22px] mb-4 md:mb-6"
+            role="tablist"
+            aria-label="Family"
+          >
             <button
               type="button"
-              onClick={() => void seedSampleData()}
-              className="min-h-[44px] px-4 rounded-2xl bg-meadow-green text-on-meadow-green font-friendly text-xs sm:text-sm font-bold hover:opacity-95 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+              role="tab"
+              aria-selected={tab === 'week'}
+              onClick={() => setTab('week')}
+              className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
+                tab === 'week'
+                  ? 'chip-neu-pressed text-meadow-green'
+                  : 'chip-neu-raised text-ink-black'
+              }`}
             >
-              Try a sample week
+              This week
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'thennow'}
+              onClick={() => setTab('thennow')}
+              className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
+                tab === 'thennow'
+                  ? 'chip-neu-pressed text-meadow-green'
+                  : 'chip-neu-raised text-ink-black'
+              }`}
+            >
+              Then &amp; Now
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'letter'}
+              onClick={() => setTab('letter')}
+              className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
+                tab === 'letter'
+                  ? 'chip-neu-pressed text-meadow-green'
+                  : 'chip-neu-raised text-ink-black'
+              }`}
+            >
+              Letter
             </button>
           </div>
-        ) : null}
-
-        <div
-          className="chip-neu-recessed grid grid-cols-3 gap-2 p-1.5 rounded-[22px] mb-4"
-          role="tablist"
-          aria-label="Family"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'week'}
-            onClick={() => setTab('week')}
-            className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
-              tab === 'week'
-                ? 'chip-neu-pressed text-meadow-green'
-                : 'chip-neu-raised text-ink-black'
-            }`}
-          >
-            This week
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'thennow'}
-            onClick={() => setTab('thennow')}
-            className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
-              tab === 'thennow'
-                ? 'chip-neu-pressed text-meadow-green'
-                : 'chip-neu-raised text-ink-black'
-            }`}
-          >
-            Then &amp; Now
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'letter'}
-            onClick={() => setTab('letter')}
-            className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
-              tab === 'letter'
-                ? 'chip-neu-pressed text-meadow-green'
-                : 'chip-neu-raised text-ink-black'
-            }`}
-          >
-            Letter
-          </button>
         </div>
 
         {tab === 'week' ? (
-          <section aria-label="This week’s family page" className="flex flex-col gap-4">
-            <div className="rounded-3xl border border-outline-variant bg-cream-card p-5 shadow-xs">
-              <p className="font-friendly text-xs font-bold uppercase tracking-wide text-on-surface-variant">
-                This week{weekRange ? ` · ${weekRange}` : ''}
-              </p>
-              <p className="font-storybook text-xl sm:text-2xl font-bold text-ink-black mt-2 leading-snug">
-                {questionText}
-              </p>
+          <section aria-label="This week’s family page" className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+            <div className="lg:col-span-5 flex flex-col gap-4">
+              <div className="rounded-3xl border border-outline-variant bg-cream-card p-5 shadow-xs">
+                <p className="font-friendly text-xs font-bold uppercase tracking-wide text-on-surface-variant">
+                  This week{weekRange ? ` · ${weekRange}` : ''}
+                </p>
+                <p className="font-storybook text-xl sm:text-2xl font-bold text-ink-black mt-2 leading-snug">
+                  {questionText}
+                </p>
               </div>
+              <div className="hidden lg:block rounded-2xl border border-outline-variant surface-baked px-3.5 py-2 shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-friendly text-xs text-on-surface-variant truncate">
+                    <strong className="font-bold uppercase tracking-wide">Jaya’s pen</strong> ·{' '}
+                    {pens.find((p) => p.id === pen)?.label ?? 'Sarvam 105B'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPenOpen((v) => !v)}
+                    aria-expanded={penOpen}
+                    className="min-h-[44px] px-3 rounded-xl font-friendly text-xs font-bold text-meadow-green hover:bg-surface-low cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green"
+                  >
+                    {penOpen ? 'Done' : 'Change'}
+                  </button>
+                </div>
+                {penOpen && (
+                  <label className="mt-2 flex items-center gap-2 font-friendly text-xs text-on-surface-variant">
+                    <span className="font-bold uppercase tracking-wide whitespace-nowrap shrink-0">Model</span>
+                    <select
+                      value={pen}
+                      onChange={(e) => {
+                        setPen(e.target.value);
+                        saveJayaPen(e.target.value);
+                      }}
+                      aria-label="Which model writes the page"
+                      className="min-h-[44px] flex-1 min-w-0 rounded-2xl border border-outline-variant bg-cream-card px-2 font-friendly text-xs text-ink-black"
+                    >
+                      {pens.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label} — {p.note}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              <div className="hidden lg:block">
+                {weekVoices.length === 0 ? (
+                  <p className="rounded-3xl border border-outline-variant surface-baked px-5 py-3.5 text-center font-friendly text-sm font-semibold text-on-surface-variant shadow-xs">
+                    {members.length === 0
+                      ? 'Add a family member and voice on the right.'
+                      : 'Add one voice on the right to weave this page.'}
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void weavePage()}
+                    disabled={weaving}
+                    className="w-full min-h-[52px] rounded-3xl bg-ink-black text-on-ink-black font-friendly text-base font-bold inline-flex items-center justify-center gap-2 disabled:opacity-65 cursor-pointer"
+                  >
+                    <Sparkles className="w-5 h-5" />
+                    {weaving ? 'Jaya is threading the voices…' : 'Weave this week’s page'}
+                  </button>
+                )}
+              </div>
+            </div>
 
-            <div className="rounded-3xl border border-outline-variant bg-cream-card p-4 shadow-xs">
+            <div className="lg:col-span-7 flex flex-col gap-4">
+              <div className="rounded-3xl border border-outline-variant bg-cream-card p-4 md:p-5 shadow-xs">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <h2 className="font-friendly text-sm font-bold text-ink-black">
                   Voices this week ({weekVoices.length}/{MAX_VOICES_PER_PAGE})
@@ -1006,7 +1045,7 @@ export const FamilyCircleScreen: React.FC = () => {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-outline-variant surface-baked px-3.5 py-2 shadow-xs">
+            <div className="lg:hidden rounded-2xl border border-outline-variant surface-baked px-3.5 py-2 shadow-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-friendly text-xs text-on-surface-variant truncate">
                   <strong className="font-bold uppercase tracking-wide">Jaya’s pen</strong> ·{' '}
@@ -1043,23 +1082,25 @@ export const FamilyCircleScreen: React.FC = () => {
               )}
             </div>
 
-            {weekVoices.length === 0 ? (
-              <p className="rounded-3xl border border-outline-variant surface-baked px-5 py-3.5 text-center font-friendly text-sm font-semibold text-on-surface-variant shadow-xs">
-                {members.length === 0
-                  ? 'Add a family member and voice above.'
-                  : 'Add one voice above to weave this page.'}
-              </p>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void weavePage()}
-                disabled={weaving}
-                className="min-h-[52px] rounded-3xl bg-ink-black text-on-ink-black font-friendly text-base font-bold inline-flex items-center justify-center gap-2 disabled:opacity-65 cursor-pointer"
-              >
-                <Sparkles className="w-5 h-5" />
-                {weaving ? 'Jaya is threading the voices…' : 'Weave this week’s page'}
-              </button>
-            )}
+            <div className="lg:hidden">
+              {weekVoices.length === 0 ? (
+                <p className="rounded-3xl border border-outline-variant surface-baked px-5 py-3.5 text-center font-friendly text-sm font-semibold text-on-surface-variant shadow-xs">
+                  {members.length === 0
+                    ? 'Add a family member and voice above.'
+                    : 'Add one voice above to weave this page.'}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void weavePage()}
+                  disabled={weaving}
+                  className="w-full min-h-[52px] rounded-3xl bg-ink-black text-on-ink-black font-friendly text-base font-bold inline-flex items-center justify-center gap-2 disabled:opacity-65 cursor-pointer"
+                >
+                  <Sparkles className="w-5 h-5" />
+                  {weaving ? 'Jaya is threading the voices…' : 'Weave this week’s page'}
+                </button>
+              )}
+            </div>
 
             {currentPage && (
               <article className="rounded-3xl border border-meadow-green/40 bg-cream-card p-5 shadow-xs">
@@ -1092,9 +1133,10 @@ export const FamilyCircleScreen: React.FC = () => {
                 </div>
               </article>
             )}
+            </div>
           </section>
         ) : tab === 'thennow' ? (
-          <section aria-label="Then and Now" className="flex flex-col gap-4">
+          <section aria-label="Then and Now" className="flex flex-col gap-4 lg:gap-5">
             <div className="rounded-3xl border border-outline-variant bg-cream-card p-5 shadow-xs">
               <p className="font-friendly text-xs font-bold uppercase tracking-wide text-on-surface-variant">
                 Two childhoods, one question
@@ -1328,7 +1370,7 @@ export const FamilyCircleScreen: React.FC = () => {
             )}
           </section>
         ) : (
-          <section aria-label="Letter" className="flex flex-col gap-4">
+          <section aria-label="Letter" className="flex flex-col gap-4 lg:max-w-3xl lg:mx-auto">
             <div className="rounded-3xl border border-outline-variant bg-cream-card p-5 shadow-xs">
               <p className="font-friendly text-xs font-bold uppercase tracking-wide text-on-surface-variant">
                 Letter{weekRange ? ` · ${weekRange}` : ''}
@@ -1401,7 +1443,7 @@ export const FamilyCircleScreen: React.FC = () => {
         )}
 
         {nudge && !nudgeDismissed && (
-          <div className="mt-6 rounded-3xl border border-meadow-green/40 surface-baked p-4 shadow-xs">
+          <div className="mt-6 lg:max-w-3xl lg:mx-auto rounded-3xl border border-meadow-green/40 surface-baked p-4 shadow-xs">
             <div className="flex items-start gap-2">
               <Bell className="w-5 h-5 text-meadow-green shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">

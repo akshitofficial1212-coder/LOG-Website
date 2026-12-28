@@ -1,4 +1,3 @@
-import { BUILD_STAMP } from '../lib/buildInfo';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -206,8 +205,8 @@ export const CaptureScreen: React.FC = () => {
     <div className="flex-1 flex flex-col min-h-0">
 
       {/* Open space showcasing the full-screen animated cartoon scene + History trigger */}
-      <header className="px-4 sm:px-8 pt-[max(1rem,env(safe-area-inset-top))] pb-1">
-        <div className="max-w-5xl mx-auto flex items-center justify-end gap-2 min-h-[3.5rem] sm:min-h-[4rem]">
+      <header className="px-4 md:px-6 lg:px-8 pt-[max(1rem,env(safe-area-inset-top))] pb-1">
+        <div className="max-w-6xl mx-auto flex items-center justify-end gap-2 min-h-[3.5rem] sm:min-h-[4rem]">
           <button
             type="button"
             data-tour="history-button"
@@ -228,9 +227,9 @@ export const CaptureScreen: React.FC = () => {
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col justify-end px-4 sm:px-8 py-4 pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-10">
+      <main className="flex-1 flex flex-col justify-end px-4 md:px-6 lg:px-8 py-4 pb-[calc(11.5rem+env(safe-area-inset-bottom))] md:pb-44 lg:pb-48">
         <h1 className="sr-only">Capture Moment with Jaya</h1>
-        <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col justify-end gap-4">
+        <div className="w-full max-w-2xl mx-auto flex-1 flex flex-col justify-end gap-4">
 
           {/* Anti-Absurdity Verification Gate */}
           {engine.draft?.verificationIssue && (
@@ -596,7 +595,7 @@ export const CaptureScreen: React.FC = () => {
           {/* Voice-Only Command Dock */}
           <section
             aria-label="Voice command bar"
-            className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 lg:static lg:z-auto rounded-t-2xl rounded-b-none lg:rounded-2xl bg-cream-card/92 surface-frosted border-0 neu-dock-surface px-3.5 pt-3 pb-2.5 sm:px-4 sm:py-3.5 flex flex-col gap-2"
+            className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 md:bottom-[5.75rem] lg:bottom-[6.25rem] md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-[calc(100%-3rem)] md:max-w-xl lg:max-w-2xl z-30 rounded-t-2xl rounded-b-none md:rounded-3xl bg-cream-card/92 surface-frosted border-0 md:border md:border-outline-variant/45 neu-dock-surface px-3.5 pt-3 pb-2.5 md:px-5 md:py-3.5 flex flex-col gap-2"
           >
             <div className="flex items-center justify-between gap-3 text-xs sm:text-sm font-friendly font-semibold text-meadow-green px-0.5 min-h-[1.75rem]">
               <span
@@ -654,62 +653,29 @@ export const CaptureScreen: React.FC = () => {
               </div>
             )}
 
-            {/* Single-line status: error > not-configured > voice source */}
-            <div className="flex items-center justify-between gap-2 text-xs leading-tight font-friendly text-ink-black/75 px-0.5">
-              <span className="min-w-0 truncate">
-                {engine.lastSarvamError ? (
-                  <span className="text-coral-joy font-semibold">{engine.lastSarvamError.message}</span>
-                ) : sarvamStatusChecked && !sarvamConfigured ? (
-                  <span className="text-on-sun-gold font-semibold">
-                    Sarvam AI not configured — using browser fallbacks
-                  </span>
-                ) : (
-                  'Sarvam voice'
-                )}
-              </span>
-              <span className="flex items-center gap-2 shrink-0">
+            {/* Show status line only when there is an actual error or missing configuration warning */}
+            {(engine.lastSarvamError || (sarvamStatusChecked && !sarvamConfigured)) && (
+              <div className="flex items-center justify-between gap-2 text-xs leading-tight font-friendly text-ink-black/75 px-0.5">
+                <span className="min-w-0 truncate">
+                  {engine.lastSarvamError ? (
+                    <span className="text-coral-joy font-semibold">{engine.lastSarvamError.message}</span>
+                  ) : (
+                    <span className="text-on-sun-gold font-semibold">
+                      Sarvam AI not configured — using browser fallbacks
+                    </span>
+                  )}
+                </span>
                 {engine.lastSarvamError && (
                   <button
                     type="button"
                     onClick={engine.clearLastSarvamError}
-                    className="underline cursor-pointer"
+                    className="underline cursor-pointer shrink-0"
                   >
                     dismiss
                   </button>
                 )}
-              </span>
-            </div>
-
-            {/* Desktop centered voice button (on mobile this sits in the middle of the merged nav bar directly below) */}
-            <div className="hidden lg:flex items-center justify-between gap-3 pt-1">
-              <span className="font-friendly text-xs font-medium text-on-surface-variant/85">
-                Powered by Sarvam AI
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  isListening ? finishUtteranceRecording() : void startUtteranceCapture(true)
-                }
-                disabled={isBusy}
-                aria-label={isListening ? 'Finish speaking with Jaya' : 'Speak with Jaya'}
-                className={`w-12 h-12 rounded-full overflow-hidden bg-white flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-150 disabled:opacity-60 ${
-                  isListening
-                    ? 'ring-2 ring-coral-joy scale-105'
-                    : 'neu-orb-ring hover:scale-105'
-                }`}
-              >
-                <img
-                  src="/assets/icons/voice-capture.png"
-                  alt="Voice mode"
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover scale-[1.38] pointer-events-none select-none"
-                />
-              </button>
-              <span className="font-friendly text-xs font-medium text-on-surface-variant/85">
-                Saved on this device
-              </span>
-            </div>
+              </div>
+            )}
           </section>
 
           {engine.voiceState === 'SAVED' && (

@@ -753,7 +753,7 @@ export const QuestMapScreen: React.FC = () => {
       </header>
 
       {/* Transparent S-Curved Em-Dash Track & Tactile Circular Medallions over the Living Backdrop */}
-      <main className="flex-1 px-4 sm:px-8 pt-2 pb-40 lg:pb-16">
+      <main className="flex-1 px-4 md:px-6 lg:px-8 pt-2 pb-36 md:pb-32 lg:pb-36">
         <h1 className="sr-only">Quest Map</h1>
         {startQuestIndex > 0 && (
           <div data-tour-hide className="max-w-4xl mx-auto mb-3 flex justify-center">

@@ -178,13 +178,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return INITIAL_TOUR_STATE;
     }
   });
-  const [demoOpen, setDemoOpen] = useState(() => {
-    try {
-      return new URLSearchParams(window.location.search).get('demo') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [demoOpen, setDemoOpen] = useState(false);
   const [onboardingPreview, setOnboardingPreview] = useState(false);
   const [onboardingPreviewStep, setOnboardingPreviewStep] = useState(0);
   const [gallerySupported] = useState(() => isGalleryFolderSupported());

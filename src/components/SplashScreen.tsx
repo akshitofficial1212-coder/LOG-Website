@@ -52,7 +52,7 @@ export const SplashScreen: React.FC = () => {
   return (
     <div className="relative min-h-[100svh] w-full text-ink-black overflow-hidden">
       {/* Mobile: Full-bleed waving-fox cottage illustration with unboxed sky branding & bottom progress */}
-      <div className="lg:hidden relative min-h-[100svh] flex flex-col justify-between overflow-hidden px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
+      <div className="md:hidden relative min-h-[100svh] flex flex-col justify-between overflow-hidden px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
         {/* Subtle full-screen portrait splash artwork layered over the animated sky */}
         <div className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden">
           <img
@@ -103,10 +103,10 @@ export const SplashScreen: React.FC = () => {
         </footer>
       </div>
 
-      {/* Desktop: Balanced 2-column atmospheric storybook arrival */}
-      <div className="hidden lg:grid lg:grid-cols-2 min-h-[100svh] w-full items-stretch">
-        <div className="flex flex-col items-center justify-center px-12 xl:px-20 text-center">
-          <div className="max-w-md w-full rounded-[32px] surface-baked border border-outline-variant/80 px-10 py-11 shadow-xl flex flex-col items-center gap-6">
+      {/* Tablet, Laptop & Desktop: Balanced 2-column atmospheric storybook arrival */}
+      <div className="hidden md:grid md:grid-cols-2 min-h-[100svh] w-full max-w-6xl mx-auto items-center gap-6 lg:gap-10 px-6 lg:px-10">
+        <div className="flex flex-col items-center justify-center text-center">
+          <div className="max-w-md w-full rounded-[32px] surface-baked border border-outline-variant/80 px-8 lg:px-10 py-10 lg:py-11 shadow-xl flex flex-col items-center gap-6">
             <div className="flex flex-col items-center gap-2">
               <h1 className="leading-none">
                 <LogWordmark className="h-16 xl:h-20 w-auto" />
@@ -131,8 +131,8 @@ export const SplashScreen: React.FC = () => {
           </div>
         </div>
 
-        <div className="relative h-[100svh] overflow-hidden flex items-center justify-center p-8 xl:p-12">
-          <div className="relative h-full w-full max-w-lg rounded-[36px] overflow-hidden shadow-2xl border-4 border-cream-card/90 bg-sun-gold-light/60">
+        <div className="relative h-[78svh] lg:h-[86svh] max-h-[760px] overflow-hidden flex items-center justify-center">
+          <div className="relative h-full w-full max-w-md lg:max-w-lg rounded-[36px] overflow-hidden shadow-2xl border-4 border-cream-card/90 bg-sun-gold-light/60">
             <img
               src={APP_IMAGES.loadingSplashFox.src}
               width={APP_IMAGES.loadingSplashFox.width}

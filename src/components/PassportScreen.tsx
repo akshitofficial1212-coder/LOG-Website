@@ -672,7 +672,7 @@ export const PassportScreen: React.FC = () => {
         <CuttingMatBackdrop />
 
         {/* Safe-area Top HUD: Back, Year Switcher, Zoom Pill & Export Actions */}
-        <header className="safe-top-bar fixed top-0 left-0 right-0 z-50 px-3 sm:px-5 pb-2 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <header className="safe-top-bar fixed top-0 left-0 right-0 z-50 px-3 sm:px-5 md:px-6 lg:px-8 pb-2 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
           {/* Left: Back */}
           <div className="flex items-center gap-2 pointer-events-auto">
             <button
@@ -988,7 +988,7 @@ export const PassportScreen: React.FC = () => {
             type="button"
             onClick={goPrev}
             aria-label="Previous passport page"
-            className="fixed left-3 top-1/2 -translate-y-1/2 z-50 w-11 h-11 rounded-full bg-black/25 hover:bg-black/45 text-white/85 hover:text-white flex items-center justify-center backdrop-blur-xs transition-all cursor-pointer"
+            className="fixed left-3 lg:left-6 top-1/2 -translate-y-1/2 z-50 w-11 h-11 rounded-full bg-black/25 hover:bg-black/45 text-white/85 hover:text-white flex items-center justify-center backdrop-blur-xs transition-all cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -998,7 +998,7 @@ export const PassportScreen: React.FC = () => {
             type="button"
             onClick={goNext}
             aria-label="Next passport page"
-            className="fixed right-3 top-1/2 -translate-y-1/2 z-50 w-11 h-11 rounded-full bg-black/25 hover:bg-black/45 text-white/85 hover:text-white flex items-center justify-center backdrop-blur-xs transition-all cursor-pointer"
+            className="fixed right-3 lg:right-6 top-1/2 -translate-y-1/2 z-50 w-11 h-11 rounded-full bg-black/25 hover:bg-black/45 text-white/85 hover:text-white flex items-center justify-center backdrop-blur-xs transition-all cursor-pointer"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
