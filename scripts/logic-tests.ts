@@ -12,6 +12,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runGuardrailEval } from './ai-eval';
 import { REGIONAL_FONT_MAP } from '../src/lib/languageFonts';
+import {
+  applyLocalFunnelEvent,
+  buildWeeklyFunnelSnapshot,
+  normalizeLocalFunnelState,
+} from '../src/lib/localFunnel';
 
 import {
   calculateAgeMonths,
@@ -126,6 +131,19 @@ import {
   parseWeeklyLetterJson,
 } from '../src/lib/weeklyLetter';
 import { notificationState, showNudgeNotification } from '../src/lib/notifications';
+import { isMascotKind, MASCOT_KINDS, MASCOTS, resolveMascot } from '../src/lib/mascots';
+import {
+  advanceTourState,
+  clampTourStep,
+  formatTourSay,
+  getSlideProgress,
+  INITIAL_TOUR_STATE,
+  isMapGatedForTour,
+  isMicGatedForTour,
+  isSlideComplete,
+  parseStoredTourState,
+  TOUR_STEPS,
+} from '../src/lib/tourSteps';
 
 let passed = 0;
 const failures: string[] = [];
@@ -1267,6 +1285,73 @@ check('all 11 SUPPORTED_LANGUAGES have regional font coverage and server family 
       `Missing FAMILY_LANGUAGE_NAMES entry in server.ts for ${lang.code}`,
     );
   }
+});
+
+check('mascots: three companions exist with WebP assets on disk and valid ratios', () => {
+  assert.deepEqual(MASCOT_KINDS, ['lion', 'owl', 'fox']);
+  for (const kind of MASCOT_KINDS) {
+    assert.equal(isMascotKind(kind), true);
+    const spec = MASCOTS[kind];
+    assert.ok(spec.name.length > 0);
+    assert.ok(spec.ratio > 1);
+    const filePath = path.join(process.cwd(), 'public', spec.src.replace(/^\//, ''));
+    assert.equal(fs.existsSync(filePath), true, `Missing mascot asset ${filePath}`);
+  }
+  assert.equal(isMascotKind('dragon'), false);
+  assert.equal(resolveMascot('unknown').kind, 'fox');
+});
+
+check('tour: 9 steps, clamped persistence, gating, and slide threshold math', () => {
+  assert.equal(TOUR_STEPS.length, 9);
+  assert.equal(clampTourStep(-4), 0);
+  assert.equal(clampTourStep(99), TOUR_STEPS.length - 1);
+  assert.deepEqual(parseStoredTourState(null), INITIAL_TOUR_STATE);
+  assert.deepEqual(parseStoredTourState('{"active":true,"step":4}'), { active: true, step: 4 });
+  assert.deepEqual(parseStoredTourState('{"active":true,"step":999}'), {
+    active: true,
+    step: TOUR_STEPS.length - 1,
+  });
+
+  const stepped = advanceTourState({ active: true, step: 0 });
+  assert.deepEqual(stepped, { active: true, step: 1 });
+  assert.deepEqual(advanceTourState({ active: true, step: TOUR_STEPS.length - 1 }), INITIAL_TOUR_STATE);
+
+  assert.equal(isMapGatedForTour({ active: true, step: 1 }), true);
+  assert.equal(isMapGatedForTour({ active: true, step: 2 }), false);
+  assert.equal(isMicGatedForTour({ active: true, step: 3 }), true);
+  assert.equal(isMicGatedForTour({ active: true, step: 4 }), false);
+
+  assert.ok(formatTourSay("Hi, I'm {name}.", 'lion').includes('Arial'));
+  assert.ok(formatTourSay("Hi, I'm {name}.", 'owl').includes('Voxx'));
+  assert.ok(formatTourSay("Hi, I'm {name}.", 'fox').includes('Cube'));
+  assert.equal(getSlideProgress(50, 100), 50);
+  assert.equal(isSlideComplete(84, 100), false);
+  assert.equal(isSlideComplete(85, 100), true);
+});
+
+check('local funnel counters normalize, activate on memory_saved, and aggregate per week', () => {
+  const fixed = new Date('2026-12-27T12:00:00.000Z');
+  const initial = normalizeLocalFunnelState({ totals: { app_open: -3, memory_saved: 'bad' }, weekly: { bad: { app_open: 2 } } }, fixed.toISOString());
+  assert.equal(initial.totals.app_open, 0);
+  assert.equal(initial.totals.memory_saved, 0);
+  assert.deepEqual(initial.weekly, {});
+
+  let state = applyLocalFunnelEvent(initial, 'app_open', fixed);
+  assert.equal(buildWeeklyFunnelSnapshot(state, fixed).activated, false);
+  assert.equal(buildWeeklyFunnelSnapshot(state, fixed).appOpens, 1);
+
+  state = applyLocalFunnelEvent(state, 'memory_saved', fixed);
+  state = applyLocalFunnelEvent(state, 'photo_attached', fixed);
+  state = applyLocalFunnelEvent(state, 'family_voice_added', fixed);
+  state = applyLocalFunnelEvent(state, 'letter_written', fixed);
+
+  const snap = buildWeeklyFunnelSnapshot(state, fixed);
+  assert.equal(snap.activated, true);
+  assert.equal(snap.memoriesSaved, 1);
+  assert.equal(snap.photosAttached, 1);
+  assert.equal(snap.familyVoicesAdded, 1);
+  assert.equal(snap.lettersWritten, 1);
+  assert.ok(snap.firstValueAt);
 });
 
 async function main() {

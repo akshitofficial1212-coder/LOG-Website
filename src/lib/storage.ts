@@ -10,6 +10,8 @@ import type {
   ThemeOverride,
 } from '../types/log';
 import { getWakeGreetings } from './languageCopy';
+import { isMascotKind } from './mascots';
+import { TOUR_KEY } from './tourSteps';
 
 const DB_NAME = 'log_journal_db';
 const DB_VERSION = 1;
@@ -265,6 +267,7 @@ export async function clearAllLogData(): Promise<void> {
     window.localStorage.removeItem(JAYA_ACTIVITY_KEY);
     window.localStorage.removeItem(REC_CACHE_KEY);
     window.localStorage.removeItem(LAST_SCREEN_KEY);
+    window.localStorage.removeItem(TOUR_KEY);
   } catch {
     // ignore storage errors
   }
@@ -278,6 +281,7 @@ export function loadFamilyProfile(): FamilyProfile {
       return {
         ...DEFAULT_PROFILE,
         ...parsed,
+        mascotId: isMascotKind(parsed.mascotId) ? parsed.mascotId : undefined,
         appStartYear:
           typeof parsed.appStartYear === 'number' && parsed.appStartYear >= 2000
             ? parsed.appStartYear

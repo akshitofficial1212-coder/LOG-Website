@@ -6,8 +6,8 @@ import type { FamilyProfile, MilestoneProgress } from '../../types/log';
 import {
   BarcodeGraphic,
   BookshelfIcon,
-  DotMatrixFoxLogo,
   DotMatrixKeepsakeBox,
+  DotMatrixMascotLogo,
   GrowingNextSeal,
   KeepsakeAudioStamp,
   LeatherGrainOverlay,
@@ -915,19 +915,19 @@ export const BackCoverPrintLeft: React.FC<SpreadCommonProps> = ({ stats, theme }
         isStarry ? 'bp-starry' : ''
       } rounded-l-[16px] rounded-r-[4px] overflow-hidden select-none shadow-[0_28px_60px_rgba(0,0,0,0.58),0_8px_18px_rgba(0,0,0,0.42)] border-l border-t border-b border-white/15`}
     >
-      <LeatherGrainOverlay opacity={0.22} />
+      <LeatherGrainOverlay opacity={0.58} />
       <div
         aria-hidden="true"
-        className="absolute right-[26px] top-0 bottom-0 w-[11px] bg-[linear-gradient(90deg,rgba(0,0,0,0.56)_0%,rgba(255,255,255,0.1)_55%,rgba(0,0,0,0.68)_100%)]"
+        className="absolute right-[18px] top-0 bottom-0 w-[10px] bg-[linear-gradient(90deg,rgba(0,0,0,0.64)_0%,rgba(255,255,255,0.09)_55%,rgba(0,0,0,0.78)_100%)]"
       />
       <div
         aria-hidden="true"
-        className="absolute inset-[10px] right-[40px] rounded-l-[10px] border border-dashed border-[#F4CE54]/35 pointer-events-none"
+        className="absolute inset-[10px] right-[30px] rounded-l-[10px] border border-dashed border-[#F4CE54]/35 pointer-events-none"
       />
-      <div className="absolute inset-0 flex items-center justify-center pr-[20px]">
-        <DotMatrixFoxLogo variant="deboss" starry={isStarry} />
+      <div className="absolute inset-0 flex items-center justify-center pr-[18px]">
+        <DotMatrixMascotLogo mascot={stats.mascotId} variant="deboss" starry={isStarry} />
       </div>
-      <div className="absolute bottom-[36px] left-0 right-0 flex justify-center pr-[20px]">
+      <div className="absolute bottom-[36px] left-0 right-0 flex justify-center pr-[18px]">
         <span className="bp-font-mono text-[11px] tracking-[0.18em] bp-foil-text uppercase">
           {stats.childName} · LOG PASSPORT {stats.selectedYear}
         </span>

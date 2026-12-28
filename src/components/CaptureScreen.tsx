@@ -210,12 +210,13 @@ export const CaptureScreen: React.FC = () => {
         <div className="max-w-5xl mx-auto flex items-center justify-end gap-2 min-h-[3.5rem] sm:min-h-[4rem]">
           <button
             type="button"
+            data-tour="history-button"
             onClick={() => {
               resumeGalleryPrompt();
               setHistoryOpen(true);
             }}
             aria-label="Open chat history"
-            className="min-w-[44px] min-h-[44px] px-3 rounded-2xl bg-cream-card/86 surface-frosted border border-outline-variant/80 text-ink-black shadow-sm inline-flex items-center justify-center gap-1.5 hover:opacity-95 cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] px-3 rounded-2xl bg-cream-card/86 surface-frosted border border-outline-variant/80 text-ink-black shadow-sm inline-flex items-center justify-center gap-1.5 hover:opacity-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
           >
             <History className="w-5 h-5" />
             {engine.chatHistory.length > 0 && (
@@ -595,7 +596,7 @@ export const CaptureScreen: React.FC = () => {
           {/* Voice-Only Command Dock */}
           <section
             aria-label="Voice command bar"
-            className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 lg:static lg:z-auto rounded-t-2xl rounded-b-none lg:rounded-2xl bg-cream-card/92 surface-frosted border border-b-0 lg:border-b border-outline-variant/75 px-3.5 pt-3 pb-2.5 sm:px-4 sm:py-3.5 flex flex-col gap-2 shadow-[0_-8px_22px_rgba(28,27,25,0.09)] lg:shadow-md"
+            className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 lg:static lg:z-auto rounded-t-2xl rounded-b-none lg:rounded-2xl bg-cream-card/92 surface-frosted border-0 neu-dock-surface px-3.5 pt-3 pb-2.5 sm:px-4 sm:py-3.5 flex flex-col gap-2"
           >
             <div className="flex items-center justify-between gap-3 text-xs sm:text-sm font-friendly font-semibold text-meadow-green px-0.5 min-h-[1.75rem]">
               <span
@@ -615,7 +616,7 @@ export const CaptureScreen: React.FC = () => {
               </span>
               {isListening && (
                 <div className="flex items-center gap-2 shrink-0">
-                  <div className="w-16 h-1.5 rounded-full bg-surface-container overflow-hidden" aria-label="Microphone level">
+                  <div className="w-16 h-1.5 rounded-full bg-surface-container neu-tint-recessed overflow-hidden" aria-label="Microphone level">
                     <div
                       className="h-full rounded-full bg-coral-joy transition-[width] duration-75"
                       style={{ width: `${Math.max(12, Math.round(engine.micLevel * 100))}%` }}
@@ -624,7 +625,7 @@ export const CaptureScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={finishUtteranceRecording}
-                    className="min-h-[28px] min-w-[44px] px-2.5 py-1 rounded-lg bg-coral-joy text-on-coral-joy font-friendly text-xs font-bold inline-flex items-center justify-center cursor-pointer"
+                    className="min-h-[28px] min-w-[44px] px-3 py-1 rounded-full bg-coral-joy text-on-coral-joy neu-tint-raised font-friendly text-xs font-bold inline-flex items-center justify-center cursor-pointer"
                   >
                     Stop
                   </button>
@@ -634,7 +635,7 @@ export const CaptureScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={engine.interruptSpeaking}
-                  className="min-h-[28px] min-w-[64px] px-2.5 py-1 rounded-lg bg-meadow-green text-on-meadow-green font-friendly text-xs font-bold inline-flex items-center justify-center cursor-pointer shrink-0"
+                  className="min-h-[28px] min-w-[64px] px-3 py-1 rounded-full bg-meadow-green text-on-meadow-green neu-tint-raised font-friendly text-xs font-bold inline-flex items-center justify-center cursor-pointer shrink-0"
                 >
                   Interrupt
                 </button>
@@ -646,7 +647,7 @@ export const CaptureScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void engine.submitTextCommand(tryExampleText)}
-                  className="max-w-[78vw] sm:max-w-full truncate px-2.5 py-1 rounded-full bg-surface-low/90 hover:bg-surface-container border border-outline-variant/80 font-friendly text-xs font-semibold text-ink-black/85 transition-colors cursor-pointer"
+                  className="max-w-[78vw] sm:max-w-full truncate px-3 py-1.5 rounded-full bg-surface-low/90 hover:bg-surface-container border border-white/45 dark:border-white/8 neu-tint-raised font-friendly text-xs font-semibold text-ink-black/85 cursor-pointer"
                 >
                   Try: &ldquo;{tryExampleText}&rdquo;
                 </button>
@@ -691,10 +692,10 @@ export const CaptureScreen: React.FC = () => {
                 }
                 disabled={isBusy}
                 aria-label={isListening ? 'Finish speaking with Jaya' : 'Speak with Jaya'}
-                className={`w-12 h-12 rounded-full overflow-hidden bg-white shadow-sm flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-150 disabled:opacity-60 ${
+                className={`w-12 h-12 rounded-full overflow-hidden bg-white flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-150 disabled:opacity-60 ${
                   isListening
                     ? 'ring-2 ring-coral-joy scale-105'
-                    : 'ring-1 ring-outline-variant hover:scale-105'
+                    : 'neu-orb-ring hover:scale-105'
                 }`}
               >
                 <img

@@ -38,6 +38,7 @@ import {
   saveJayaPen,
   type JayaPen,
 } from '../lib/familyCircleStore';
+import { recordLocalFunnelEvent } from '../lib/localFunnel';
 import {
   buildNudgeRequest,
   isQuietHour,
@@ -299,6 +300,7 @@ export const FamilyCircleScreen: React.FC = () => {
       source,
     };
     setLetters(addWeeklyLetter(next));
+    recordLocalFunnelEvent('letter_written');
     setLetterBusy(false);
     pushToast({
       title: source === 'local' ? 'Letter kept on this device' : 'Letter written',
@@ -383,6 +385,7 @@ export const FamilyCircleScreen: React.FC = () => {
         createdAt: new Date().toISOString(),
       };
       setVoices(addFamilyVoice(voice));
+      recordLocalFunnelEvent('family_voice_added');
       setTypedAnswer('');
       setSpeakingAs(null);
       recorder.clearError();
@@ -461,6 +464,7 @@ export const FamilyCircleScreen: React.FC = () => {
       source,
     };
     setPages(addFamilyPage(next));
+    recordLocalFunnelEvent('page_woven');
     setWeaving(false);
     pushToast({
       title: source === 'ai' ? 'Family page woven' : 'Family page kept on this device',
@@ -724,8 +728,7 @@ export const FamilyCircleScreen: React.FC = () => {
             One question. Every voice. One page.
           </h1>
           <p className="font-friendly text-sm text-on-surface-variant mt-1">
-            One question a week. Everyone answers in their own language — Jaya turns it into a page for{' '}
-            {childName || 'your little one'}’s book.
+            One question a week for {childName || 'your little one'}’s book.
           </p>
         </header>
 
@@ -747,7 +750,7 @@ export const FamilyCircleScreen: React.FC = () => {
                 See a full week in the Family tab
               </p>
               <p className="font-friendly text-xs text-on-surface-variant mt-0.5">
-                Loads multilingual voices, a woven page, Then &amp; Now, and Sunday’s letter locally.
+                Loads multilingual voices, a woven page, Then &amp; Now, and this week’s letter locally.
               </p>
             </div>
             <button
@@ -755,21 +758,25 @@ export const FamilyCircleScreen: React.FC = () => {
               onClick={() => void seedSampleData()}
               className="min-h-[44px] px-4 rounded-2xl bg-meadow-green text-on-meadow-green font-friendly text-xs sm:text-sm font-bold hover:opacity-95 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
             >
-              See it with sample data
+              Try a sample week
             </button>
           </div>
         ) : null}
 
-        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mb-4" role="tablist" aria-label="Family">
+        <div
+          className="chip-neu-recessed grid grid-cols-3 gap-2 p-1.5 rounded-[22px] mb-4"
+          role="tablist"
+          aria-label="Family"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'week'}
             onClick={() => setTab('week')}
-            className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold border transition-colors cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
+            className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
               tab === 'week'
-                ? 'bg-meadow-green text-on-meadow-green border-meadow-green'
-                : 'bg-cream-card text-ink-black border-outline-variant'
+                ? 'chip-neu-pressed text-meadow-green'
+                : 'chip-neu-raised text-ink-black'
             }`}
           >
             This week
@@ -779,10 +786,10 @@ export const FamilyCircleScreen: React.FC = () => {
             role="tab"
             aria-selected={tab === 'thennow'}
             onClick={() => setTab('thennow')}
-            className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold border transition-colors cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
+            className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
               tab === 'thennow'
-                ? 'bg-meadow-green text-on-meadow-green border-meadow-green'
-                : 'bg-cream-card text-ink-black border-outline-variant'
+                ? 'chip-neu-pressed text-meadow-green'
+                : 'chip-neu-raised text-ink-black'
             }`}
           >
             Then &amp; Now
@@ -792,10 +799,10 @@ export const FamilyCircleScreen: React.FC = () => {
             role="tab"
             aria-selected={tab === 'letter'}
             onClick={() => setTab('letter')}
-            className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold border transition-colors cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
+            className={`min-h-[44px] px-2 sm:px-3 rounded-2xl font-friendly text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
               tab === 'letter'
-                ? 'bg-meadow-green text-on-meadow-green border-meadow-green'
-                : 'bg-cream-card text-ink-black border-outline-variant'
+                ? 'chip-neu-pressed text-meadow-green'
+                : 'chip-neu-raised text-ink-black'
             }`}
           >
             Letter
@@ -828,8 +835,8 @@ export const FamilyCircleScreen: React.FC = () => {
               {weekVoices.length === 0 ? (
                 <p className="font-friendly text-sm text-on-surface-variant">
                   {members.length === 0
-                    ? 'Add someone below to start this week’s page.'
-                    : 'No voice yet. Tap a name to speak.'}
+                    ? 'Add a name below to start.'
+                    : 'Tap a name to add a voice.'}
                 </p>
               ) : (
                 <ul className="flex flex-col gap-2">
@@ -855,7 +862,7 @@ export const FamilyCircleScreen: React.FC = () => {
                           type="button"
                           onClick={() => setVoices(removeFamilyVoice(voice.id))}
                           aria-label={`Remove ${voice.speakerName}’s voice`}
-                          className="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container cursor-pointer"
+                          className="min-w-[44px] min-h-[44px] -mr-1.5 -my-1 flex items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green"
                         >
                           <X className="w-4 h-4" />
                         </button>
@@ -1009,7 +1016,7 @@ export const FamilyCircleScreen: React.FC = () => {
                   type="button"
                   onClick={() => setPenOpen((v) => !v)}
                   aria-expanded={penOpen}
-                  className="min-h-[36px] px-2.5 rounded-xl font-friendly text-xs font-bold text-meadow-green hover:bg-surface-low cursor-pointer shrink-0 whitespace-nowrap"
+                  className="min-h-[44px] px-3 rounded-xl font-friendly text-xs font-bold text-meadow-green hover:bg-surface-low cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green"
                 >
                   {penOpen ? 'Done' : 'Change'}
                 </button>
@@ -1024,7 +1031,7 @@ export const FamilyCircleScreen: React.FC = () => {
                       saveJayaPen(e.target.value);
                     }}
                     aria-label="Which model writes the page"
-                    className="min-h-[40px] flex-1 min-w-0 rounded-2xl border border-outline-variant bg-cream-card px-2 font-friendly text-xs text-ink-black"
+                    className="min-h-[44px] flex-1 min-w-0 rounded-2xl border border-outline-variant bg-cream-card px-2 font-friendly text-xs text-ink-black"
                   >
                     {pens.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -1039,8 +1046,8 @@ export const FamilyCircleScreen: React.FC = () => {
             {weekVoices.length === 0 ? (
               <p className="rounded-3xl border border-outline-variant bg-cream-card md:bg-cream-card/95 px-5 py-3.5 text-center font-friendly text-sm font-semibold text-on-surface-variant shadow-xs md:backdrop-blur-sm">
                 {members.length === 0
-                  ? 'Add someone above and record a voice to weave this week’s page.'
-                  : 'Record or type at least one voice above to weave this week’s page.'}
+                  ? 'Add a family member and voice above.'
+                  : 'Add one voice above to weave this page.'}
               </p>
             ) : (
               <button
@@ -1354,7 +1361,7 @@ export const FamilyCircleScreen: React.FC = () => {
                 className="min-h-[44px] px-4 rounded-2xl border border-outline-variant font-friendly text-sm font-bold text-ink-black inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer"
               >
                 <CalendarClock className="w-4 h-4" />
-                {scheduleBusy ? 'Setting the reminder…' : 'Set the Sunday reminder in Cowork'}
+                {scheduleBusy ? 'Setting the reminder…' : 'Schedule weekly letter reminder'}
               </button>
             )}
 
@@ -1378,14 +1385,14 @@ export const FamilyCircleScreen: React.FC = () => {
                     disabled={letterReading}
                     className="min-h-[44px] px-4 rounded-2xl border border-outline-variant font-friendly text-sm font-bold text-ink-black inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
                   >
-                    <Volume2 className="w-4 h-4" /> {letterReading ? 'Reading…' : 'Read it aloud'}
+                    <Volume2 className="w-4 h-4" /> {letterReading ? 'Reading…' : 'Read letter aloud'}
                   </button>
                   <button
                     type="button"
                     onClick={() => void shareLetter()}
                     className="min-h-[44px] px-4 rounded-2xl border border-outline-variant font-friendly text-sm font-bold text-ink-black inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Share2 className="w-4 h-4" /> Share the letter
+                    <Share2 className="w-4 h-4" /> Share letter
                   </button>
                 </div>
               </article>

@@ -3,7 +3,7 @@ import { Play, Sparkles, Star, X } from 'lucide-react';
 import type { PassportMediaCard, PassportYearStats } from '../../lib/passportMetrics';
 import type { MediaKind } from '../../types/log';
 import {
-  DotMatrixFoxLogo,
+  DotMatrixMascotLogo,
   LeatherGrainOverlay,
   VerticalDotLogStamp,
 } from './PassportArt';
@@ -126,36 +126,36 @@ export const CoverFrontFace: React.FC<
         onOpen ? 'cursor-pointer' : ''
       } select-none shadow-[0_28px_60px_rgba(0,0,0,0.58),0_8px_18px_rgba(0,0,0,0.42)] border-r border-t border-b border-white/15 ${coverFrameColor}`}
     >
-      <LeatherGrainOverlay opacity={0.22} />
+      <LeatherGrainOverlay opacity={0.58} />
 
       {/* Recessed vertical spine groove on the left */}
       <div
         aria-hidden="true"
-        className="absolute left-[26px] top-0 bottom-0 w-[11px] bg-[linear-gradient(90deg,rgba(0,0,0,0.68)_0%,rgba(255,255,255,0.1)_55%,rgba(0,0,0,0.56)_100%)]"
+        className="absolute left-[18px] top-0 bottom-0 w-[10px] bg-[linear-gradient(90deg,rgba(0,0,0,0.78)_0%,rgba(255,255,255,0.09)_55%,rgba(0,0,0,0.64)_100%)]"
       />
       <div
         aria-hidden="true"
-        className="absolute left-0 top-0 bottom-0 w-[12px] bg-[linear-gradient(90deg,rgba(255,255,255,0.12)_0%,transparent_100%)]"
+        className="absolute left-0 top-0 bottom-0 w-[10px] bg-[linear-gradient(90deg,rgba(255,255,255,0.1)_0%,transparent_100%)]"
       />
 
       {/* Subtle perimeter blind-stitch border */}
       <div
         aria-hidden="true"
-        className="absolute inset-[10px] left-[40px] rounded-r-[10px] border border-dashed border-[#F4CE54]/35 pointer-events-none"
+        className="absolute inset-[10px] left-[30px] rounded-r-[10px] border border-dashed border-[#F4CE54]/35 pointer-events-none"
       />
 
       {/* Gold Foil Header */}
-      <div className="relative z-10 flex items-center justify-center pl-[40px] pr-[10px] pt-[40px]">
+      <div className="relative z-10 flex items-center justify-center pl-[30px] pr-[10px] pt-[40px]">
         <div className="text-center leading-[0.94] bp-font-display text-[34px] tracking-[0.04em] bp-foil-text">
           <div>BABY</div>
           <div>PASSPORT</div>
         </div>
       </div>
 
-      {/* Center Dot-Matrix Fox Foil Emblem */}
-      <div className="relative z-10 flex items-center justify-center mt-[46px] pl-[40px] pr-[10px]">
+      {/* Center Companion Mascot Emblem */}
+      <div className="relative z-10 flex items-center justify-center mt-[46px] pl-[30px] pr-[10px]">
         <div className="relative overflow-hidden rounded-2xl">
-          <DotMatrixFoxLogo variant="foil" starry={isStarry} />
+          <DotMatrixMascotLogo mascot={stats.mascotId} variant="foil" starry={isStarry} />
           <div
             aria-hidden="true"
             className="bp-foil-sheen absolute inset-y-0 -left-1/2 w-[55%] bg-gradient-to-r from-transparent via-white/60 to-transparent pointer-events-none"
@@ -164,19 +164,16 @@ export const CoverFrontFace: React.FC<
       </div>
 
       {/* Year centered directly below the fox emblem */}
-      <div className="relative z-10 flex items-center justify-center mt-[28px] pl-[40px] pr-[10px]">
+      <div className="relative z-10 flex items-center justify-center mt-[28px] pl-[30px] pr-[10px]">
         <span className="bp-font-display text-[32px] leading-none font-bold tracking-[0.14em] bp-foil-text tabular-nums">
           {stats.selectedYear}
         </span>
       </div>
 
       {/* Bottom Embossed Holder Name & Age Span */}
-      <div className="absolute bottom-[40px] left-[40px] right-[10px] px-4 flex flex-col items-center z-10 text-center">
+      <div className="absolute bottom-[40px] left-[30px] right-[10px] px-4 flex flex-col items-center z-10 text-center">
         <span className="bp-font-sans text-[20px] leading-tight font-extrabold tracking-[0.1em] bp-foil-text uppercase truncate max-w-full">
           {stats.childName} · {stats.ageSpanLabel}
-        </span>
-        <span className="bp-font-mono text-[11px] tracking-[0.18em] text-[#F4CE54]/90 uppercase mt-1.5">
-          YOUR CHILD&apos;S BOOK · ON DEVICE
         </span>
       </div>
     </div>

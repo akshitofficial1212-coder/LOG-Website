@@ -17,13 +17,15 @@ const TARGET_LOADERS: Partial<Record<AppScreen, () => Promise<unknown>>> = {
 };
 
 export const SplashScreen: React.FC = () => {
-  const { profile, setScreen, theme, markIstGreetingSeen } = useLog();
-  const nextScreen = getInitialScreenAfterSplash(
-    profile.hasCompletedProfileSetup,
-    profile.consentAt,
-    loadLastScreen(),
-    hasOnboardingDetails(profile),
-  );
+  const { profile, setScreen, theme, markIstGreetingSeen, onboardingPreview } = useLog();
+  const nextScreen: AppScreen = onboardingPreview
+    ? 'profile'
+    : getInitialScreenAfterSplash(
+        profile.hasCompletedProfileSetup,
+        profile.consentAt,
+        loadLastScreen(),
+        hasOnboardingDetails(profile),
+      );
 
   useEffect(() => {
     let cancelled = false;

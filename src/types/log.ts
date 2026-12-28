@@ -1,3 +1,5 @@
+import type { MascotKind } from '../lib/mascots';
+
 export type AppScreen = 'splash' | 'profile' | 'quests' | 'capture' | 'passport' | 'family';
 
 export type EntryFormat = 'text' | 'voice';
@@ -34,6 +36,10 @@ export interface FamilyProfile {
   hasCompletedProfileSetup: boolean;
   consentAt?: string;
   consentPolicyVersion?: string;
+  /** The child's companion, picked on the last onboarding slide. */
+  mascotId?: MascotKind;
+  /** ISO time the guided walkthrough was finished or skipped. */
+  tourDoneAt?: string;
 }
 
 export type JayaActivityOutcome = 'done' | 'needs_confirmation' | 'blocked' | 'info';

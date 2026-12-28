@@ -1,6 +1,7 @@
 import { MILESTONE_CATALOG, getHumanizedAgeOneLiner, getMilestoneById } from '../data/milestones';
 import { calculateAgeMonths, formatChildAge, getStartingQuestIndex } from './guardrails';
 import { getPassportRecapText } from './languageCopy';
+import { resolveMascot, type MascotKind } from './mascots';
 import {
   isMilestoneCompleted,
   type FamilyProfile,
@@ -62,6 +63,7 @@ export interface PassportYearStats {
   selectedYear: number;
   childName: string;
   childInitials: string;
+  mascotId: MascotKind;
   birthYear: number;
   ageLabel: string;
   ageSpanLabel: string;
@@ -207,6 +209,7 @@ export function computePassportYearStats(
 ): PassportYearStats {
   const childName = profile.childName.trim() || 'Little One';
   const childInitials = getInitials(childName);
+  const mascotId = resolveMascot(profile.mascotId).kind;
   const birthYear =
     profile.dob && /^\d{4}/.test(profile.dob)
       ? Number(profile.dob.slice(0, 4))
@@ -608,6 +611,7 @@ export function computePassportYearStats(
     selectedYear,
     childName,
     childInitials,
+    mascotId,
     birthYear,
     ageLabel,
     ageSpanLabel,

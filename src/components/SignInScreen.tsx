@@ -1,20 +1,37 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Loader2, Phone, ShieldCheck, UserRound, Users } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Compass, Loader2, Phone, Play, Sparkles, UserRound, Users } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { formatChildAge, calculateAgeMonths, hasOnboardingDetails } from '../lib/guardrails';
 import { getWeekKey } from '../lib/familyCircle';
 import { seedSampleFamilyData } from '../lib/familyCircleStore';
 import { APP_IMAGES } from '../lib/images';
+import type { MascotKind } from '../lib/mascots';
 import { getJayaPhoneNumber } from '../lib/sarvam';
 import { SUPPORTED_LANGUAGES, CURRENT_CONSENT_POLICY_VERSION } from '../types/log';
 import { LogWordmark } from './LogWordmark';
+import { MascotPicker } from './mascot/MascotPicker';
+import { SlideToContinue } from './onboarding/SlideToContinue';
 import { PrivacyTermsModal } from './PrivacyTermsModal';
 import { DataRightsPanel } from './DataRightsPanel';
 import { PWAInstallButton } from './PWAInstallButton';
 
-// First-run onboarding is a four-step wizard so one screen never shows every field at once.
-const TOTAL_STEPS = 4;
-const STEP_LABELS = ['The child', 'The grown-ups', 'Languages', 'Consent'] as const;
+// First-run onboarding is three focused slides so one screen never feels crowded.
+const TOTAL_STEPS = 3;
+const STEP_LABELS = ['Your child', 'Grown-ups & languages', 'Consent'] as const;
+const SLIDE_COPY = [
+  {
+    heading: 'Your child',
+    helper: 'Date of birth is enough to begin.',
+  },
+  {
+    heading: 'Grown-ups & language',
+    helper: 'Editable anytime in Profile.',
+  },
+  {
+    heading: 'Pick a companion',
+    helper: 'They’ll guide you around.',
+  },
+] as const;
 
 export const SignInScreen: React.FC = () => {
   const {
@@ -22,15 +39,29 @@ export const SignInScreen: React.FC = () => {
     setScreen,
     updateProfile,
     commitEntry,
-    hasSampleData,
-    clearSampleData,
     sarvamConfigured,
     sarvamStatusChecked,
+    startTour,
+    onboardingPreview,
+    onboardingPreviewStep,
+    endOnboardingPreview,
+    startDemoFromBeginning,
+    setDemoOpen,
   } = useLog();
 
-  const [step, setStep] = useState(0);
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const [step, setStep] = useState(() => (onboardingPreview ? onboardingPreviewStep : 0));
+  const [slideResetKey, setSlideResetKey] = useState(0);
   const isFirstRun = !profile.hasCompletedProfileSetup;
-  const showStep = (n: number) => !isFirstRun || step === n;
+  const isWizardMode = isFirstRun || onboardingPreview;
+  const showStep = (n: number) => !isWizardMode || step === n;
+
+  useEffect(() => {
+    if (onboardingPreview) {
+      setStep(onboardingPreviewStep);
+    }
+  }, [onboardingPreview, onboardingPreviewStep]);
+  const [mascotId, setMascotId] = useState<MascotKind>(profile.mascotId ?? 'fox');
   const [childName, setChildName] = useState(profile.childName);
   const [dob, setDob] = useState(profile.dob);
   const [primaryCaregiver, setPrimaryCaregiver] = useState(
@@ -75,13 +106,6 @@ export const SignInScreen: React.FC = () => {
   const ageLabel = useMemo(() => formatChildAge(dob), [dob]);
   const currentYear = new Date().getFullYear();
 
-  const consentTimestampLabel = useMemo(() => {
-    if (!profile.consentAt) return null;
-    const d = new Date(profile.consentAt);
-    if (Number.isNaN(d.getTime())) return null;
-    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  }, [profile.consentAt]);
-
   const handleFillSampleData = () => {
     const fourteenMonthsAgo = new Date();
     fourteenMonthsAgo.setMonth(fourteenMonthsAgo.getMonth() - 14);
@@ -115,7 +139,8 @@ export const SignInScreen: React.FC = () => {
     e.preventDefault();
     if (!hasAddedDetails) {
       setDetailsError(DETAILS_REQUIRED_MSG);
-      if (isFirstRun) setStep(0);
+      setSlideResetKey((k) => k + 1);
+      if (isWizardMode) setStep(0);
       window.requestAnimationFrame(() => {
         document.getElementById('child-name')?.focus();
       });
@@ -124,6 +149,7 @@ export const SignInScreen: React.FC = () => {
     setDetailsError('');
     if (!consentChecked) {
       setConsentError('Please confirm parental or guardian consent to continue.');
+      setSlideResetKey((k) => k + 1);
       document.getElementById('parental-consent')?.focus();
       return;
     }
@@ -179,6 +205,7 @@ export const SignInScreen: React.FC = () => {
           primaryParentName: primaryCaregiver.trim() || coCaregiver.trim() || profile.primaryParentName,
           languageCode,
           secondParentLanguageCode,
+          mascotId,
           appStartYear: Math.min(currentYear, Math.max(2000, Math.round(Number(appStartYear) || currentYear))),
           consentAt: keepExistingConsent ? profile.consentAt : new Date().toISOString(),
           consentPolicyVersion: CURRENT_CONSENT_POLICY_VERSION,
@@ -192,6 +219,10 @@ export const SignInScreen: React.FC = () => {
           );
         }
         updateProfile(nextProfileData);
+        if (isWizardMode) {
+          endOnboardingPreview();
+          startTour();
+        }
         setSubmitting(false);
       })();
     }, 180);
@@ -218,7 +249,10 @@ export const SignInScreen: React.FC = () => {
               <div className="absolute top-[max(1rem,env(safe-area-inset-top))] sm:top-6 left-[max(1rem,env(safe-area-inset-left))] sm:left-6 z-10">
                 <button
                   type="button"
-                  onClick={() => setScreen('quests')}
+                  onClick={() => {
+                    endOnboardingPreview();
+                    setScreen('quests');
+                  }}
                   className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-2xl bg-cream-card/90 surface-frosted border border-outline-variant font-friendly text-sm font-semibold text-ink-black shadow-sm hover-lift cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
                 >
                   <ArrowLeft className="w-4 h-4" />
@@ -280,25 +314,13 @@ export const SignInScreen: React.FC = () => {
             <div className="animate-stagger-item flex items-start justify-between gap-3" style={{ animationDelay: '50ms' }}>
               <div className="flex flex-col gap-1">
                 <h1 className="font-storybook text-3xl sm:text-4xl font-bold text-ink-black leading-tight text-balance">
-                  {profile.hasCompletedProfileSetup ? 'Family Setup' : 'Begin Your Book'}
+                  {isWizardMode ? SLIDE_COPY[step].heading : 'Family Setup'}
                 </h1>
                 <p className="font-friendly text-sm font-medium text-on-surface-variant leading-relaxed">
-                  Used for Jaya’s greetings and age tips.
+                  {isWizardMode
+                    ? SLIDE_COPY[step].helper
+                    : 'Used for Jaya’s greetings and age tips.'}
                 </p>
-                {hasSampleData && (
-                  <div className="mt-1.5 rounded-xl bg-sun-gold-light/70 border border-sun-gold/45 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-                    <span className="font-friendly text-xs font-semibold text-on-sun-gold">
-                      Demo memories are currently loaded.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void clearSampleData()}
-                      className="font-friendly text-xs font-bold text-on-sun-gold underline hover:opacity-80 cursor-pointer"
-                    >
-                      Clear sample data
-                    </button>
-                  </div>
-                )}
                 {sarvamStatusChecked && !sarvamConfigured && (
                   <p className="mt-1 font-friendly text-xs font-semibold text-on-sun-gold">
                     Sarvam AI is not configured on this server — voice and scan features will use browser fallbacks.
@@ -308,12 +330,12 @@ export const SignInScreen: React.FC = () => {
               <LogWordmark className="h-9 w-auto lg:hidden mt-1" />
             </div>
 
-            {isFirstRun && step === 0 && (
+            {isWizardMode && step === 0 && (
               <div className="animate-stagger-item flex flex-col gap-3" style={{ animationDelay: '70ms' }}>
                 <button
                   type="button"
                   onClick={handleFillSampleData}
-                  className="min-h-[44px] w-full px-4 py-2.5 rounded-xl bg-transparent hover:bg-meadow-light/50 border border-meadow-green/60 font-friendly text-sm font-bold text-meadow-green transition-colors cursor-pointer"
+                  className="chip-neu-raised min-h-[44px] w-full px-5 py-2.5 rounded-full font-friendly text-sm font-bold text-meadow-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 cursor-pointer"
                 >
                   Try with sample data (Aarav, 14m)
                 </button>
@@ -325,8 +347,8 @@ export const SignInScreen: React.FC = () => {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-              {isFirstRun && (
+            <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+              {isWizardMode && (
                 <div className="flex flex-col gap-1.5" aria-live="polite">
                   <div className="flex items-center justify-between gap-3">
                     <span className="font-friendly text-xs font-bold uppercase tracking-wide text-meadow-green">
@@ -336,7 +358,7 @@ export const SignInScreen: React.FC = () => {
                       {STEP_LABELS[step]}
                     </span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-surface-container overflow-hidden" aria-hidden="true">
+                  <div className="chip-neu-recessed h-2 w-full rounded-full overflow-hidden" aria-hidden="true">
                     <div
                       className="h-full rounded-full bg-meadow-green transition-[width] duration-300"
                       style={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }}
@@ -363,7 +385,7 @@ export const SignInScreen: React.FC = () => {
                     if (e.target.value.trim()) setDetailsError('');
                   }}
                   placeholder="Enter child’s name"
-                  className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base font-semibold text-ink-black placeholder:text-on-surface-variant/75 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
+                  className="chip-neu-input w-full min-h-[48px] rounded-2xl px-4 py-2.5 font-friendly text-base font-semibold text-ink-black placeholder:text-on-surface-variant/75 focus:outline-none"
                 />
               </div>
 
@@ -391,7 +413,7 @@ export const SignInScreen: React.FC = () => {
                       setDob(e.target.value);
                       if (e.target.value.trim()) setDetailsError('');
                     }}
-                    className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-3.5 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
+                    className="chip-neu-input w-full min-h-[48px] rounded-2xl px-3.5 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black focus:outline-none"
                   />
                 </div>
 
@@ -406,7 +428,7 @@ export const SignInScreen: React.FC = () => {
                     max={currentYear}
                     value={appStartYear}
                     onChange={(e) => setAppStartYear(Number(e.target.value))}
-                    className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-3.5 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black tabular-nums focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
+                    className="chip-neu-input w-full min-h-[48px] rounded-2xl px-3.5 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black tabular-nums focus:outline-none"
                   />
                 </div>
               </div>
@@ -433,7 +455,7 @@ export const SignInScreen: React.FC = () => {
                       if (e.target.value.trim()) setDetailsError('');
                     }}
                     placeholder="e.g. Priya, Mom, Dad, Nani"
-                    className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black placeholder:text-on-surface-variant/75 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
+                    className="chip-neu-input w-full min-h-[48px] rounded-2xl px-4 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black placeholder:text-on-surface-variant/75 focus:outline-none"
                   />
                 </div>
 
@@ -451,13 +473,11 @@ export const SignInScreen: React.FC = () => {
                       if (e.target.value.trim()) setDetailsError('');
                     }}
                     placeholder="Partner, grandparent, or helper"
-                    className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-4 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black placeholder:text-on-surface-variant/75 focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
+                    className="chip-neu-input w-full min-h-[48px] rounded-2xl px-4 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black placeholder:text-on-surface-variant/75 focus:outline-none"
                   />
                 </div>
               </div>
-
-              </>)}
-              {showStep(2) && (<>
+              <div className="h-px bg-outline-variant/60 my-0.5" aria-hidden="true" />
               <div
                 className="animate-stagger-item flex flex-col gap-1.5 transition-transform duration-150 focus-within:-translate-y-0.5"
                 style={{ animationDelay: '225ms' }}
@@ -469,7 +489,7 @@ export const SignInScreen: React.FC = () => {
                   id="voice-lang"
                   value={languageCode}
                   onChange={(e) => setLanguageCode(e.target.value)}
-                  className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-3.5 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
+                  className="chip-neu-input w-full min-h-[48px] rounded-2xl px-3.5 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black focus:outline-none"
                 >
                   {SUPPORTED_LANGUAGES.map((l) => (
                     <option key={l.code} value={l.code}>
@@ -490,7 +510,7 @@ export const SignInScreen: React.FC = () => {
                   id="second-parent-lang"
                   value={secondParentLanguageCode}
                   onChange={(e) => setSecondParentLanguageCode(e.target.value)}
-                  className="w-full min-h-[48px] rounded-2xl bg-surface-lowest border border-outline-variant px-3.5 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black focus:outline-none focus:ring-2 focus:ring-meadow-green/40 focus:border-meadow-green focus:bg-cream-card"
+                  className="chip-neu-input w-full min-h-[48px] rounded-2xl px-3.5 py-2.5 font-friendly text-base sm:text-sm font-semibold text-ink-black focus:outline-none"
                 >
                   {SUPPORTED_LANGUAGES.map((l) => (
                     <option key={l.code} value={l.code}>
@@ -503,7 +523,7 @@ export const SignInScreen: React.FC = () => {
               {jayaPhoneNumber && (
                 <a
                   href={`tel:${jayaPhoneNumber.replace(/[^+\d]/g, '')}`}
-                  className="animate-stagger-item min-h-[44px] rounded-2xl bg-meadow-light/65 border border-meadow-green/25 px-4 py-2.5 flex items-center justify-between gap-2 font-friendly text-sm font-bold text-meadow-green hover:bg-meadow-light transition-colors"
+                  className="chip-neu-raised animate-stagger-item min-h-[44px] rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2 font-friendly text-sm font-bold text-meadow-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
                   style={{ animationDelay: '235ms' }}
                 >
                   <span className="flex items-center gap-2">
@@ -515,10 +535,18 @@ export const SignInScreen: React.FC = () => {
               )}
 
               </>)}
-              {showStep(3) && (<>
+              {showStep(2) && (<>
+              {/* Companion mascot picker */}
+              <div
+                className="animate-stagger-item flex flex-col gap-2"
+                style={{ animationDelay: '235ms' }}
+              >
+                <MascotPicker value={mascotId} onChange={setMascotId} />
+              </div>
+
               {/* Verifiable Parental Consent (DPDP s.9(1)) */}
               <div
-                className="animate-stagger-item rounded-2xl bg-surface-lowest border border-outline-variant px-3.5 py-3 flex flex-col gap-1.5"
+                className="chip-neu-recessed animate-stagger-item rounded-2xl px-3.5 py-3 flex flex-col gap-1.5"
                 style={{ animationDelay: '245ms' }}
               >
                 <label
@@ -554,12 +582,6 @@ export const SignInScreen: React.FC = () => {
                     .
                   </span>
                 </label>
-                {consentTimestampLabel && (
-                  <p className="pl-7 font-friendly text-xs font-semibold text-on-surface-variant">
-                    Recorded {consentTimestampLabel} (v
-                    {profile.consentPolicyVersion || CURRENT_CONSENT_POLICY_VERSION})
-                  </p>
-                )}
                 {consentError && (
                   <p
                     id="parental-consent-error"
@@ -571,21 +593,48 @@ export const SignInScreen: React.FC = () => {
                 )}
               </div>
 
-              <button
-                type="submit"
-                disabled={submitting}
-                style={{ animationDelay: '265ms' }}
-                className="animate-stagger-item group mt-1 min-h-[52px] w-full px-6 rounded-xl bg-coral-joy text-on-coral-joy font-friendly text-base font-bold inline-flex items-center justify-center gap-2 shadow-sm hover-lift hover:opacity-95 disabled:opacity-75 transition-opacity duration-150 cursor-pointer whitespace-nowrap"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    <span>Saving locally...</span>
-                  </>
-                ) : (
-                  <span>Save &amp; Open Quest Map</span>
-                )}
-              </button>
+              {isWizardMode ? (
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setStep((s) => Math.max(0, s - 1))}
+                    aria-label="Previous step"
+                    className="chip-neu-raised min-w-[52px] min-h-[52px] shrink-0 rounded-full text-ink-black flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                  >
+                    <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <button type="submit" className="sr-only" disabled={submitting}>
+                      Save and open Quest Map
+                    </button>
+                    <SlideToContinue
+                      key={`submit-${slideResetKey}`}
+                      label={submitting ? 'Saving…' : 'Slide to start'}
+                      disabled={submitting}
+                      resetKey={slideResetKey}
+                      onComplete={() => {
+                        formRef.current?.requestSubmit();
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  style={{ animationDelay: '265ms' }}
+                  className="animate-stagger-item group mt-1 min-h-[52px] w-full px-6 rounded-xl bg-coral-joy text-on-coral-joy font-friendly text-base font-bold inline-flex items-center justify-center gap-2 shadow-sm hover-lift hover:opacity-95 disabled:opacity-75 transition-opacity duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      <span>Saving locally...</span>
+                    </>
+                  ) : (
+                    <span>Save family profile</span>
+                  )}
+                </button>
+              )}
               </>)}
               {detailsError && (
                 <p
@@ -596,31 +645,66 @@ export const SignInScreen: React.FC = () => {
                   {detailsError}
                 </p>
               )}
-              {isFirstRun && step < TOTAL_STEPS - 1 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (step === 1 && !hasAddedDetails) {
-                      setDetailsError(DETAILS_REQUIRED_MSG);
-                      document.getElementById('primary-caregiver')?.focus();
-                      return;
-                    }
-                    setDetailsError('');
-                    setStep((s) => Math.min(TOTAL_STEPS - 1, s + 1));
-                  }}
-                  className="min-h-[52px] w-full px-6 rounded-xl bg-ink-black text-on-ink-black font-friendly text-base font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer"
-                >
-                  Next
-                </button>
+              {isWizardMode && step < TOTAL_STEPS - 1 && (
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <button
+                    type="button"
+                    disabled={step === 0}
+                    onClick={() => setStep((s) => Math.max(0, s - 1))}
+                    aria-label="Previous step"
+                    className="chip-neu-raised min-w-[48px] min-h-[48px] px-4 rounded-full text-ink-black font-friendly text-sm font-bold inline-flex items-center justify-center gap-1 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                  >
+                    <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                    <span>Back</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (step === 1 && !hasAddedDetails) {
+                        setDetailsError(DETAILS_REQUIRED_MSG);
+                        setSlideResetKey((k) => k + 1);
+                        document.getElementById('primary-caregiver')?.focus();
+                        return;
+                      }
+                      setDetailsError('');
+                      setStep((s) => Math.min(TOTAL_STEPS - 1, s + 1));
+                    }}
+                    className="min-w-[48px] min-h-[48px] px-6 rounded-full bg-meadow-green text-on-meadow-green font-friendly text-sm font-bold inline-flex items-center justify-center gap-1 shadow-sm hover:opacity-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
               )}
-              {isFirstRun && step > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setStep((s) => Math.max(0, s - 1))}
-                  className="min-h-[44px] w-full px-6 rounded-xl border border-outline-variant bg-cream-card text-ink-black font-friendly text-sm font-bold hover:bg-surface-low hover:opacity-95 cursor-pointer"
-                >
-                  Back
-                </button>
+              {!isWizardMode && (
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => startDemoFromBeginning({ startStep: 0, withSplash: true })}
+                    className="min-h-[48px] w-full px-4 rounded-xl bg-meadow-light/75 hover:bg-meadow-light border border-meadow-green/40 text-meadow-green font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                  >
+                    <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
+                    <span>Replay full demo from beginning</span>
+                  </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={startTour}
+                      className="min-h-[48px] w-full px-4 rounded-xl border border-outline-variant bg-surface-lowest hover:bg-surface-low text-ink-black font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                    >
+                      <Compass className="w-4 h-4 text-meadow-green shrink-0" aria-hidden="true" />
+                      <span>Show me around again</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDemoOpen(true)}
+                      className="min-h-[48px] w-full px-4 rounded-xl border border-outline-variant bg-surface-lowest hover:bg-surface-low text-ink-black font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                    >
+                      <Sparkles className="w-4 h-4 text-meadow-green shrink-0" aria-hidden="true" />
+                      <span>Demo Hub</span>
+                    </button>
+                  </div>
+                </div>
               )}
             </form>
           </div>
@@ -629,7 +713,6 @@ export const SignInScreen: React.FC = () => {
             className="animate-stagger-item w-full max-w-md mx-auto flex items-center justify-center gap-2 flex-wrap pt-4 border-t border-outline-variant"
             style={{ animationDelay: '330ms' }}
           >
-            <ShieldCheck className="w-4 h-4 text-meadow-green shrink-0" />
             <span className="font-friendly text-xs sm:text-sm font-semibold text-on-surface-variant">
               Saved on this device. Voice replies go through Sarvam AI.
             </span>

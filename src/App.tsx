@@ -12,6 +12,9 @@ import { StorybookBackdrop } from './components/StorybookBackdrop';
 import { ToastBanner } from './components/ToastBanner';
 import { LogProvider, useLog } from './context/LogContext';
 import { useLiteMode } from './hooks/useLiteMode';
+import { isMapGatedForTour } from './lib/tourSteps';
+import { DemoShowcaseModal } from './components/tour/DemoShowcaseModal';
+import { TourOverlay } from './components/tour/TourOverlay';
 
 // Secondary views load on demand and prefetch on idle right after first paint.
 const QuestMapScreen = lazy(() =>
@@ -43,7 +46,7 @@ function ScreenFallback() {
 }
 
 function LogRouter() {
-  const { screen, theme } = useLog();
+  const { screen, setScreen, theme, tour } = useLog();
   useLiteMode();
 
   // Warm every lazy screen chunk on idle after first paint so navigation opens immediately.
@@ -66,58 +69,81 @@ function LogRouter() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  if (screen === 'passport') {
-    return (
-      <div key={screen} className="animate-route-enter print:overflow-visible">
-        <Suspense fallback={<ScreenFallback />}>
-          <PassportScreen />
-        </Suspense>
-      </div>
-    );
-  }
-
-  const page = (() => {
-    if (screen === 'splash') {
-      return <SplashScreen />;
-    }
-    if (screen === 'profile') {
+  const body = (() => {
+    if (screen === 'passport') {
       return (
-        <Suspense fallback={<ScreenFallback />}>
-          <SignInScreen />
-        </Suspense>
+        <div key={screen} className="animate-route-enter print:overflow-visible">
+          <ErrorBoundary variant="screen" resetKey={screen} onNavigateHome={() => setScreen('quests')}>
+            <Suspense fallback={<ScreenFallback />}>
+              <PassportScreen />
+            </Suspense>
+          </ErrorBoundary>
+        </div>
       );
     }
 
-    const content = (() => {
-      switch (screen) {
-        case 'capture':
-          return <CaptureScreen />;
-        case 'family':
-          return (
-            <Suspense fallback={<ScreenFallback />}>
-              <FamilyCircleScreen />
-            </Suspense>
-          );
-        case 'quests':
-        default:
-          return (
-            <Suspense fallback={<ScreenFallback />}>
-              <QuestMapScreen />
-            </Suspense>
-          );
+    const page = (() => {
+      if (screen === 'splash') {
+        return <SplashScreen />;
       }
+      if (screen === 'profile') {
+        return (
+          <ErrorBoundary variant="screen" resetKey={screen} onNavigateHome={() => setScreen('quests')}>
+            <Suspense fallback={<ScreenFallback />}>
+              <SignInScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
+      }
+
+      const content = (() => {
+        switch (screen) {
+          case 'capture':
+            return <CaptureScreen />;
+          case 'family':
+            return (
+              <Suspense fallback={<ScreenFallback />}>
+                <FamilyCircleScreen />
+              </Suspense>
+            );
+          case 'quests':
+          default:
+            if (isMapGatedForTour(tour)) {
+              return <div className="flex-1 min-h-[60dvh]" aria-hidden="true" />;
+            }
+            return (
+              <Suspense fallback={<ScreenFallback />}>
+                <QuestMapScreen />
+              </Suspense>
+            );
+        }
+      })();
+
+      return (
+        <NavShell>
+          <ErrorBoundary variant="screen" resetKey={screen} onNavigateHome={() => setScreen('quests')}>
+            {content}
+          </ErrorBoundary>
+        </NavShell>
+      );
     })();
 
-    return <NavShell>{content}</NavShell>;
+    return (
+      <div className="relative min-h-[100svh] overflow-x-hidden print:overflow-visible">
+        <StorybookBackdrop screen={screen} theme={theme} />
+        <div key={screen} className="relative z-20 min-h-0 animate-route-enter print:overflow-visible">
+          {page}
+        </div>
+      </div>
+    );
   })();
 
   return (
-    <div className="relative min-h-[100svh] overflow-x-hidden print:overflow-visible">
-      <StorybookBackdrop screen={screen} theme={theme} />
-      <div key={screen} className="relative z-20 min-h-0 animate-route-enter print:overflow-visible">
-        {page}
-      </div>
-    </div>
+    <>
+      <div id="app-root">{body}</div>
+      {tour.active && <TourOverlay />}
+      <DemoShowcaseModal />
+    </>
   );
 }
 

@@ -1,8 +1,9 @@
 import React, { useEffect } from 'react';
-import { BookOpen, Compass, UserRound, Users } from 'lucide-react';
+import { BookOpen, Compass, Play, UserRound, Users } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { MILESTONE_CATALOG } from '../data/milestones';
 import { formatChildAge } from '../lib/guardrails';
+import { isMicGatedForTour } from '../lib/tourSteps';
 import { LogWordmark } from './LogWordmark';
 import { APP_IMAGES } from '../lib/images';
 import { isMilestoneCompleted, type AppScreen } from '../types/log';
@@ -19,9 +20,18 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { screen, setScreen, profile, entries, progressMap, theme, jayaListening, triggerJayaVoice } = useLog();
+  const { screen, setScreen, profile, entries, progressMap, theme, jayaListening, triggerJayaVoice, tour, pushToast, setDemoOpen } = useLog();
   const ageLabel = formatChildAge(profile.dob);
   const unlockedCount = Object.values(progressMap).filter(isMilestoneCompleted).length;
+  const micGated = isMicGatedForTour(tour);
+
+  const handleJayaClick = () => {
+    if (micGated) {
+      pushToast({ title: 'Say Hey Jaya first', tone: 'gold' });
+      return;
+    }
+    triggerJayaVoice();
+  };
 
   useEffect(() => {
     const handleNavigateCapture = () => setScreen('capture');
@@ -53,13 +63,14 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </button>
         </div>
 
-        <nav className="flex-1 px-3 py-2 flex flex-col gap-1.5">
+        <nav data-tour="bottom-bar" className="flex-1 px-3 py-2 flex flex-col gap-1.5">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = screen === id;
             return (
               <button
                 key={id}
                 type="button"
+                data-tour={id === 'passport' ? 'passport-tab' : undefined}
                 onClick={() => setScreen(id)}
                 aria-current={active ? 'page' : undefined}
                 className={`w-full min-h-[48px] px-4 py-3 rounded-2xl flex items-center gap-3.5 font-friendly text-base font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
@@ -77,10 +88,12 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <div className="pt-3 flex flex-col items-center gap-1.5">
             <button
               type="button"
-              onClick={triggerJayaVoice}
+              data-tour="jaya-mic"
+              aria-disabled={micGated || undefined}
+              onClick={handleJayaClick}
               aria-label={jayaListening ? 'Finish speaking with Jaya' : 'Speak with Jaya'}
-              className={`relative w-14 h-14 rounded-full flex items-center justify-center cursor-pointer transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
-                jayaListening ? 'scale-105' : 'hover:scale-105'
+              className={`relative w-14 h-14 rounded-full flex items-center justify-center transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
+                micGated ? 'opacity-50 cursor-not-allowed' : jayaListening ? 'scale-105 cursor-pointer' : 'hover:scale-105 cursor-pointer'
               }`}
             >
               {jayaListening && (
@@ -139,6 +152,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
+              data-tour="family-pill"
               onClick={() => setScreen('family')}
               aria-current={screen === 'family' ? 'page' : undefined}
               className={`min-h-[44px] px-2.5 py-2 rounded-xl flex items-center justify-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
@@ -160,6 +174,15 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <span>Profile</span>
             </button>
           </div>
+          <button
+            type="button"
+            data-tour-hide
+            onClick={() => setDemoOpen(true)}
+            className="min-h-[44px] w-full px-3 py-2 rounded-xl border border-outline-variant/80 bg-surface-lowest hover:bg-meadow-light/55 flex items-center justify-center gap-1.5 font-friendly text-xs font-bold text-meadow-green transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+          >
+            <Play className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
+            <span>Demo changes</span>
+          </button>
         </div>
       </aside>
 
@@ -188,9 +211,10 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <LogWordmark className="h-8 w-auto" />
           </button>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              data-tour="family-pill"
               onClick={() => setScreen('family')}
               aria-current={screen === 'family' ? 'page' : undefined}
               aria-label="Family circle"
@@ -235,6 +259,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* Mobile Bottom Navigation blended with local meadow / wood / garden ground colors (and merged with Jaya voice bar) */}
       <nav
+        data-tour="bottom-bar"
         aria-label="LOG mobile navigation"
         className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 safe-bottom-bar surface-frosted px-3 grid grid-cols-[1fr_auto_1fr] items-center transition-colors duration-300 ${
           screen === 'capture'
@@ -283,8 +308,8 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               className="w-full min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-1"
             >
               <span
-                className={`px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
-                  active ? activePillClass : inactiveClass
+                className={`px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 ${
+                  active ? `${activePillClass} neu-tint-raised` : `${inactiveClass} neu-tint-recessed`
                 }`}
               >
                 <Icon className="w-5 h-5" strokeWidth={active ? 2.5 : 2} />
@@ -300,10 +325,12 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <div className="shrink-0 px-2 flex items-center justify-center">
           <button
             type="button"
-            onClick={triggerJayaVoice}
+            data-tour="jaya-mic"
+            aria-disabled={micGated || undefined}
+            onClick={handleJayaClick}
             aria-label={jayaListening ? 'Finish speaking with Jaya' : 'Wake Jaya'}
-            className={`relative w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
-              jayaListening ? 'scale-105' : 'hover:scale-105'
+            className={`relative w-12 h-12 rounded-full flex items-center justify-center transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
+              micGated ? 'opacity-50 cursor-not-allowed' : jayaListening ? 'scale-105 cursor-pointer' : 'hover:scale-105 cursor-pointer'
             }`}
           >
             {jayaListening && (
@@ -316,7 +343,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               className={`relative z-[2] w-full h-full rounded-full overflow-hidden bg-white block transition-shadow duration-200 ${
                 jayaListening
                   ? 'shadow-[0_0_14px_rgba(255,255,255,0.65)]'
-                  : 'shadow-md ring-1 ring-outline-variant/75'
+                  : 'neu-orb-ring'
               }`}
             >
               <img
@@ -353,13 +380,14 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <button
                 key={id}
                 type="button"
+                data-tour={id === 'passport' ? 'passport-tab' : undefined}
                 onClick={() => setScreen(id)}
                 aria-current={active ? 'page' : undefined}
                 className="flex-1 min-w-0 min-h-[48px] flex items-center justify-center transition-colors duration-150 cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-1"
               >
                 <span
-                  className={`px-2 sm:px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors duration-150 ${
-                    active ? activePillClass : inactiveClass
+                  className={`px-2.5 sm:px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 ${
+                    active ? `${activePillClass} neu-tint-raised` : `${inactiveClass} neu-tint-recessed`
                   }`}
                 >
                   <Icon className="w-5 h-5" strokeWidth={active ? 2.5 : 2} />

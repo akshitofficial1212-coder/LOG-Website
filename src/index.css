@@ -1051,29 +1051,29 @@
     linear-gradient(145deg, #2d7048 0%, #3a7f56 42%, #296541 78%, #1e4f32 100%);
 }
 
-/* Black cloth-leather passport cover (all themes) */
+/* Deep jet-black cloth-leather passport cover (all themes) */
 .bp-leather-front {
   background:
-    radial-gradient(ellipse 90% 80% at 32% 18%, rgba(255, 255, 255, 0.06) 0%, transparent 58%),
-    linear-gradient(155deg, #1d1d1c 0%, #111110 48%, #070707 100%);
+    radial-gradient(ellipse 90% 80% at 32% 18%, rgba(255, 255, 255, 0.04) 0%, transparent 56%),
+    linear-gradient(155deg, #111111 0%, #070707 48%, #020202 100%);
 }
 
 .bp-leather-back {
   background:
-    radial-gradient(ellipse 90% 80% at 68% 22%, rgba(255, 255, 255, 0.06) 0%, transparent 60%),
-    linear-gradient(205deg, #1d1d1c 0%, #111110 48%, #070707 100%);
+    radial-gradient(ellipse 90% 80% at 68% 22%, rgba(255, 255, 255, 0.04) 0%, transparent 58%),
+    linear-gradient(205deg, #111111 0%, #070707 48%, #020202 100%);
 }
 
 .bp-leather-front.bp-starry {
   background:
-    radial-gradient(ellipse 90% 80% at 32% 18%, rgba(244, 206, 84, 0.08) 0%, transparent 60%),
-    linear-gradient(155deg, #1a1a1d 0%, #0e0e10 48%, #050506 100%);
+    radial-gradient(ellipse 90% 80% at 32% 18%, rgba(244, 206, 84, 0.055) 0%, transparent 58%),
+    linear-gradient(155deg, #0f0f12 0%, #060608 48%, #020203 100%);
 }
 
 .bp-leather-back.bp-starry {
   background:
-    radial-gradient(ellipse 90% 80% at 68% 22%, rgba(244, 206, 84, 0.08) 0%, transparent 60%),
-    linear-gradient(205deg, #1a1a1d 0%, #0e0e10 48%, #050506 100%);
+    radial-gradient(ellipse 90% 80% at 68% 22%, rgba(244, 206, 84, 0.055) 0%, transparent 58%),
+    linear-gradient(205deg, #0f0f12 0%, #060608 48%, #020203 100%);
 }
 
 /* Warm cotton passport paper */
@@ -1172,7 +1172,7 @@
 
 /* 3D Passport book stage & flip leaves */
 .bp-book-scene {
-  perspective: 2400px;
+  perspective: 1950px;
   perspective-origin: 50% 48%;
 }
 
@@ -1204,8 +1204,16 @@
 .bp-leaf {
   transform-style: preserve-3d;
   transform-origin: left center;
-  transition: transform 780ms cubic-bezier(0.32, 0.06, 0.18, 1);
-  will-change: transform;
+  transition: transform 680ms cubic-bezier(0.32, 0.06, 0.18, 1);
+}
+
+/* Suppler turn curve reserved strictly for inner sewn paper leaves when flat-transitioning */
+.bp-leaf-paper {
+  transition: transform 660ms cubic-bezier(0.28, 0.04, 0.16, 1);
+}
+
+.bp-leaf-no-transition {
+  transition: none !important;
 }
 
 .bp-leaf-face {
@@ -1216,6 +1224,99 @@
 
 .bp-leaf-back {
   transform: rotateY(180deg);
+}
+
+/* Suppress transition on the real leaf while its curved 3D ribbon turns in its place */
+.bp-leaf-hidden-turning {
+  visibility: hidden;
+  transition: none !important;
+}
+
+/* Nested cylindrical 3D strip ribbon used exclusively for inner sewn paper turns */
+.bp-turn-strip {
+  position: absolute;
+  top: 0;
+  transform-style: preserve-3d;
+  transform-origin: left center;
+  will-change: transform;
+}
+
+.bp-turn-strip-face {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  contain: layout style paint;
+}
+
+.bp-turn-clone,
+.bp-turn-clone * {
+  animation: none !important;
+  transition: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* C0-continuous edge-to-edge shading ramps (zero vertical strip seams) */
+.bp-turn-dark-left {
+  background: linear-gradient(90deg, rgba(22, 16, 8, 0.48) 0%, rgba(22, 16, 8, 0) 100%);
+}
+
+.bp-turn-dark-right {
+  background: linear-gradient(270deg, rgba(22, 16, 8, 0.48) 0%, rgba(22, 16, 8, 0) 100%);
+}
+
+.bp-turn-light-left {
+  background: linear-gradient(90deg, rgba(255, 253, 245, 0.36) 0%, rgba(255, 253, 245, 0) 100%);
+}
+
+.bp-turn-light-right {
+  background: linear-gradient(270deg, rgba(255, 253, 245, 0.36) 0%, rgba(255, 253, 245, 0) 100%);
+}
+
+/* Curved outward paper arch shading on inner pages (deep sewn gutter -> sunlit convex crest -> gentle taper) */
+.bp-paper-bulge-right {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(22, 16, 8, 0.34) 0%,
+      rgba(22, 16, 8, 0.16) 3.8%,
+      rgba(22, 16, 8, 0.04) 7.5%,
+      rgba(255, 253, 245, 0.12) 13%,
+      rgba(255, 253, 245, 0.3) 21%,
+      rgba(255, 253, 245, 0.11) 35%,
+      rgba(28, 22, 12, 0.04) 58%,
+      rgba(28, 22, 12, 0) 76%,
+      rgba(255, 253, 248, 0.06) 94%,
+      rgba(22, 16, 8, 0.12) 100%
+    ),
+    radial-gradient(
+      ellipse 70% 118% at 22% 50%,
+      rgba(255, 255, 250, 0.16) 0%,
+      rgba(255, 255, 250, 0) 68%
+    );
+}
+
+.bp-paper-bulge-left {
+  background:
+    linear-gradient(
+      270deg,
+      rgba(22, 16, 8, 0.34) 0%,
+      rgba(22, 16, 8, 0.16) 3.8%,
+      rgba(22, 16, 8, 0.04) 7.5%,
+      rgba(255, 253, 245, 0.12) 13%,
+      rgba(255, 253, 245, 0.3) 21%,
+      rgba(255, 253, 245, 0.11) 35%,
+      rgba(28, 22, 12, 0.04) 58%,
+      rgba(28, 22, 12, 0) 76%,
+      rgba(255, 253, 248, 0.06) 94%,
+      rgba(22, 16, 8, 0.12) 100%
+    ),
+    radial-gradient(
+      ellipse 70% 118% at 78% 50%,
+      rgba(255, 255, 250, 0.16) 0%,
+      rgba(255, 255, 250, 0) 68%
+    );
 }
 
 /* Fold-out right gatefold flap (Spread 02: THE WALL) */
@@ -1307,86 +1408,153 @@
 }
 
 /* =====================================================================
-   CHAT HISTORY & CONTROLS DRAWER — Curated Archival Linen & Pine Layer
+   CHAT HISTORY & CONTROLS DRAWER — Soft Sculpted Neumorphic Surface
    Scoped strictly to .history-drawer so global surfaces remain intact.
    ===================================================================== */
 
 .history-drawer {
-  --hd-surface: #F7F5F0;
-  --hd-header: #FAF8F4;
-  --hd-well: #ECE8DF;
-  --hd-card: #FCFBF8;
-  --hd-card-hover: #F3F0E9;
-  --hd-rule: #DDD7CB;
-  --hd-rule-soft: #E8E3D9;
-  --hd-ink: #22201D;
-  --hd-ink-soft: #4F4A42;
-  --hd-ink-muted: #6C665C;
-  --hd-pine: #1E4D3B;
-  --hd-pine-hover: #173D2E;
-  --hd-pine-soft: rgba(30, 77, 59, 0.085);
-  --hd-pine-ring: rgba(30, 77, 59, 0.24);
-  --hd-btn-bg: #1E4D3B;
-  --hd-btn-hover: #173D2E;
-  --hd-btn-ink: #F7F5F0;
-  --hd-ochre-ink: #6D4A14;
-  --hd-ochre-soft: #F2EBE0;
-  --hd-ochre-ring: #CEB892;
-  --hd-danger: #8D3A32;
-  --hd-danger-soft: rgba(141, 58, 50, 0.09);
-  --hd-shadow: -12px 0 36px rgba(24, 21, 17, 0.14);
+  --hd-surface: var(--cream-paper);
+  --hd-header: var(--cream-paper);
+  --hd-well: var(--surface-low);
+  --hd-card: var(--cream-paper);
+  --hd-card-hover: var(--surface-lowest);
+  --hd-rule: rgba(154, 141, 120, 0.28);
+  --hd-rule-soft: rgba(154, 141, 120, 0.16);
+  --hd-neu-light: rgba(255, 255, 255, 0.94);
+  --hd-neu-dark: rgba(154, 141, 120, 0.38);
+  --hd-neu-edge: rgba(255, 253, 248, 0.72);
+  --hd-ink: var(--ink-black);
+  --hd-ink-soft: #433F39;
+  --hd-ink-muted: var(--on-surface-variant);
+  --hd-pine: var(--meadow-green);
+  --hd-pine-hover: #145333;
+  --hd-pine-soft: rgba(27, 107, 66, 0.085);
+  --hd-pine-ring: rgba(27, 107, 66, 0.24);
+  --hd-btn-bg: var(--cream-paper);
+  --hd-btn-hover: var(--surface-lowest);
+  --hd-btn-ink: var(--meadow-green);
+  --hd-ochre-ink: #7A4B0A;
+  --hd-ochre-soft: rgba(180, 120, 24, 0.08);
+  --hd-ochre-ring: rgba(180, 120, 24, 0.26);
+  --hd-danger: #9B312A;
+  --hd-danger-soft: rgba(155, 49, 42, 0.08);
+  --hd-shadow: -14px 0 38px rgba(28, 27, 25, 0.16);
 }
 
 :root.dark .history-drawer {
-  --hd-surface: #1A1B1F;
-  --hd-header: #1F2025;
-  --hd-well: #131417;
-  --hd-card: #222329;
-  --hd-card-hover: #282A31;
-  --hd-rule: #31333B;
-  --hd-rule-soft: #292B32;
-  --hd-ink: #ECE9E2;
-  --hd-ink-soft: #C5C0B6;
-  --hd-ink-muted: #969188;
-  --hd-pine: #85BFA4;
-  --hd-pine-hover: #9BCBB4;
-  --hd-pine-soft: rgba(133, 191, 164, 0.11);
-  --hd-pine-ring: rgba(133, 191, 164, 0.28);
-  --hd-btn-bg: #2A5F49;
-  --hd-btn-hover: #337057;
-  --hd-btn-ink: #F4F7F5;
-  --hd-ochre-ink: #E0C086;
-  --hd-ochre-soft: rgba(224, 192, 134, 0.1);
-  --hd-ochre-ring: rgba(224, 192, 134, 0.28);
-  --hd-danger: #DE928A;
-  --hd-danger-soft: rgba(222, 146, 138, 0.12);
-  --hd-shadow: -14px 0 40px rgba(0, 0, 0, 0.48);
+  --hd-surface: var(--cream-card);
+  --hd-header: var(--cream-card);
+  --hd-well: var(--surface-lowest);
+  --hd-card: var(--cream-card);
+  --hd-card-hover: var(--surface-lowest);
+  --hd-rule: rgba(255, 255, 255, 0.08);
+  --hd-rule-soft: rgba(255, 255, 255, 0.05);
+  --hd-neu-light: rgba(255, 255, 255, 0.065);
+  --hd-neu-dark: rgba(0, 0, 0, 0.56);
+  --hd-neu-edge: rgba(255, 255, 255, 0.08);
+  --hd-ink: var(--ink-black);
+  --hd-ink-soft: #D6D0C5;
+  --hd-ink-muted: var(--on-surface-variant);
+  --hd-pine: var(--meadow-green);
+  --hd-pine-hover: #8ADFB3;
+  --hd-pine-soft: rgba(111, 211, 160, 0.11);
+  --hd-pine-ring: rgba(111, 211, 160, 0.28);
+  --hd-btn-bg: var(--cream-card);
+  --hd-btn-hover: var(--surface-lowest);
+  --hd-btn-ink: var(--meadow-green);
+  --hd-ochre-ink: #F2C97D;
+  --hd-ochre-soft: rgba(242, 201, 125, 0.1);
+  --hd-ochre-ring: rgba(242, 201, 125, 0.26);
+  --hd-danger: #F0938A;
+  --hd-danger-soft: rgba(240, 147, 138, 0.12);
+  --hd-shadow: -16px 0 42px rgba(0, 0, 0, 0.52);
 }
 
 :root.starry-mode .history-drawer {
-  --hd-surface: #181B2C;
-  --hd-header: #1C2034;
-  --hd-well: #121523;
-  --hd-card: #202439;
-  --hd-card-hover: #272C45;
-  --hd-rule: #313754;
-  --hd-rule-soft: #272C44;
-  --hd-ink: #EBECE8;
-  --hd-ink-soft: #BFC4D9;
-  --hd-ink-muted: #9298B5;
-  --hd-pine: #98CCB4;
-  --hd-pine-hover: #ADD8C4;
-  --hd-pine-soft: rgba(152, 204, 180, 0.12);
-  --hd-pine-ring: rgba(152, 204, 180, 0.3);
-  --hd-btn-bg: #2B654E;
-  --hd-btn-hover: #35765D;
-  --hd-btn-ink: #F4F7F5;
-  --hd-ochre-ink: #E6CA93;
-  --hd-ochre-soft: rgba(230, 202, 147, 0.11);
-  --hd-ochre-ring: rgba(230, 202, 147, 0.3);
-  --hd-danger: #E2968E;
-  --hd-danger-soft: rgba(226, 150, 142, 0.13);
-  --hd-shadow: -14px 0 40px rgba(6, 8, 18, 0.54);
+  --hd-surface: var(--cream-card);
+  --hd-header: var(--cream-card);
+  --hd-well: var(--surface-lowest);
+  --hd-card: var(--cream-card);
+  --hd-card-hover: var(--surface-lowest);
+  --hd-rule: rgba(199, 210, 254, 0.12);
+  --hd-rule-soft: rgba(199, 210, 254, 0.07);
+  --hd-neu-light: rgba(199, 210, 254, 0.11);
+  --hd-neu-dark: rgba(10, 8, 36, 0.64);
+  --hd-neu-edge: rgba(253, 230, 138, 0.14);
+  --hd-ink: #F5F1E8;
+  --hd-ink-soft: #D3D6EC;
+  --hd-ink-muted: #A5ACCE;
+  --hd-pine: var(--meadow-green);
+  --hd-pine-hover: #9BE9C1;
+  --hd-pine-soft: rgba(124, 224, 174, 0.12);
+  --hd-pine-ring: rgba(124, 224, 174, 0.28);
+  --hd-btn-bg: var(--cream-card);
+  --hd-btn-hover: var(--surface-lowest);
+  --hd-btn-ink: var(--meadow-green);
+  --hd-ochre-ink: #F5D487;
+  --hd-ochre-soft: rgba(245, 212, 135, 0.1);
+  --hd-ochre-ring: rgba(245, 212, 135, 0.28);
+  --hd-danger: #F0938A;
+  --hd-danger-soft: rgba(240, 147, 138, 0.12);
+  --hd-shadow: -16px 0 44px rgba(5, 6, 18, 0.58);
+}
+
+.history-drawer .hd-neu-raised {
+  background-color: var(--hd-surface);
+  border: 1px solid var(--hd-neu-edge);
+  box-shadow:
+    6px 6px 14px var(--hd-neu-dark),
+    -5px -5px 12px var(--hd-neu-light);
+  transition:
+    box-shadow 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 170ms ease,
+    color 170ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .history-drawer button.hd-neu-raised:hover:not(:disabled),
+  .history-drawer .hd-neu-card-interactive:hover {
+    background-color: var(--hd-card-hover);
+    box-shadow:
+      7px 7px 16px var(--hd-neu-dark),
+      -6px -6px 14px var(--hd-neu-light);
+  }
+}
+
+.history-drawer button.hd-neu-raised:active:not(:disabled) {
+  box-shadow:
+    inset 4px 4px 9px var(--hd-neu-dark),
+    inset -4px -4px 9px var(--hd-neu-light);
+  transform: scale(0.98);
+}
+
+.history-drawer .hd-neu-pressed {
+  background-color: var(--hd-surface);
+  border: 1px solid var(--hd-rule-soft);
+  box-shadow:
+    inset 5px 5px 10px var(--hd-neu-dark),
+    inset -5px -5px 10px var(--hd-neu-light);
+  transition:
+    box-shadow 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 170ms ease,
+    color 170ms ease;
+}
+
+.history-drawer .hd-neu-ring {
+  background-color: var(--hd-surface);
+  border: 1px solid var(--hd-neu-edge);
+  box-shadow:
+    5px 5px 12px var(--hd-neu-dark),
+    -4px -4px 10px var(--hd-neu-light),
+    inset 3px 3px 6px var(--hd-neu-dark),
+    inset -3px -3px 6px var(--hd-neu-light);
+}
+
+.history-drawer .hd-neu-groove {
+  box-shadow:
+    inset 0 1px 0 var(--hd-rule),
+    inset 0 2px 0 var(--hd-neu-light);
 }
 
 /* Lite mode: flat, fast surfaces and zero ambient layers on reduced-motion, low-memory, or save-data devices */
@@ -1412,6 +1580,11 @@
   backdrop-filter: none !important;
 }
 
+.lite .surface-frosted {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
 .lite [class*='bg-white/[0.02]'] {
   background-color: var(--color-cream-card, #fffdf8) !important;
 }
@@ -1426,4 +1599,387 @@
 .tab-hidden .storybook-wing-flap,
 .tab-hidden .medallion-icon-wave {
   animation-play-state: paused !important;
+}
+
+/* Mascot companion motion (transform only, disabled under reduced motion & lite mode) */
+@keyframes mascotBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes mascotNod {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-2deg); }
+}
+
+@keyframes mascotCheer {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-10px) scale(1.03); }
+}
+
+@keyframes mascotBreath {
+  0%, 100% { transform: translateY(0) scaleY(1) rotate(0deg); }
+  50% { transform: translateY(-2px) scaleY(1.018) rotate(0.7deg); }
+}
+
+@keyframes mascotPerchedTalk {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  22% { transform: translateY(-3px) rotate(1.6deg); }
+  45% { transform: translateY(-1px) rotate(0.3deg); }
+  68% { transform: translateY(-2.5px) rotate(2deg); }
+  85% { transform: translateY(-0.5px) rotate(-0.4deg); }
+}
+
+@keyframes mascotPerchedPoint {
+  0%, 100% { transform: translateY(0) rotate(0.6deg); }
+  45% { transform: translateY(-3px) rotate(2.6deg); }
+  72% { transform: translateY(-1.5px) rotate(1.2deg); }
+}
+
+@keyframes mascotPerchedCheer {
+  0% { transform: translateY(2px) scale(1.03, 0.97) rotate(-1deg); }
+  32% { transform: translateY(-7px) scale(0.985, 1.035) rotate(1.8deg); }
+  58% { transform: translateY(1px) scale(1.015, 0.99) rotate(-1.1deg); }
+  80% { transform: translateY(-2.5px) scale(0.995, 1.01) rotate(0.5deg); }
+  100% { transform: translateY(0) scale(1, 1) rotate(0deg); }
+}
+
+@keyframes mascotStageEnter {
+  0% { transform: translateY(34px) rotate(-5deg) scale(0.96); opacity: 0.01; }
+  62% { transform: translateY(-6px) rotate(1.4deg) scale(1.01); opacity: 1; }
+  82% { transform: translateY(1.5px) rotate(-0.5deg) scale(0.995); opacity: 1; }
+  100% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+}
+
+@keyframes mascotStepReact {
+  0% { transform: translateY(3px) rotate(-1.5deg) scale(1.015, 0.985); }
+  45% { transform: translateY(-4px) rotate(1.4deg) scale(0.99, 1.02); }
+  78% { transform: translateY(0.5px) rotate(-0.3deg) scale(1, 1); }
+  100% { transform: translateY(0) rotate(0deg) scale(1, 1); }
+}
+
+@keyframes mascotPickerPop {
+  0% { transform: translateY(14px) scale(0.96) rotate(-1.5deg); opacity: 0.25; }
+  65% { transform: translateY(-2px) scale(1.015) rotate(0.6deg); opacity: 1; }
+  100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes tourBubblePop {
+  0% { transform: translateX(-8px) translateY(4px) scale(0.95); opacity: 0.01; }
+  68% { transform: translateX(1px) translateY(-1px) scale(1.012); opacity: 1; }
+  100% { transform: translateX(0) translateY(0) scale(1); opacity: 1; }
+}
+
+/* Clip strictly along the top lip of the lower tab bar (y = bottom edge) while keeping ample
+   room above and on both sides for ears, tilt, bounce, and soft depth shadows. */
+.mascot-ledge-pocket {
+  clip-path: inset(-160px -48px 0px -48px);
+}
+
+.mascot-stage-enter {
+  transform-origin: 50% 112%;
+  will-change: transform, opacity;
+  animation: mascotStageEnter 620ms cubic-bezier(0.22, 1.18, 0.36, 1) both;
+}
+
+.mascot-step-react {
+  transform-origin: 50% 112%;
+  will-change: transform;
+  animation: mascotStepReact 420ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+
+.mascot-picker-pop {
+  transform-origin: 50% 115%;
+  will-change: transform, opacity;
+  animation: mascotPickerPop 360ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+
+.tour-bubble-card {
+  box-shadow:
+    0 18px 38px -12px rgba(0, 0, 0, 0.42),
+    0 6px 14px -4px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+:root.dark .tour-bubble-card,
+:root.starry-mode .tour-bubble-card {
+  box-shadow:
+    0 20px 42px -12px rgba(0, 0, 0, 0.65),
+    0 6px 16px -4px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.tour-bubble-pop {
+  transform-origin: 0% 82%;
+  will-change: transform, opacity;
+  animation: tourBubblePop 380ms cubic-bezier(0.22, 1.12, 0.36, 1) 45ms both;
+}
+
+.mascot {
+  will-change: transform;
+  transform-origin: bottom center;
+}
+
+.mascot--perched {
+  transform-origin: 50% 112%;
+}
+
+.mascot--idle {
+  animation: mascotBob 3s ease-in-out infinite;
+}
+
+.mascot--talk {
+  animation: mascotNod 1.2s ease-in-out infinite;
+}
+
+.mascot--cheer {
+  animation: mascotCheer 700ms ease-out 1;
+}
+
+.mascot--perched.mascot--idle {
+  animation: mascotBreath 4.2s ease-in-out infinite;
+}
+
+.mascot--perched.mascot--talk {
+  animation: mascotPerchedTalk 2.8s ease-in-out infinite;
+}
+
+.mascot--perched.mascot--point {
+  animation: mascotPerchedPoint 2.6s ease-in-out infinite;
+}
+
+.mascot--perched.mascot--cheer {
+  animation: mascotPerchedCheer 780ms cubic-bezier(0.22, 1.15, 0.36, 1) 1;
+}
+
+.lite .mascot--idle,
+.lite .mascot--talk,
+.lite .mascot--cheer,
+.lite .mascot--perched.mascot--idle,
+.lite .mascot--perched.mascot--talk,
+.lite .mascot--perched.mascot--point,
+.lite .mascot--perched.mascot--cheer,
+.lite .mascot-stage-enter,
+.lite .mascot-step-react,
+.lite .mascot-picker-pop,
+.lite .tour-bubble-pop {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot--idle,
+  .mascot--talk,
+  .mascot--cheer,
+  .mascot--perched.mascot--idle,
+  .mascot--perched.mascot--talk,
+  .mascot--perched.mascot--point,
+  .mascot--perched.mascot--cheer,
+  .mascot-stage-enter,
+  .mascot-step-react,
+  .mascot-picker-pop,
+  .tour-bubble-pop {
+    animation: none !important;
+  }
+}
+
+/* Clean first-run screen while the guided walkthrough is active */
+html[data-tour-active] [data-tour-hide] {
+  display: none !important;
+}
+
+/* Soft neumorphic chip tokens (warm cream, dark slate, starry indigo) */
+:root {
+  --neu-surface: var(--cream-paper);
+  --neu-light: rgba(255, 255, 255, 0.94);
+  --neu-dark: rgba(154, 141, 120, 0.34);
+  --neu-ring: rgba(255, 253, 248, 0.72);
+}
+
+:root.dark {
+  --neu-surface: var(--cream-card);
+  --neu-light: rgba(255, 255, 255, 0.065);
+  --neu-dark: rgba(0, 0, 0, 0.56);
+  --neu-ring: rgba(255, 255, 255, 0.08);
+}
+
+:root.starry-mode {
+  --neu-surface: var(--cream-card);
+  --neu-light: rgba(199, 210, 254, 0.11);
+  --neu-dark: rgba(10, 8, 36, 0.64);
+  --neu-ring: rgba(253, 230, 138, 0.14);
+}
+
+/* Raised chip (extruded button / resting control) */
+.chip-neu-raised {
+  background-color: var(--neu-surface);
+  border: 1px solid transparent;
+  box-shadow:
+    5px 5px 12px var(--neu-dark),
+    -4px -4px 10px var(--neu-light);
+  transition: box-shadow 160ms ease, transform 160ms ease, background-color 160ms ease;
+}
+
+.chip-neu-raised:hover:not(:disabled) {
+  box-shadow:
+    6px 6px 14px var(--neu-dark),
+    -5px -5px 12px var(--neu-light);
+}
+
+.chip-neu-raised:active:not(:disabled) {
+  box-shadow:
+    inset 4px 4px 8px var(--neu-dark),
+    inset -3px -3px 8px var(--neu-light);
+  transform: scale(0.97);
+}
+
+/* Pressed / debossed chip (active well / inset track) */
+.chip-neu-pressed {
+  background-color: var(--neu-surface);
+  border: 1px solid var(--neu-ring);
+  box-shadow:
+    inset 4px 4px 9px var(--neu-dark),
+    inset -4px -4px 9px var(--neu-light);
+  transition: box-shadow 160ms ease, background-color 160ms ease;
+}
+
+/* Raised ring / bezel chip (extruded outer rim + recessed inner well) */
+.chip-neu-ring {
+  background-color: var(--neu-surface);
+  border: 1px solid var(--neu-ring);
+  box-shadow:
+    6px 6px 14px var(--neu-dark),
+    -5px -5px 12px var(--neu-light),
+    inset 3px 3px 7px var(--neu-dark),
+    inset -3px -3px 7px var(--neu-light);
+}
+
+/* Soft cutout / recessed chip (subtle inner rim for wells and dots) */
+.chip-neu-recessed {
+  background-color: var(--neu-surface);
+  box-shadow:
+    inset 2.5px 2.5px 5px var(--neu-dark),
+    inset -2px -2px 5px var(--neu-light);
+}
+
+/* Recessed rectangular input well (neumorphic text field / select bar) */
+.chip-neu-input {
+  background-color: var(--neu-surface);
+  border: 1px solid transparent;
+  box-shadow:
+    inset 3.5px 3.5px 7px var(--neu-dark),
+    inset -3px -3px 7px var(--neu-light);
+  transition: box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease;
+}
+
+.chip-neu-input:focus {
+  border-color: var(--meadow-green);
+  box-shadow:
+    inset 4px 4px 8px var(--neu-dark),
+    inset -3px -3px 8px var(--neu-light),
+    0 0 0 2px color-mix(in srgb, var(--meadow-green) 32%, transparent);
+}
+
+/* Color-preserving translucent neumorphism for tinted docks, nav tabs, and circular orbs */
+.neu-dock-surface {
+  box-shadow:
+    0 -8px 22px rgba(28, 27, 25, 0.1),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(154, 141, 120, 0.16);
+}
+
+@media (min-width: 1024px) {
+  .neu-dock-surface {
+    box-shadow:
+      6px 6px 16px rgba(154, 141, 120, 0.28),
+      -5px -5px 14px rgba(255, 255, 255, 0.82),
+      inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  }
+}
+
+:root.dark .neu-dock-surface,
+:root.starry-mode .neu-dock-surface {
+  box-shadow:
+    0 -8px 24px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+@media (min-width: 1024px) {
+  :root.dark .neu-dock-surface,
+  :root.starry-mode .neu-dock-surface {
+    box-shadow:
+      6px 6px 18px rgba(0, 0, 0, 0.52),
+      -4px -4px 12px rgba(255, 255, 255, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+}
+
+.neu-tint-raised {
+  box-shadow:
+    4px 4px 10px rgba(28, 25, 20, 0.16),
+    -3px -3px 8px rgba(255, 255, 255, 0.72),
+    inset 1px 1px 1px rgba(255, 255, 255, 0.5);
+  transition:
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+button:active:not(:disabled) .neu-tint-raised,
+button.neu-tint-raised:active:not(:disabled) {
+  box-shadow:
+    inset 3px 3px 7px rgba(28, 25, 20, 0.2),
+    inset -2px -2px 6px rgba(255, 255, 255, 0.55);
+}
+
+:root.dark .neu-tint-raised,
+:root.starry-mode .neu-tint-raised {
+  box-shadow:
+    4px 4px 11px rgba(0, 0, 0, 0.48),
+    -3px -3px 8px rgba(255, 255, 255, 0.09),
+    inset 1px 1px 1px rgba(255, 255, 255, 0.1);
+}
+
+:root.dark button:active:not(:disabled) .neu-tint-raised,
+:root.dark button.neu-tint-raised:active:not(:disabled),
+:root.starry-mode button:active:not(:disabled) .neu-tint-raised,
+:root.starry-mode button.neu-tint-raised:active:not(:disabled) {
+  box-shadow:
+    inset 3px 3px 7px rgba(0, 0, 0, 0.56),
+    inset -2px -2px 6px rgba(255, 255, 255, 0.08);
+}
+
+.neu-tint-recessed {
+  box-shadow:
+    inset 3px 3px 6px rgba(28, 25, 20, 0.14),
+    inset -2.5px -2.5px 6px rgba(255, 255, 255, 0.42);
+  transition:
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+:root.dark .neu-tint-recessed,
+:root.starry-mode .neu-tint-recessed {
+  box-shadow:
+    inset 3px 3px 7px rgba(0, 0, 0, 0.45),
+    inset -2px -2px 6px rgba(255, 255, 255, 0.08);
+}
+
+.neu-orb-ring {
+  box-shadow:
+    5px 5px 12px rgba(28, 25, 20, 0.24),
+    -4px -4px 10px rgba(255, 255, 255, 0.65),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.9),
+    inset -2px -2px 4px rgba(154, 141, 120, 0.28);
+}
+
+:root.dark .neu-orb-ring,
+:root.starry-mode .neu-orb-ring {
+  box-shadow:
+    5px 5px 14px rgba(0, 0, 0, 0.56),
+    -3px -3px 9px rgba(255, 255, 255, 0.12),
+    inset 1.5px 1.5px 3px rgba(255, 255, 255, 0.75),
+    inset -2px -2px 4px rgba(154, 141, 120, 0.3);
 }

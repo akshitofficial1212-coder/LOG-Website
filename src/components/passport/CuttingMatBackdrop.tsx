@@ -60,21 +60,28 @@ export const CuttingMatBackdrop: React.FC = () => {
         <div className="w-full h-px bg-white/35" />
 
         <div className="relative w-full h-3">
-          {Array.from({ length: 201 }, (_, i) => {
-            const isMajor = i % 10 === 0;
-            const isMid = i % 5 === 0 && !isMajor;
-            return (
-              <span
-                key={i}
-                className="absolute top-0 bg-white/40"
-                style={{
-                  left: `${(i / 200) * 100}%`,
-                  width: '1px',
-                  height: isMajor ? '10px' : isMid ? '6px' : '3.5px',
-                }}
-              />
-            );
-          })}
+          {/* Major (every 5%) + mid (every 2.5%) + minor (every 0.5%) ruler ticks */}
+          <div
+            className="absolute inset-x-0 top-0 h-[10px]"
+            style={{
+              backgroundImage: 'linear-gradient(to right, rgba(255,255,255,0.44) 0 1px, transparent 1px)',
+              backgroundSize: '5% 100%',
+            }}
+          />
+          <div
+            className="absolute inset-x-0 top-0 h-[6px]"
+            style={{
+              backgroundImage: 'linear-gradient(to right, rgba(255,255,255,0.34) 0 1px, transparent 1px)',
+              backgroundSize: '2.5% 100%',
+            }}
+          />
+          <div
+            className="absolute inset-x-0 top-0 h-[3.5px]"
+            style={{
+              backgroundImage: 'linear-gradient(to right, rgba(255,255,255,0.28) 0 1px, transparent 1px)',
+              backgroundSize: '0.5% 100%',
+            }}
+          />
         </div>
 
         <div className="relative w-full h-4 -mt-0.5 bp-font-mono text-[11px] sm:text-[11px] font-medium text-white/62 tabular-nums">
@@ -95,32 +102,34 @@ export const CuttingMatBackdrop: React.FC = () => {
 
 /**
  * Lightweight GPU-friendly dappled canopy sunlight shadows over the mat
- * (pure CSS radial gradients — zero Gaussian blur SVG filters).
+ * (pure CSS radial gradients — zero SVG filters and zero mix-blend readbacks).
  */
-export const LeafShadowOverlay: React.FC = () => {
+export const LeafShadowOverlay: React.FC<{ paused?: boolean }> = ({ paused = false }) => {
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 z-30 pointer-events-none select-none overflow-hidden mix-blend-multiply print:hidden"
+      className="fixed inset-0 z-30 pointer-events-none select-none overflow-hidden print:hidden"
     >
       <div
-        className="bp-leaf-layer-a absolute -inset-12 w-[calc(100%+6rem)] h-[calc(100%+6rem)] opacity-[0.28]"
+        className="bp-leaf-layer-a absolute -inset-12 w-[calc(100%+6rem)] h-[calc(100%+6rem)] opacity-[0.22]"
         style={{
+          animationPlayState: paused ? 'paused' : 'running',
           backgroundImage: [
-            'radial-gradient(ellipse 20% 10% at 8% 14%, rgba(12, 38, 23, 0.72) 0%, transparent 72%)',
-            'radial-gradient(ellipse 16% 8% at 14% 30%, rgba(12, 38, 23, 0.6) 0%, transparent 70%)',
-            'radial-gradient(ellipse 18% 9% at 44% 52%, rgba(12, 38, 23, 0.45) 0%, transparent 74%)',
-            'radial-gradient(ellipse 22% 11% at 12% 86%, rgba(12, 38, 23, 0.68) 0%, transparent 72%)',
+            'radial-gradient(ellipse 20% 10% at 8% 14%, rgba(10, 34, 20, 0.72) 0%, transparent 72%)',
+            'radial-gradient(ellipse 16% 8% at 14% 30%, rgba(10, 34, 20, 0.58) 0%, transparent 70%)',
+            'radial-gradient(ellipse 18% 9% at 44% 52%, rgba(10, 34, 20, 0.42) 0%, transparent 74%)',
+            'radial-gradient(ellipse 22% 11% at 12% 86%, rgba(10, 34, 20, 0.68) 0%, transparent 72%)',
           ].join(','),
         }}
       />
       <div
-        className="bp-leaf-layer-b absolute -inset-12 w-[calc(100%+6rem)] h-[calc(100%+6rem)] opacity-[0.24]"
+        className="bp-leaf-layer-b absolute -inset-12 w-[calc(100%+6rem)] h-[calc(100%+6rem)] opacity-[0.18]"
         style={{
+          animationPlayState: paused ? 'paused' : 'running',
           backgroundImage: [
-            'radial-gradient(ellipse 20% 10% at 84% 12%, rgba(10, 32, 19, 0.68) 0%, transparent 72%)',
-            'radial-gradient(ellipse 18% 9% at 92% 36%, rgba(10, 32, 19, 0.56) 0%, transparent 70%)',
-            'radial-gradient(ellipse 22% 11% at 88% 82%, rgba(10, 32, 19, 0.64) 0%, transparent 72%)',
+            'radial-gradient(ellipse 20% 10% at 84% 12%, rgba(8, 28, 17, 0.68) 0%, transparent 72%)',
+            'radial-gradient(ellipse 18% 9% at 92% 36%, rgba(8, 28, 17, 0.56) 0%, transparent 70%)',
+            'radial-gradient(ellipse 22% 11% at 88% 82%, rgba(8, 28, 17, 0.64) 0%, transparent 72%)',
           ].join(','),
         }}
       />

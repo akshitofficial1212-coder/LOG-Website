@@ -2563,6 +2563,27 @@ export function useJayaVoiceEngine({
     }
   }, [onNotice, startWakeListener, stopWakeListener, wakeSupported]);
 
+  const enableVoiceForTour = useCallback(async (): Promise<{ supported: boolean; granted: boolean }> => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      onNotice('Microphone not available here. Use the text command bar.', 'coral');
+      return { supported: wakeSupported, granted: false };
+    }
+    try {
+      unlockJayaAudio();
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: VOICE_AUDIO_CONSTRAINTS });
+      stream.getTracks().forEach((t) => t.stop());
+      setHandsFreeEnabled(true);
+      handsFreeRef.current = true;
+      setVoiceState('IDLE_WAKE_LISTENING');
+      setCaption(getHandsFreeReadyCaption(profileRef.current.languageCode, wakeSupported));
+      if (wakeSupported) startWakeListener();
+      return { supported: wakeSupported, granted: true };
+    } catch {
+      onNotice('Allow microphone access for hands-free listening.', 'coral');
+      return { supported: wakeSupported, granted: false };
+    }
+  }, [onNotice, startWakeListener, wakeSupported]);
+
   const stopVoiceMemoryRecording = useCallback(() => {
     stopVoiceMemoryMonitors();
     const rec = voiceMemRecRef.current;
@@ -3467,6 +3488,7 @@ export function useJayaVoiceEngine({
     startNewChat,
     removeChatSession,
     toggleHandsFree,
+    enableVoiceForTour,
     startUtteranceCapture,
     finishUtteranceRecording,
     submitTextCommand,

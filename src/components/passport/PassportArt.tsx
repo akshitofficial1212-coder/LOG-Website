@@ -1,112 +1,102 @@
 import React, { useMemo } from 'react';
+import type { MascotKind } from '../../lib/mascots';
 
 /**
- * Lightweight CSS woven cloth texture applied to front and back passport covers (zero feTurbulence).
+ * Seamless supersampled pebbled morocco leatherette texture applied to front and back
+ * Baby Passport covers. Uses a 512x512 neutral bump-lit Worley cellular pebble heightmap
+ * displayed at 192px tile scale (~2.7x oversampled) using irregular weighted pebble sites
+ * so sizes vary naturally across the cover with zero runtime SVG filter cost and zero blue tint.
  */
 export const LeatherGrainOverlay: React.FC<{ id?: string; opacity?: number }> = ({
-  opacity = 0.24,
+  opacity = 0.58,
 }) => (
   <div
     aria-hidden="true"
-    className="absolute inset-0 w-full h-full pointer-events-none rounded-[inherit]"
-    style={{
-      opacity,
-      backgroundImage:
-        'radial-gradient(rgba(255, 253, 248, 0.22) 0.65px, transparent 0.65px), radial-gradient(rgba(10, 24, 16, 0.28) 0.65px, transparent 0.65px)',
-      backgroundSize: '8px 8px',
-      backgroundPosition: '0 0, 4px 4px',
-    }}
-  />
+    className="absolute inset-0 w-full h-full pointer-events-none rounded-[inherit] overflow-hidden"
+  >
+    {/* Fine pebbled morocco leatherette tile (irregular varied pebble sizes) */}
+    <div
+      className="absolute inset-0"
+      style={{
+        opacity: Math.min(1, opacity * 0.18),
+        backgroundImage: "url('/assets/passport_pebble_leather.png')",
+        backgroundRepeat: 'repeat',
+        backgroundSize: '192px 192px',
+        mixBlendMode: 'screen',
+      }}
+    />
+    {/* Gentle secondary depth pass keeping crevices soft and refined */}
+    <div
+      className="absolute inset-0"
+      style={{
+        opacity: Math.min(1, opacity * 0.2),
+        backgroundImage: "url('/assets/passport_pebble_leather.png')",
+        backgroundRepeat: 'repeat',
+        backgroundSize: '192px 192px',
+        mixBlendMode: 'multiply',
+      }}
+    />
+    {/* Very subtle satin glint along select main groove rims where light grazes the cover */}
+    <div
+      className="absolute inset-0"
+      style={{
+        opacity: Math.min(1, opacity * 0.11),
+        backgroundImage: "url('/assets/passport_pebble_leather.png')",
+        backgroundRepeat: 'repeat',
+        backgroundSize: '192px 192px',
+        filter: 'contrast(3.2) brightness(0.44)',
+        mixBlendMode: 'screen',
+        WebkitMaskImage:
+          'linear-gradient(128deg, transparent 8%, rgba(0,0,0,0.95) 33%, transparent 56%, rgba(0,0,0,0.55) 75%, transparent 95%)',
+        maskImage:
+          'linear-gradient(128deg, transparent 8%, rgba(0,0,0,0.95) 33%, transparent 56%, rgba(0,0,0,0.55) 75%, transparent 95%)',
+      }}
+    />
+    {/* Soft satin sheen & bound-edge vignette for authentic book-cover curvature */}
+    <div
+      className="absolute inset-0"
+      style={{
+        background:
+          'radial-gradient(ellipse 84% 72% at 44% 34%, rgba(255,255,255,0.04) 0%, transparent 58%, rgba(0,0,0,0.5) 100%)',
+      }}
+    />
+  </div>
 );
 
-/**
- * Explicit 28x28 ASCII bitmap Dot-Matrix Fox emblem for the cloth Passport cover.
- * '#' = solid dot, 'o' = soft mid-tone dot, '.' = empty
- */
-const FOX_BITMAP_28: string[] = [
-  '............................',
-  '....##................##....',
-  '...####..............####...',
-  '...#####............#####...',
-  '..######o..........o######..',
-  '..#######o........o#######..',
-  '..########o.oooo.o########..',
-  '..########################..',
-  '..########################..',
-  '..########################..',
-  '...######################...',
-  '...#####..########..#####...',
-  '...####....######....####...',
-  '..o#####..########..#####o..',
-  '.oo######################oo.',
-  '.o########################o.',
-  '..o######################o..',
-  '...o####################o...',
-  '....oo################oo....',
-  '.....ooo############ooo.....',
-  '.......ooo########ooo.......',
-  '........oooo####oooo........',
-  '.........oo######oo.........',
-  '..........o######o..........',
-  '...........oo##oo...........',
-  '............oooo............',
-  '............................',
-  '............................',
-];
+const PASSPORT_MASCOT_LOGO_SRC: Record<MascotKind, string> = {
+  fox: '/assets/aistudio/fox_a31d2b56.webp',
+  lion: '/assets/aistudio/lion_8b40923f.webp',
+  owl: '/assets/aistudio/owl_f9a8fb5b.webp',
+};
 
-export const DotMatrixFoxLogo: React.FC<{
+/**
+ * Stippled companion mascot emblem rendered directly from the uploaded artwork
+ * with only its box size adapted to fit the passport front (212px) or back (104px) space.
+ */
+export const DotMatrixMascotLogo: React.FC<{
+  mascot?: MascotKind;
   variant?: 'foil' | 'deboss';
   starry?: boolean;
-}> = ({ variant = 'foil', starry = false }) => {
-  const dots = useMemo(() => {
-    const out: Array<{ cx: number; cy: number; r: number; shade: number }> = [];
-    const rows = FOX_BITMAP_28.length;
-    for (let r = 0; r < rows; r += 1) {
-      const row = FOX_BITMAP_28[r];
-      for (let c = 0; c < row.length; c += 1) {
-        const ch = row[c];
-        if (ch === '.') continue;
-        const isMain = ch === '#';
-        out.push({
-          cx: c * 8 + 8,
-          cy: r * 8 + 8,
-          r: isMain ? 3.1 : 2.35,
-          shade: isMain ? 0.96 : 0.62,
-        });
-      }
-    }
-    return out;
-  }, []);
-
-  if (variant === 'deboss') {
-    return (
-      <svg viewBox="0 0 240 240" className="w-[104px] h-[104px]" aria-hidden="true">
-        <g fill={starry ? '#030304' : '#040404'} opacity="0.82">
-          {dots.map((d, idx) => (
-            <circle key={idx} cx={d.cx} cy={d.cy} r={d.r} opacity={d.shade} />
-          ))}
-        </g>
-      </svg>
-    );
-  }
+}> = ({ mascot = 'fox', variant = 'foil' }) => {
+  const sizeClass =
+    variant === 'deboss'
+      ? 'w-[104px] h-[104px]'
+      : 'w-[212px] h-[212px]';
 
   return (
-    <svg viewBox="0 0 240 240" className="w-[212px] h-[212px]" aria-hidden="true">
-      <defs>
-        <linearGradient id="bp-fox-gold-foil" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#FFF5CC" />
-          <stop offset="45%" stopColor="#F4CE54" />
-          <stop offset="100%" stopColor="#D49D24" />
-        </linearGradient>
-      </defs>
-      <g fill="url(#bp-fox-gold-foil)">
-        {dots.map((d, idx) => (
-          <circle key={idx} cx={d.cx} cy={d.cy} r={d.r} opacity={d.shade} />
-        ))}
-      </g>
-    </svg>
+    <img
+      src={PASSPORT_MASCOT_LOGO_SRC[mascot]}
+      alt=""
+      width={384}
+      height={384}
+      aria-hidden="true"
+      draggable={false}
+      className={`${sizeClass} block object-contain select-none pointer-events-none`}
+    />
   );
 };
+
+export const DotMatrixFoxLogo = DotMatrixMascotLogo;
 
 /**
  * Vertical dot-matrix "LOG · BOOK" watermark along the right margin of cream passport pages.

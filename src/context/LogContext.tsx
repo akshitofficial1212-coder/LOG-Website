@@ -25,6 +25,7 @@ import { calculateAgeMonths, hasOnboardingDetails } from '../lib/guardrails';
 import { checkSarvamStatus, checkVoiceAgentStatus } from '../lib/sarvam';
 import { getIstThemeInfo, type AppThemeMode, type IstThemeInfo } from '../lib/istTheme';
 import { triggerHaptic } from '../lib/haptics';
+import { clearLocalFunnelState, recordLocalFunnelEvent } from '../lib/localFunnel';
 import {
   clearAllLogData,
   deleteJournalEntry,
@@ -41,6 +42,15 @@ import {
   saveMilestoneProgress,
   saveThemeOverride,
 } from '../lib/storage';
+import {
+  advanceTourState,
+  clampTourStep,
+  INITIAL_TOUR_STATE,
+  parseStoredTourState,
+  TOUR_KEY,
+  TOUR_STEPS,
+  type TourState,
+} from '../lib/tourSteps';
 import {
   CURRENT_CONSENT_POLICY_VERSION,
   type AppScreen,
@@ -120,6 +130,18 @@ interface LogContextValue {
   clearVault: () => Promise<void>;
   setExternalAudioPlaying: (playing: boolean) => void;
   jayaEngine: JayaVoiceEngineReturn;
+  tour: TourState;
+  startTour: () => void;
+  advanceTour: () => void;
+  goToTourStep: (step: number) => void;
+  skipTour: () => void;
+  completeTour: () => void;
+  demoOpen: boolean;
+  setDemoOpen: (open: boolean) => void;
+  onboardingPreview: boolean;
+  onboardingPreviewStep: number;
+  startDemoFromBeginning: (options?: { startStep?: number; withSplash?: boolean }) => void;
+  endOnboardingPreview: () => void;
 }
 
 const LogContext = createContext<LogContextValue | null>(null);
@@ -149,6 +171,22 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [hasSeenIstGreeting, setHasSeenIstGreeting] = useState(false);
   const [jayaListening, setJayaListening] = useState(false);
   const [pendingVoiceTrigger, setPendingVoiceTrigger] = useState(false);
+  const [tour, setTour] = useState<TourState>(() => {
+    try {
+      return parseStoredTourState(window.localStorage.getItem(TOUR_KEY));
+    } catch {
+      return INITIAL_TOUR_STATE;
+    }
+  });
+  const [demoOpen, setDemoOpen] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('demo') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [onboardingPreview, setOnboardingPreview] = useState(false);
+  const [onboardingPreviewStep, setOnboardingPreviewStep] = useState(0);
   const [gallerySupported] = useState(() => isGalleryFolderSupported());
   const [galleryConnected, setGalleryConnected] = useState(false);
   const [galleryPermissionState, setGalleryPermissionState] = useState<GalleryPermissionState>('none');
@@ -233,8 +271,32 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [screen]);
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem(TOUR_KEY, JSON.stringify(tour));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [tour]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (tour.active) {
+      document.documentElement.dataset.tourActive = 'true';
+    } else {
+      delete document.documentElement.dataset.tourActive;
+    }
+    return () => {
+      delete document.documentElement.dataset.tourActive;
+    };
+  }, [tour.active]);
+
+  useEffect(() => {
     progressMapRef.current = progressMap;
   }, [progressMap]);
+
+  useEffect(() => {
+    recordLocalFunnelEvent('app_open');
+  }, []);
 
   // Automatically sync theme with IST every minute (and whenever tab regains focus)
   useEffect(() => {
@@ -412,6 +474,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return updated;
       });
       if (canComplete) {
+        recordLocalFunnelEvent('profile_completed');
         setScreen('quests');
         const label = next.childName?.trim() || 'your family';
         pushToast({
@@ -423,6 +486,56 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     [profile, pushToast],
   );
+
+  const startTour = useCallback(() => {
+    setTour({ active: true, step: 0 });
+    setScreen('quests');
+  }, []);
+
+  const advanceTour = useCallback(() => {
+    setTour((prev) => {
+      const next = advanceTourState(prev);
+      if (next.active) {
+        const targetScreen = TOUR_STEPS[next.step]?.screen;
+        if (targetScreen) setScreen(targetScreen);
+      }
+      return next;
+    });
+  }, []);
+
+  const goToTourStep = useCallback((step: number) => {
+    const clamped = clampTourStep(step);
+    setTour({ active: true, step: clamped });
+    const targetScreen = TOUR_STEPS[clamped]?.screen;
+    if (targetScreen) setScreen(targetScreen);
+  }, []);
+
+  const finishTour = useCallback(() => {
+    setTour(INITIAL_TOUR_STATE);
+    updateProfile({ tourDoneAt: new Date().toISOString() });
+    setScreen('quests');
+  }, [updateProfile]);
+
+  const skipTour = finishTour;
+  const completeTour = finishTour;
+
+  const startDemoFromBeginning = useCallback(
+    (options?: { startStep?: number; withSplash?: boolean }) => {
+      const startStep = Math.max(0, Math.min(2, options?.startStep ?? 0));
+      const withSplash = options?.withSplash ?? startStep === 0;
+      setTour(INITIAL_TOUR_STATE);
+      setOnboardingPreview(true);
+      setOnboardingPreviewStep(startStep);
+      setDemoOpen(false);
+      setScreen(withSplash ? 'splash' : 'profile');
+    },
+    [],
+  );
+
+  const endOnboardingPreview = useCallback(() => {
+    setOnboardingPreview(false);
+    setOnboardingPreviewStep(0);
+  }, []);
 
   const openCaptureForQuest = useCallback((questId: string, title: string) => {
     setPendingQuestLog({ questId, title });
@@ -517,6 +630,13 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
 
       setEntries((prev) => [saved, ...prev.filter((e) => e.id !== saved.id)]);
+
+      if (!input.isSample) {
+        recordLocalFunnelEvent('memory_saved');
+        if (saved.mediaBlobs.length > 0) {
+          recordLocalFunnelEvent('photo_attached');
+        }
+      }
 
       if (saved.milestoneId) {
         await markQuestAchieved(
@@ -646,11 +766,12 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const ageMonths = calculateAgeMonths(nextProfile.dob);
       seedSampleFamilyData(nextProfile, ageMonths, getWeekKey());
+      recordLocalFunnelEvent('sample_seeded');
       setSampleRevision((r) => r + 1);
       triggerHaptic('success');
       pushToast({
         title: `Loaded ${child}’s sample journey`,
-        subtitle: 'Explore quests, voices, Then & Now, and the Sunday letter — clear anytime.',
+        subtitle: 'Explore quests, voices, Then & Now, and this week’s letter — clear anytime.',
         tone: 'meadow',
       });
     } finally {
@@ -717,6 +838,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       e.target.value = '';
       setGalleryVaultCount(res.total);
       if (res.total > 0) {
+        window.dispatchEvent(new CustomEvent('log-tour-folder-approved'));
         const attachedPending = await jayaEngine.resumePendingGalleryScan();
         if (!attachedPending) {
           pushToast({
@@ -780,6 +902,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (typeof res.vaultCount === 'number') {
         setGalleryVaultCount(res.vaultCount);
       }
+      window.dispatchEvent(new CustomEvent('log-tour-folder-approved'));
       const attachedPending = await jayaEngine.resumePendingGalleryScan();
       if (!attachedPending) {
         pushToast({
@@ -888,6 +1011,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (typeof res.vaultCount === 'number') {
           setGalleryVaultCount(res.vaultCount);
         }
+        window.dispatchEvent(new CustomEvent('log-tour-folder-approved'));
         const attachedPending = await jayaEngine.resumePendingGalleryScan();
         if (!attachedPending) {
           pushToast({
@@ -1032,6 +1156,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const resetAllLocalData = useCallback(async () => {
     await clearAllLogData();
     clearSampleFamilyData();
+    clearLocalFunnelState();
     await clearGalleryVault();
     await clearGalleryHandle();
     galleryPermissionStateRef.current = 'none';
@@ -1045,6 +1170,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setEntries([]);
     setProgressMap({});
     setSampleRevision((r) => r + 1);
+    setTour(INITIAL_TOUR_STATE);
     jayaEngine.startNewChat();
     pushToast({
       title: 'Local journal cleared',
@@ -1117,6 +1243,18 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       clearVault,
       setExternalAudioPlaying: jayaEngine.setExternalAudioPlaying,
       jayaEngine,
+      tour,
+      startTour,
+      advanceTour,
+      goToTourStep,
+      skipTour,
+      completeTour,
+      demoOpen,
+      setDemoOpen,
+      onboardingPreview,
+      onboardingPreviewStep,
+      startDemoFromBeginning,
+      endOnboardingPreview,
     }),
     [
       screen,
@@ -1169,6 +1307,17 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       triggerVaultImport,
       clearVault,
       jayaEngine,
+      tour,
+      startTour,
+      advanceTour,
+      goToTourStep,
+      skipTour,
+      completeTour,
+      demoOpen,
+      onboardingPreview,
+      onboardingPreviewStep,
+      startDemoFromBeginning,
+      endOnboardingPreview,
     ],
   );
 

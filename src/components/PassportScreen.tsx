@@ -7,13 +7,13 @@ import {
   Minus,
   Plus,
   RotateCcw,
-  UserRound,
 } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { COWORK_WEEKLY_LETTER_PROMPT } from '../lib/coworkPrompt';
 import { computePassportYearStats, type PassportMediaCard } from '../lib/passportMetrics';
 import { CuttingMatBackdrop, LeafShadowOverlay } from './passport/CuttingMatBackdrop';
+import { CurvedTurnLeaf } from './passport/CurvedTurnLeaf';
 import { BarcodeGraphic } from './passport/PassportArt';
 import { PassportCardModal } from './passport/PassportCardModal';
 import {
@@ -39,9 +39,9 @@ import {
   Spread07Right,
 } from './passport/PassportSpreadsB';
 
-const PAGE_W = 480;
+const PAGE_W = 432;
 const PAGE_H = 610;
-const SPREAD_W = PAGE_W * 2; // 960
+const SPREAD_W = PAGE_W * 2; // 864
 const TOTAL_LEAVES = 8; // indices 0..7 => spreadIndex 0 (closed front) .. 8 (closed back + CTA card)
 
 export const PassportScreen: React.FC = () => {
@@ -61,6 +61,12 @@ export const PassportScreen: React.FC = () => {
     () => availableYears[0] ?? new Date().getFullYear(),
   );
   const [spreadIndex, setSpreadIndex] = useState(0);
+  const spreadIndexRef = useRef(0);
+  spreadIndexRef.current = spreadIndex;
+  const [turnState, setTurnState] = useState<{ index: number; dir: 'fwd' | 'bwd'; seq: number } | null>(null);
+  const turnSeqRef = useRef(0);
+  const frontFaceRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const backFaceRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [wallOpen, setWallOpen] = useState(false);
   const [selectedCard, setSelectedCard] = useState<PassportMediaCard | null>(null);
   const [cardMediaUrl, setCardMediaUrl] = useState('');
@@ -100,6 +106,16 @@ export const PassportScreen: React.FC = () => {
       setSelectedYear(availableYears[0]);
     }
   }, [availableYears, selectedYear]);
+
+  // Safety fallback in case RAF is throttled in a background tab while a curved turn is active
+  useEffect(() => {
+    if (!turnState) return;
+    const activeSeq = turnState.seq;
+    const timer = window.setTimeout(() => {
+      setTurnState((curr) => (curr && curr.seq === activeSeq ? null : curr));
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [turnState]);
 
   // Reset external audio flag on unmount
   useEffect(() => {
@@ -229,22 +245,48 @@ export const PassportScreen: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [spreadIndex, inPlaceWall]);
 
-  // Reset pan smoothly when turning spreads
-  useEffect(() => {
-    if (zoom <= 1.05) {
-      setPan({ x: 0, y: 0 });
-    }
-  }, [spreadIndex, zoom]);
+  const turnToSpread = useCallback(
+    (targetIndex: number) => {
+      if (selectedCard) return;
+      const prev = spreadIndexRef.current;
+      const next = Math.max(0, Math.min(TOTAL_LEAVES, targetIndex));
+      if (next === prev) return;
+      spreadIndexRef.current = next;
+
+      if (prev === 2 && wallOpen) {
+        setWallOpen(false);
+      }
+      if (zoom <= 1.05) {
+        setPan({ x: 0, y: 0 });
+      }
+
+      const isSingleStep = Math.abs(next - prev) === 1;
+      const turningIndex = next > prev ? prev : next;
+      const isInnerLeaf = turningIndex > 0 && turningIndex < TOTAL_LEAVES - 1;
+      const isWallOpenOnTurn = turningIndex === 2 && wallOpen && !inPlaceWall;
+      const reduceMotion =
+        typeof window !== 'undefined' &&
+        (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+          document.documentElement.classList.contains('lite'));
+
+      if (isSingleStep && isInnerLeaf && !isWallOpenOnTurn && !reduceMotion) {
+        const seq = ++turnSeqRef.current;
+        setTurnState({ index: turningIndex, dir: next > prev ? 'fwd' : 'bwd', seq });
+      } else {
+        setTurnState(null);
+      }
+      setSpreadIndex(next);
+    },
+    [inPlaceWall, selectedCard, wallOpen, zoom],
+  );
 
   const goNext = useCallback(() => {
-    if (selectedCard) return;
-    setSpreadIndex((prev) => Math.min(TOTAL_LEAVES, prev + 1));
-  }, [selectedCard]);
+    turnToSpread(spreadIndexRef.current + 1);
+  }, [turnToSpread]);
 
   const goPrev = useCallback(() => {
-    if (selectedCard) return;
-    setSpreadIndex((prev) => Math.max(0, prev - 1));
-  }, [selectedCard]);
+    turnToSpread(spreadIndexRef.current - 1);
+  }, [turnToSpread]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -320,7 +362,11 @@ export const PassportScreen: React.FC = () => {
         tone: 'meadow',
       });
     } catch {
-      // Silent fallback when clipboard access is blocked
+      pushToast({
+        title: 'Could not copy letter',
+        subtitle: 'Clipboard access is blocked in this browser.',
+        tone: 'coral',
+      });
     }
   }, [exportSummaryJson, pushToast]);
 
@@ -499,7 +545,7 @@ export const PassportScreen: React.FC = () => {
   const leaves = useMemo(
     () => [
       {
-        front: <CoverFrontFace stats={stats} theme={theme} onOpen={() => setSpreadIndex(1)} />,
+        front: <CoverFrontFace stats={stats} theme={theme} onOpen={() => turnToSpread(1)} />,
         back: <Spread01Left stats={stats} theme={theme} />,
       },
       {
@@ -557,6 +603,7 @@ export const PassportScreen: React.FC = () => {
       profile,
       setExternalAudioPlaying,
       pushToast,
+      turnToSpread,
     ],
   );
 
@@ -591,7 +638,7 @@ export const PassportScreen: React.FC = () => {
             </button>
           </div>
 
-          {/* Right: Floating Zoom Pill + Weekly Letter (Cowork) */}
+          {/* Right: Floating Zoom Pill + Letter (Cowork) */}
           <div className="flex items-center gap-2 pointer-events-auto">
             <button
               type="button"
@@ -637,15 +684,6 @@ export const PassportScreen: React.FC = () => {
                 <Plus className="w-3.5 h-3.5" />
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setScreen('profile')}
-              aria-label="Family profile"
-              className="min-w-[44px] min-h-[44px] px-3 rounded-full bg-black/35 hover:bg-black/50 text-[#FFFDF8] flex items-center justify-center gap-1.5 backdrop-blur-md border border-white/15 transition-colors cursor-pointer shrink-0"
-            >
-              <UserRound className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline bp-font-sans text-xs font-bold">Profile</span>
-            </button>
           </div>
         </header>
 
@@ -668,18 +706,20 @@ export const PassportScreen: React.FC = () => {
               transformOrigin: 'center center',
             }}
           >
-            {/* Ambient ground contact shadow under book */}
+            {/* Ambient ground contact shadow under book (compositor-only transform, zero blur filter) */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-[18px] h-[596px] rounded-[18px] bg-black/32 transition-all duration-700"
+              className="pointer-events-none absolute top-[14px] left-0 h-[610px] rounded-[24px] transition-transform duration-500 ease-out"
               style={{
-                width: isClosedFront ? `${PAGE_W}px` : `${SPREAD_W}px`,
-                left: isClosedFront
-                  ? `${PAGE_W / 2}px`
+                width: `${SPREAD_W}px`,
+                background:
+                  'radial-gradient(ellipse 48% 46% at 50% 50%, rgba(0,0,0,0.44) 0%, rgba(0,0,0,0.22) 60%, rgba(0,0,0,0) 100%)',
+                transform: isClosedFront
+                  ? 'translate3d(0px, 0px, 0) scaleX(0.56)'
                   : spreadIndex === 2 && wallOpen && !inPlaceWall
-                    ? '-154px'
-                    : '0px',
-                filter: 'blur(24px)',
+                    ? 'translate3d(-154px, 0px, 0) scaleX(1.34)'
+                    : 'translate3d(0px, 0px, 0) scaleX(1)',
+                transformOrigin: 'center center',
               }}
             />
 
@@ -705,9 +745,9 @@ export const PassportScreen: React.FC = () => {
               {/* Top peeking chapter bookmark tab */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute top-[-30px] w-[144px] h-[96px] rounded-[6px] bg-[#ebe6da] border border-black/10 shadow-[0_6px_14px_rgba(0,0,0,0.22)] p-2.5 rotate-[-2deg] transition-all duration-700"
+                className="pointer-events-none absolute top-[-30px] left-0 w-[144px] h-[96px] rounded-[6px] bg-[#ebe6da] border border-black/10 shadow-[0_6px_14px_rgba(0,0,0,0.22)] p-2.5 transition-[transform,opacity] duration-500"
                 style={{
-                  left: isClosedBack ? '240px' : '502px',
+                  transform: `translate3d(${isClosedBack ? '240px' : '502px'}, 0, 0) rotate(-2deg)`,
                   zIndex: 0,
                   opacity: spreadIndex === 5 || isClosedFront ? 0 : 1,
                 }}
@@ -723,9 +763,9 @@ export const PassportScreen: React.FC = () => {
               {/* Bottom peeking family keepsake ticket */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-[-38px] w-[156px] h-[96px] rounded-[5px] bg-[#ebeff2] shadow-[0_8px_18px_rgba(0,0,0,0.26)] p-3 flex flex-col justify-end gap-1 rotate-[2deg] transition-all duration-700"
+                className="pointer-events-none absolute bottom-[-38px] left-0 w-[156px] h-[96px] rounded-[5px] bg-[#ebeff2] shadow-[0_8px_18px_rgba(0,0,0,0.26)] p-3 flex flex-col justify-end gap-1 transition-[transform,opacity] duration-500"
                 style={{
-                  left: isClosedBack ? '108px' : '646px',
+                  transform: `translate3d(${isClosedBack ? '108px' : '646px'}, 0, 0) rotate(2deg)`,
                   zIndex: 0,
                   opacity: spreadIndex === 6 || isClosedFront ? 0 : 1,
                 }}
@@ -787,30 +827,88 @@ export const PassportScreen: React.FC = () => {
               {leaves.map((leaf, i) => {
                 const flipped = i < spreadIndex;
                 const zIndex = flipped ? i + 1 : TOTAL_LEAVES - i + 10;
+                const isInnerLeaf = i > 0 && i < TOTAL_LEAVES - 1;
+                const isInnerFront = i > 0;
+                const isInnerBack = i < TOTAL_LEAVES - 1;
+                const isCurvedTurning = isInnerLeaf && turnState?.index === i;
                 const effectiveZ = i === 2 && spreadIndex === 2 && wallOpen && !inPlaceWall ? 50 : zIndex;
+                // Keep only the active spread and immediate neighbor leaves visible to avoid painting/compositing buried 3D layers
+                const isNearActiveSpread = i >= spreadIndex - 2 && i <= spreadIndex + 1;
 
                 return (
                   <div
                     key={i}
-                    className="bp-leaf absolute top-0"
+                    className={`bp-leaf${isInnerLeaf ? ' bp-leaf-paper' : ''}${
+                      isCurvedTurning ? ' bp-leaf-hidden-turning' : ''
+                    }${!isNearActiveSpread ? ' bp-leaf-no-transition' : ''} absolute top-0`}
                     style={{
                       left: `${PAGE_W}px`,
                       width: `${PAGE_W}px`,
                       height: `${PAGE_H}px`,
                       transform: flipped ? 'rotateY(-180deg)' : 'rotateY(0deg)',
                       zIndex: effectiveZ,
+                      visibility: isNearActiveSpread && !isCurvedTurning ? 'visible' : 'hidden',
                       pointerEvents:
                         !isClosedBack &&
+                        !isCurvedTurning &&
                         ((flipped && i === spreadIndex - 1) || (!flipped && i === spreadIndex))
                           ? 'auto'
                           : 'none',
                     }}
                   >
-                    <div className="bp-leaf-face absolute inset-0">{leaf.front}</div>
-                    <div className="bp-leaf-face bp-leaf-back absolute inset-0">{leaf.back}</div>
+                    <div className="bp-leaf-face absolute inset-0">
+                      <div
+                        ref={(el) => {
+                          frontFaceRefs.current[i] = el;
+                        }}
+                        className="relative w-full h-full"
+                      >
+                        {leaf.front}
+                        {isInnerFront && (
+                          <div
+                            aria-hidden="true"
+                            className="bp-paper-bulge-right pointer-events-none absolute inset-0 z-20 rounded-[inherit]"
+                          />
+                        )}
+                      </div>
+                    </div>
+                    <div className="bp-leaf-face bp-leaf-back absolute inset-0">
+                      <div
+                        ref={(el) => {
+                          backFaceRefs.current[i] = el;
+                        }}
+                        className="relative w-full h-full"
+                      >
+                        {leaf.back}
+                        {isInnerBack && (
+                          <div
+                            aria-hidden="true"
+                            className="bp-paper-bulge-left pointer-events-none absolute inset-0 z-20 rounded-[inherit]"
+                          />
+                        )}
+                      </div>
+                    </div>
                   </div>
                 );
               })}
+
+              {/* 8-strip nested CSS 3D cylindrical ribbon rendered while an inner leaf turns */}
+              {turnState && (
+                <CurvedTurnLeaf
+                  key={turnState.seq}
+                  leafIndex={turnState.index}
+                  dir={turnState.dir}
+                  frontSource={frontFaceRefs.current[turnState.index]}
+                  backSource={backFaceRefs.current[turnState.index]}
+                  pageW={PAGE_W}
+                  pageH={PAGE_H}
+                  zIndex={46}
+                  onComplete={() => {
+                    const completedSeq = turnState.seq;
+                    setTurnState((curr) => (curr && curr.seq === completedSeq ? null : curr));
+                  }}
+                />
+              )}
 
               {/* Back Cover + Next Chapter Action Card when on Spread 8 */}
               {isClosedBack && (
@@ -821,7 +919,7 @@ export const PassportScreen: React.FC = () => {
                   <BackCoverSpread
                     stats={stats}
                     theme={theme}
-                    onReplay={() => setSpreadIndex(0)}
+                    onReplay={() => turnToSpread(0)}
                     onContinueJaya={() => setScreen('capture')}
                     onPrintBooklet={handlePrintBooklet}
                     onBackToMap={() => setScreen('quests')}
@@ -833,7 +931,7 @@ export const PassportScreen: React.FC = () => {
           </div>
         </div>
 
-        <LeafShadowOverlay />
+        <LeafShadowOverlay paused={Boolean(turnState)} />
 
         {/* Quiet edge flip chevrons */}
         {spreadIndex > 0 && (

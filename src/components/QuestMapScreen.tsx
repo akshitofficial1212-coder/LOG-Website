@@ -756,7 +756,7 @@ export const QuestMapScreen: React.FC = () => {
       <main className="flex-1 px-4 sm:px-8 pt-2 pb-40 lg:pb-16">
         <h1 className="sr-only">Quest Map</h1>
         {startQuestIndex > 0 && (
-          <div className="max-w-4xl mx-auto mb-3 flex justify-center">
+          <div data-tour-hide className="max-w-4xl mx-auto mb-3 flex justify-center">
             <button
               type="button"
               onClick={() => setShowEarlierChapters((prev) => !prev)}
@@ -786,7 +786,7 @@ export const QuestMapScreen: React.FC = () => {
           </div>
         )}
 
-        <div ref={trackWrapRef} className="max-w-4xl mx-auto relative">
+        <div ref={trackWrapRef} data-tour="quest-map" className="max-w-4xl mx-auto relative">
           {/* Dynamic S-Curved Glowing Em-Dash Track SVG with Milestone-Bounded Streak & Checkpoint Reveal */}
           {trackGeo.width > 0 && trackGeo.fullPath && (() => {
             const dashGlowId = `quest-dash-glow-${svgUid}`;
@@ -1219,6 +1219,7 @@ export const QuestMapScreen: React.FC = () => {
                     >
                       <button
                         type="button"
+                        data-tour={isCurrent ? 'current-milestone' : undefined}
                         onClick={() => setSelectedQuest(quest)}
                         className="medallion-tappable group relative flex flex-col items-center gap-2 text-center cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2DD4BF]/60 medallion-squircle"
                       >

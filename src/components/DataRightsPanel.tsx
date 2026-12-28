@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Download, HardDrive, Trash2, X } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { useDialogFocus } from '../hooks/useDialogFocus';
+import { getWeeklyFunnelSnapshot } from '../lib/localFunnel';
 
 interface DataRightsPanelProps {
   open: boolean;
@@ -24,6 +25,8 @@ export const DataRightsPanel: React.FC<DataRightsPanelProps> = ({ open, onClose 
   }, [open]);
 
   if (!open) return null;
+
+  const weekly = getWeeklyFunnelSnapshot();
 
   const handleDownloadJson = () => {
     const json = exportSummaryJson();
@@ -107,11 +110,46 @@ export const DataRightsPanel: React.FC<DataRightsPanelProps> = ({ open, onClose 
                 in the browser.
               </li>
               <li>
-                <strong className="text-ink-black">Sunday letter &amp; Cowork:</strong> only receives
+                <strong className="text-ink-black">Letter &amp; Cowork:</strong> only receives
                 the week’s moments when you tap to generate or export a letter — never on a
                 background schedule.
               </li>
             </ul>
+          </section>
+
+          <section className="flex flex-col gap-2 pt-3 border-t border-outline-variant">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="font-friendly text-base font-bold text-ink-black">
+                This week on this device
+              </h3>
+              <span className="font-friendly text-xs font-semibold text-on-surface-variant tabular-nums">
+                {weekly.weekKey}
+              </span>
+            </div>
+            <p className="text-xs text-on-surface-variant">
+              Local counters only — never uploaded or sent to any analytics service.
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {[
+                { label: 'App opens', value: weekly.appOpens },
+                { label: 'Memories saved', value: weekly.memoriesSaved },
+                { label: 'With photo', value: weekly.photosAttached },
+                { label: 'Family voices', value: weekly.familyVoicesAdded },
+                { label: 'Letters written', value: weekly.lettersWritten },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded-xl border border-outline-variant/80 bg-surface-low px-3 py-2 flex flex-col"
+                >
+                  <span className="font-friendly text-lg font-bold text-ink-black tabular-nums leading-tight">
+                    {item.value}
+                  </span>
+                  <span className="font-friendly text-xs text-on-surface-variant">
+                    {item.label}
+                  </span>
+                </div>
+              ))}
+            </div>
           </section>
 
           <section className="flex flex-col gap-2.5 pt-3 border-t border-outline-variant">
