@@ -19,82 +19,34 @@ export interface TourStep {
   title: string;
   say: string;
   advance: TourAdvance;
-  /** shown when the step needs a real action instead of the slider */
+  /** shown when the step needs a real action instead of tapping Next */
   hint?: string;
 }
 
 export const TOUR_STEPS: TourStep[] = [
   {
-    id: 'welcome',
-    screen: 'quests',
-    title: 'Hello',
-    say: "Hi, I'm {name}. Let's take a quick look.",
-    advance: 'tap',
-  },
-  {
-    id: 'bottom-bar',
-    screen: 'quests',
-    target: 'bottom-bar',
-    title: 'Navigation',
-    say: 'Quest Map, Jaya, and Passport live here.',
-    advance: 'slide',
-  },
-  {
-    id: 'quest-map',
-    screen: 'quests',
-    target: 'quest-map',
-    title: 'Quest Map',
-    say: 'Every milestone from 0–3 months to 18 years.',
-    advance: 'slide',
-  },
-  {
     id: 'current-milestone',
     screen: 'quests',
     target: 'current-milestone',
-    title: 'Current quest',
-    say: 'Tap the glowing milestone to open it.',
+    title: 'Current stage',
+    say: "Tap Start to see what's typical, add a note, or check off a tooth.",
     advance: 'target-tap',
-    hint: 'Tap the milestone',
+    hint: 'Tap Start or the glowing milestone',
   },
   {
     id: 'jaya-voice',
     screen: 'quests',
     target: 'jaya-mic',
-    title: 'Voice',
-    say: 'Say "Hey Jaya" to log a memory.',
+    title: 'Voice capture',
+    say: 'Hands full? Say “Hey Jaya” to save a memory in seconds.',
     advance: 'wake-word',
-    hint: 'Enable voice, say Hey Jaya',
+    hint: 'Tap Enable voice, then say Hey Jaya',
   },
   {
-    id: 'history-folder',
-    screen: 'capture',
-    target: 'history-button',
-    title: 'Photos',
-    say: 'Tap History to allow photos once.',
-    advance: 'folder',
-    hint: 'Allow photos once',
-  },
-  {
-    id: 'passport',
+    id: 'passport-value',
     screen: 'quests',
-    target: 'passport-tab',
-    title: 'Passport',
-    say: 'Your yearly book of saved memories.',
-    advance: 'slide',
-  },
-  {
-    id: 'family',
-    screen: 'quests',
-    target: 'family-pill',
-    title: 'Family',
-    say: 'One weekly question for the whole family.',
-    advance: 'slide',
-  },
-  {
-    id: 'done',
-    screen: 'quests',
-    title: 'Ready',
-    say: 'All set. Say "Hey Jaya" anytime.',
+    title: 'Your yearly book',
+    say: 'Every saved moment builds a printable Yearly Passport on this device.',
     advance: 'tap',
   },
 ];
@@ -106,16 +58,23 @@ export function clampTourStep(step: number): number {
   return Math.max(0, Math.min(TOUR_STEPS.length - 1, Math.floor(step)));
 }
 
+/**
+ * Parses stored tour progress safely.
+ * Out-of-range indices from the legacy 9-step tour (>= TOUR_STEPS.length)
+ * resolve to INITIAL_TOUR_STATE so returning users never land on the wrap-up.
+ */
 export function parseStoredTourState(raw: string | null): TourState {
   if (!raw) return INITIAL_TOUR_STATE;
   try {
     const parsed = JSON.parse(raw) as Partial<TourState>;
-    if (typeof parsed.active !== 'boolean') return INITIAL_TOUR_STATE;
-    if (!parsed.active) return INITIAL_TOUR_STATE;
-    return {
-      active: true,
-      step: clampTourStep(typeof parsed.step === 'number' ? parsed.step : 0),
-    };
+    if (parsed.active !== true) return INITIAL_TOUR_STATE;
+    if (typeof parsed.step !== 'number' || !Number.isFinite(parsed.step)) {
+      return { active: true, step: 0 };
+    }
+    const floored = Math.floor(parsed.step);
+    if (floored < 0) return { active: true, step: 0 };
+    if (floored >= TOUR_STEPS.length) return INITIAL_TOUR_STATE;
+    return { active: true, step: floored };
   } catch {
     return INITIAL_TOUR_STATE;
   }
@@ -133,16 +92,6 @@ export function advanceTourState(state: TourState): TourState {
 export function formatTourSay(template: string, mascotId?: MascotKind): string {
   const mascot = resolveMascot(mascotId);
   return template.replaceAll('{name}', mascot.name);
-}
-
-/** Quest map stays hidden until the "quest-map" step (index 2, 1-indexed step 3). */
-export function isMapGatedForTour(tour: TourState): boolean {
-  return tour.active && tour.step < 2;
-}
-
-/** Jaya mic stays gated until the "jaya-voice" step (index 4, 1-indexed step 5). */
-export function isMicGatedForTour(tour: TourState): boolean {
-  return tour.active && tour.step < 4;
 }
 
 export function getSlideProgress(x: number, maxX: number): number {

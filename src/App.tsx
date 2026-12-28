@@ -14,7 +14,6 @@ import { ToastBanner } from './components/ToastBanner';
 import { LogProvider, useLog } from './context/LogContext';
 import { useLiteMode } from './hooks/useLiteMode';
 import { lazyWithRetry } from './lib/lazyWithRetry';
-import { isMapGatedForTour } from './lib/tourSteps';
 import { TourOverlay } from './components/tour/TourOverlay';
 
 // Secondary views load on demand (with transient retry) and prefetch on idle right after first paint.
@@ -103,9 +102,6 @@ function LogRouter() {
             );
           case 'quests':
           default:
-            if (isMapGatedForTour(tour)) {
-              return <div className="flex-1 min-h-[60dvh]" aria-hidden="true" />;
-            }
             return (
               <Suspense fallback={<ScreenFallback />}>
                 <QuestMapScreen />

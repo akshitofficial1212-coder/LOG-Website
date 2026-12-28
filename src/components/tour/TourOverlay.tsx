@@ -45,7 +45,7 @@ function closeOpenAppDialog(): void {
 }
 
 export const TourOverlay: React.FC = () => {
-  const { tour, advanceTour, goToTourStep, skipTour, completeTour, profile, jayaEngine } = useLog();
+  const { tour, advanceTour, goToTourStep, skipTour, completeTour, setScreen, profile, jayaEngine } = useLog();
   const step = TOUR_STEPS[tour.step];
   const [rect, setRect] = useState<Rect | null>(null);
   const [viewport, setViewport] = useState(() => ({
@@ -427,13 +427,25 @@ export const TourOverlay: React.FC = () => {
                   <ChevronRight className="w-4 h-4" aria-hidden="true" />
                 </button>
               ) : isLast ? (
-                <button
-                  type="button"
-                  onClick={completeTour}
-                  className="min-h-[44px] px-5 rounded-full bg-meadow-green text-on-meadow-green font-friendly text-sm font-bold hover:opacity-95 active:scale-95 transition-transform duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
-                >
-                  Done
-                </button>
+                <div className="flex items-center gap-2 flex-wrap justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      completeTour();
+                      setScreen('passport');
+                    }}
+                    className="min-h-[44px] px-3.5 rounded-full border border-outline-variant bg-surface-lowest text-ink-black font-friendly text-xs font-bold hover:bg-surface-low whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                  >
+                    Peek at Passport
+                  </button>
+                  <button
+                    type="button"
+                    onClick={completeTour}
+                    className="min-h-[44px] px-4 rounded-full bg-meadow-green text-on-meadow-green font-friendly text-sm font-bold hover:opacity-95 whitespace-nowrap active:scale-95 transition-transform duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                  >
+                    Start my book
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"

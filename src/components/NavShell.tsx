@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { BookOpen, Compass, UserRound, Users } from 'lucide-react';
 import { useLog } from '../context/LogContext';
-import { isMicGatedForTour } from '../lib/tourSteps';
 import { LogWordmark } from './LogWordmark';
 import type { AppScreen } from '../types/log';
 
@@ -17,14 +16,9 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { screen, setScreen, theme, jayaListening, triggerJayaVoice, tour, pushToast } = useLog();
-  const micGated = isMicGatedForTour(tour);
+  const { screen, setScreen, theme, jayaListening, triggerJayaVoice } = useLog();
 
   const handleJayaClick = () => {
-    if (micGated) {
-      pushToast({ title: 'Say Hey Jaya first', tone: 'gold' });
-      return;
-    }
     triggerJayaVoice();
   };
 
@@ -172,31 +166,45 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <button
             type="button"
             data-tour="jaya-mic"
-            aria-disabled={micGated || undefined}
             onClick={handleJayaClick}
-            aria-label={jayaListening ? 'Finish speaking with Jaya' : 'Wake Jaya'}
-            className={`relative w-12 h-12 rounded-full flex items-center justify-center transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
-              micGated ? 'opacity-50 cursor-not-allowed' : jayaListening ? 'scale-105 cursor-pointer' : 'hover:scale-105 cursor-pointer'
-            }`}
+            aria-label={jayaListening ? 'Finish speaking with Jaya' : 'Speak with Jaya'}
+            className="group relative min-h-[48px] px-2 flex flex-col md:flex-row items-center justify-center gap-0.5 md:gap-2 transition-transform duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 rounded-2xl"
           >
-            {jayaListening && (
-              <span className="voice-wave-wrap absolute inset-0 pointer-events-none" aria-hidden="true">
-                <span className="voice-wave-bleed" />
-                <span className="voice-wave-crest" />
-              </span>
-            )}
             <span
-              className={`relative z-[2] w-full h-full rounded-full overflow-hidden bg-white block transition-shadow duration-200 ${
-                jayaListening ? 'shadow-[0_0_14px_rgba(255,255,255,0.65)]' : 'neu-orb-ring'
+              className={`relative w-10 h-10 md:w-11 md:h-11 flex items-center justify-center rounded-full transition-transform duration-150 ${
+                jayaListening ? 'scale-105' : 'group-hover:scale-105'
               }`}
             >
-              <img
-                src="/assets/icons/voice-nav.webp"
-                alt="Voice mode"
-                loading="lazy"
-                decoding="async"
-                className="w-full h-full object-cover scale-[1.86] pointer-events-none select-none"
-              />
+              {jayaListening && (
+                <span className="voice-wave-wrap absolute inset-0 pointer-events-none" aria-hidden="true">
+                  <span className="voice-wave-bleed" />
+                  <span className="voice-wave-crest" />
+                </span>
+              )}
+              <span
+                className={`relative z-[2] w-full h-full rounded-full overflow-hidden bg-white block transition-shadow duration-200 ${
+                  jayaListening ? 'shadow-[0_0_14px_rgba(255,255,255,0.65)]' : 'neu-orb-ring'
+                }`}
+              >
+                <img
+                  src="/assets/icons/voice-nav.webp"
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover scale-[1.86] pointer-events-none select-none"
+                />
+              </span>
+            </span>
+            <span
+              className={`font-friendly text-[11px] md:text-sm font-bold leading-none whitespace-nowrap ${
+                theme === 'starry'
+                  ? 'text-[#FEF3C7]'
+                  : theme === 'dark'
+                    ? 'text-[#F5F1E8]'
+                    : 'text-[#FAF6E6] drop-shadow-[0_1px_1px_rgba(24,38,16,0.5)]'
+              }`}
+            >
+              {jayaListening ? 'Listening' : 'Jaya'}
             </span>
           </button>
         </div>

@@ -59,14 +59,14 @@ export const SpreadEyebrow: React.FC<{
 }> = ({ num, label, invert = false }) => (
   <div className="flex items-center gap-2.5 select-none">
     <span
-      className={`inline-flex items-center justify-center rounded-full px-2.5 py-[3px] bp-font-mono text-[11px] font-medium tracking-[0.06em] ${
+      className={`inline-flex items-center justify-center rounded-full px-2.5 py-[3px] bp-font-mono text-[13px] font-medium tracking-[0.06em] ${
         invert ? 'bg-[#f6f2ea] text-[#1B6B42]' : 'bg-[#191917] text-[#f6f2ea]'
       }`}
     >
       № {num}
     </span>
     <span
-      className={`bp-font-mono text-[11px] font-medium tracking-[0.14em] uppercase ${
+      className={`bp-font-mono text-[13px] font-medium tracking-[0.12em] uppercase ${
         invert ? 'text-[#f6f2ea]/90' : 'text-[#1c1b18]/80'
       }`}
     >
@@ -234,20 +234,20 @@ export const Spread01Left: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
           </div>
 
           <div className="flex-1 pt-2 pl-2 min-w-0">
-            <div className="bp-font-mono text-[11px] tracking-[0.14em] text-[#5c5952] uppercase">
+            <div className="bp-font-mono text-[13px] tracking-[0.1em] text-[#5c5952] uppercase">
               DAYS CHERISHED
             </div>
             <div className="bp-font-display text-[40px] leading-none text-[#1B6B42] tabular-nums mt-1">
               {stats.distinctDaysCount}
             </div>
             <div className="w-full h-px bg-[#1c1b18]/10 my-4" />
-            <div className="bp-font-mono text-[11px] tracking-[0.14em] text-[#5c5952] uppercase">
+            <div className="bp-font-mono text-[13px] tracking-[0.1em] text-[#5c5952] uppercase">
               TOTAL MEMORIES
             </div>
             <div className="bp-font-display text-[40px] leading-none text-[#1c1b18] tabular-nums mt-1">
               {stats.totalEntries}
             </div>
-            <div className="mt-3 bp-font-sans text-[11px] font-bold text-[#C2410C] truncate">
+            <div className="mt-3 bp-font-sans text-[13px] font-bold text-[#C2410C] truncate">
               {stats.ageLabel}
             </div>
           </div>
@@ -564,8 +564,9 @@ export const Spread02Right: React.FC<
     inPlaceWall?: boolean;
     onToggleWall: () => void;
     onSelectCard: (card: PassportMediaCard) => void;
+    onStartCapture?: () => void;
   }
-> = ({ stats, theme, printMode = false, wallOpen, inPlaceWall = false, onToggleWall, onSelectCard }) => {
+> = ({ stats, theme, printMode = false, wallOpen, inPlaceWall = false, onToggleWall, onSelectCard, onStartCapture }) => {
   const borderClass = theme === 'starry' ? 'border-[#1E1B4B]/90' : 'border-[#1B6B42]/90';
   const cards = stats.mediaCards;
 
@@ -586,14 +587,26 @@ export const Spread02Right: React.FC<
       <div className="relative w-full h-full p-6 z-10">
         {cards.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-8">
-            <div className="bg-[#f6f2ea] p-6 rounded-xl shadow-md max-w-[260px] rotate-[-2deg]">
+            <div className="bg-[#f6f2ea] p-6 rounded-xl shadow-md max-w-[268px] rotate-[-2deg]">
               <Sparkles className="w-7 h-7 text-[#1B6B42] mx-auto mb-2" />
               <div className="bp-font-serif text-[20px] text-[#1c1b18] leading-snug">
                 Your Polaroid wall is waiting.
               </div>
-              <p className="bp-font-sans text-[12px] text-[#5c5952] mt-2 leading-relaxed">
+              <p className="bp-font-sans text-[13px] text-[#5c5952] mt-2 leading-relaxed">
                 Capture photos, videos, or voice notes with Jaya in {stats.selectedYear} and they will pin right here.
               </p>
+              {!printMode && onStartCapture && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onStartCapture();
+                  }}
+                  className="mt-4 min-h-[40px] px-4 rounded-full bg-[#1B6B42] hover:bg-[#145333] text-[#FFFDF8] bp-font-sans text-[13px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Capture first memory
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -623,7 +636,7 @@ export const Spread02Right: React.FC<
                     <span className="w-[4px] h-[4px] rounded-full bg-[#f4c94e]" />
                     <span className="w-[4px] h-[4px] rounded-full bg-[#1B6B42]" />
                   </div>
-                  <span className="bp-font-mono text-[11px] text-[#5c5952] uppercase">
+                  <span className="bp-font-mono text-[13px] text-[#5c5952] uppercase">
                     {card.dateLabel}
                   </span>
                 </div>
@@ -643,17 +656,17 @@ export const Spread02Right: React.FC<
                     <span className="bp-font-mono text-[11px] opacity-80 uppercase tracking-[0.1em]">
                       {card.shortCode}
                     </span>
-                    <span className="bp-font-sans text-[11px] font-bold leading-snug line-clamp-3 mt-1">
+                    <span className="bp-font-sans text-[13px] font-bold leading-snug line-clamp-2 mt-1">
                       {card.caption}
                     </span>
                   </div>
                 )}
 
                 <div className="flex items-center justify-between pt-1.5 px-0.5 text-[#1c1b18]">
-                  <span className="bp-font-serif text-[11px] font-semibold leading-tight line-clamp-2 pr-1">
+                  <span className="bp-font-serif text-[13px] font-semibold leading-tight line-clamp-2 pr-1">
                     {card.title}
                   </span>
-                  <span className="text-[11px] opacity-65 shrink-0">↗</span>
+                  <span className="text-[13px] opacity-65 shrink-0">↗</span>
                 </div>
               </button>
             );

@@ -150,10 +150,10 @@ const PocketRadioPlayer: React.FC<{
 
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="bp-font-mono text-[11px] tracking-[0.14em] text-[#77f0b6] uppercase">
+          <div className="bp-font-mono text-[13px] tracking-[0.1em] text-[#77f0b6] uppercase">
             TRACK {safeIdx + 1}/{clips.length} · {activeClip.dateLabel}
           </div>
-          <div className="bp-font-sans text-[12px] font-bold truncate mt-0.5">
+          <div className="bp-font-sans text-[13px] font-bold truncate mt-0.5">
             {activeClip.title}
           </div>
         </div>
@@ -327,7 +327,9 @@ export const Spread04Left: React.FC<
   );
 };
 
-export const Spread04Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => {
+export const Spread04Right: React.FC<
+  SpreadCommonProps & { onOpenMap?: () => void }
+> = ({ stats, theme, printMode = false, onOpenMap }) => {
   const borderClass = theme === 'starry' ? 'border-[#1E1B4B]/90' : 'border-[#1B6B42]/90';
   const pins = stats.yearMilestoneTimeline;
 
@@ -340,7 +342,7 @@ export const Spread04Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
           <h2 className="bp-font-serif text-[30px] leading-tight text-[#1a1917]">
             Milestones along the way.
           </h2>
-          <div className="bp-font-mono text-[11px] tracking-[0.14em] text-[#5c5952] mt-1.5 uppercase">
+          <div className="bp-font-mono text-[13px] tracking-[0.08em] text-[#5c5952] mt-1.5 uppercase">
             WHEN {stats.childName.toUpperCase()} UNLOCKED EACH LEAP IN {stats.selectedYear}
           </div>
         </div>
@@ -355,13 +357,25 @@ export const Spread04Right: React.FC<SpreadCommonProps> = ({ stats, theme }) => 
         {/* Timeline Rows */}
         {pins.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
-            <div className="rounded-xl border border-dashed border-black/20 bg-white/60 p-5">
+            <div className="rounded-xl border border-dashed border-black/20 bg-white/75 p-5 max-w-[280px]">
               <div className="bp-font-serif text-[18px] text-[#1c1b18]">
                 No milestones dated in {stats.selectedYear} yet
               </div>
-              <p className="bp-font-sans text-[12px] text-[#5c5952] mt-1.5 leading-relaxed">
+              <p className="bp-font-sans text-[13px] text-[#5c5952] mt-1.5 leading-relaxed">
                 Complete a quest on the Quest Map or mention a first smile, word, or step to pin it here.
               </p>
+              {!printMode && onOpenMap && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenMap();
+                  }}
+                  className="mt-3.5 min-h-[40px] px-4 rounded-full bg-[#1B6B42] hover:bg-[#145333] text-[#FFFDF8] bp-font-sans text-[13px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Open Quest Map
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -718,16 +732,16 @@ export const Spread06Right: React.FC<SpreadCommonProps> = ({
           <span className="bp-font-display text-[18px] leading-none text-[#1c1b18] tracking-[0.04em]">
             ADMIT ONE
           </span>
-          <span className="bp-font-mono text-[11px] font-medium text-[#c0392b] uppercase">
+          <span className="bp-font-mono text-[13px] font-medium text-[#c0392b] uppercase">
             {quote1?.dateLabel ?? stats.selectedYear}
           </span>
         </div>
 
         <div className="flex-1 flex flex-col justify-center py-2">
-          <div className="bp-font-mono text-[11px] tracking-[0.12em] text-[#1B6B42] uppercase truncate">
+          <div className="bp-font-mono text-[13px] tracking-[0.08em] text-[#1B6B42] uppercase truncate">
             {quote1?.label ?? 'FAMILY MEMORY'}
           </div>
-          <p className="bp-font-sans text-[12.5px] font-semibold text-[#1c1b18] leading-snug line-clamp-4 mt-1.5">
+          <p className="bp-font-sans text-[13.5px] font-semibold text-[#1c1b18] leading-snug line-clamp-4 mt-1.5">
             {quote1
               ? `“${quote1.quote}”`
               : `“Every small word and bedtime story for ${stats.childName} lives here.”`}
@@ -755,16 +769,16 @@ export const Spread06Right: React.FC<SpreadCommonProps> = ({
           <span className="bp-font-display text-[16px] leading-none text-[#1c1b18]">
             ADMIT ONE
           </span>
-          <span className="bp-font-mono text-[11px] font-medium text-[#1B6B42]">
+          <span className="bp-font-mono text-[13px] font-medium text-[#1B6B42]">
             {quote2?.dateLabel ?? stats.selectedYear}
           </span>
         </div>
 
         <div className="flex-1 flex flex-col justify-center py-1.5">
-          <div className="bp-font-mono text-[11px] tracking-[0.1em] text-[#3b4768] uppercase truncate">
+          <div className="bp-font-mono text-[13px] tracking-[0.08em] text-[#3b4768] uppercase truncate">
             {quote2?.label ?? 'CHAPTER NOTE'}
           </div>
-          <p className="bp-font-sans text-[11.5px] font-semibold text-[#1c1b18] leading-snug line-clamp-4 mt-1">
+          <p className="bp-font-sans text-[13px] font-semibold text-[#1c1b18] leading-snug line-clamp-4 mt-1">
             {quote2
               ? `“${quote2.quote}”`
               : `${stats.childName} · ${stats.ageLabel}`}

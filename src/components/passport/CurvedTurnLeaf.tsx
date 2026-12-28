@@ -68,9 +68,51 @@ function prepareBaseClone(source: HTMLElement, pageW: number, pageH: number): HT
     }
   }
 
-  const removable = clone.querySelectorAll('audio, video, .bp-paper-bulge-right, .bp-paper-bulge-left');
+  const removable = clone.querySelectorAll('audio, .bp-paper-bulge-right, .bp-paper-bulge-left');
   for (const el of removable) {
     el.remove();
+  }
+
+  // Snapshot <video> elements instead of deleting them:
+  // 1) Prefer the video's poster attribute if present.
+  // 2) Otherwise draw the current frame onto a <canvas> when readyState >= 2.
+  // 3) Otherwise replace with a quiet placeholder matching dimensions.
+  const srcVideos = source.querySelectorAll('video');
+  if (srcVideos.length > 0) {
+    const dstVideos = clone.querySelectorAll('video');
+    srcVideos.forEach((srcVideo, idx) => {
+      const dstVideo = dstVideos[idx];
+      if (!dstVideo) return;
+      const cls = dstVideo.className || 'w-full h-full object-cover';
+      if (srcVideo.poster) {
+        const posterImg = document.createElement('img');
+        posterImg.src = srcVideo.poster;
+        posterImg.alt = '';
+        posterImg.className = cls;
+        dstVideo.replaceWith(posterImg);
+        return;
+      }
+      if (srcVideo.readyState >= 2 && srcVideo.videoWidth > 0 && srcVideo.videoHeight > 0) {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = srcVideo.videoWidth;
+          canvas.height = srcVideo.videoHeight;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(srcVideo, 0, 0, canvas.width, canvas.height);
+            canvas.className = cls;
+            dstVideo.replaceWith(canvas);
+            return;
+          }
+        } catch {
+          // Ignore tainted video frame edge cases
+        }
+      }
+      const fallback = document.createElement('div');
+      fallback.className = `${cls} bg-[#2e2d29]`;
+      fallback.setAttribute('aria-hidden', 'true');
+      dstVideo.replaceWith(fallback);
+    });
   }
 
   const focusable = clone.querySelectorAll('button, a, input, select, textarea, [tabindex]');

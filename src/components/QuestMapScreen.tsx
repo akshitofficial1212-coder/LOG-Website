@@ -155,6 +155,7 @@ export const QuestMapScreen: React.FC = () => {
     profile,
     entries,
     progressMap,
+    theme,
     openCaptureForQuest,
     removeEntry,
     toggleSideQuest,
@@ -1034,26 +1035,72 @@ export const QuestMapScreen: React.FC = () => {
 
                 return (
                   <React.Fragment key={quest.id}>
-                    {/* Minimal Centered Act Pill Divider */}
+                    {/* Minimal Centered Act Pill Divider — styled like the Quest Map / Passport dock pill */}
                     {topBannerText && (
                       <div
                         data-quest-reveal
                         data-revealed="true"
                         className="quest-reveal-node flex justify-center py-2"
                       >
-                        <span className="quest-reveal-label px-5 py-2.5 rounded-2xl bg-[#FFFDF8] border-2 border-[#111111]/85 dark:border-[#F4CE54]/85 text-black font-storybook text-base sm:text-lg md:text-xl font-extrabold tracking-tight shadow-md text-center">
+                        <span
+                          className={`quest-reveal-icon px-5 py-2 rounded-full surface-frosted border neu-tint-raised font-friendly text-sm sm:text-base font-bold tracking-tight text-center ${
+                            theme === 'starry'
+                              ? 'bg-[linear-gradient(180deg,rgba(30,27,75,0.82)_0%,rgba(18,16,52,0.92)_100%)] border-[#FDE68A]/35 text-[#FDE68A] shadow-[0_10px_24px_rgba(10,8,32,0.42)]'
+                              : theme === 'dark'
+                                ? 'bg-[linear-gradient(180deg,rgba(28,30,38,0.82)_0%,rgba(17,18,24,0.92)_100%)] border-white/14 text-[#A7F3D0] shadow-[0_10px_24px_rgba(0,0,0,0.38)]'
+                                : 'bg-[linear-gradient(180deg,rgba(114,152,72,0.86)_0%,rgba(58,92,42,0.94)_100%)] border-[#345C3B]/45 text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.35)] shadow-[0_10px_24px_rgba(32,54,22,0.24)]'
+                          }`}
+                        >
                           {topBannerText}
                         </span>
                       </div>
                     )}
 
-                    {/* Sub-Milestone Stepping Stones leading up to this Major Milestone */}
+                    {/* Sub-Milestone Stepping Stones — unified capsules matching Quest Map / Passport tabs */}
                     {quest.sideQuests.map((sq, sqIdx) => {
                       const pos = SUB_WAVE_POSITIONS[waveStep % SUB_WAVE_POSITIONS.length];
                       waveStep += 1;
                       const isSubDone = isPast || completedSubIds.includes(sq.id);
                       const isSubActive = !isSubDone && isCurrent;
                       const subRefKey = `sub-${quest.id}-${sq.id}`;
+
+                      const pillToneClass =
+                        theme === 'starry'
+                          ? isSubDone
+                            ? 'bg-[#6EE7B7]/16 hover:bg-[#6EE7B7]/22 border-[#6EE7B7]/40 text-[#A7F3D0] neu-tint-raised'
+                            : isSubActive
+                              ? 'bg-[#FDE68A]/20 hover:bg-[#FDE68A]/26 border-[#FDE68A]/45 text-[#FDE68A] neu-tint-raised'
+                              : 'bg-[#1E1B4B]/74 hover:bg-[#1E1B4B]/90 border-white/16 text-[#F8FAFC] neu-tint-recessed'
+                          : theme === 'dark'
+                            ? isSubDone
+                              ? 'bg-[#F4CE54]/16 hover:bg-[#F4CE54]/22 border-[#F4CE54]/40 text-[#FDE68A] neu-tint-raised'
+                              : isSubActive
+                                ? 'bg-[#6EE7B7]/16 hover:bg-[#6EE7B7]/22 border-[#6EE7B7]/35 text-[#A7F3D0] neu-tint-raised'
+                                : 'bg-[#1C1E26]/78 hover:bg-[#232630]/90 border-white/14 text-[#F5F1E8] neu-tint-recessed'
+                            : isSubDone
+                              ? 'bg-[#FBF3DA]/94 hover:bg-[#FAF1D4] border-[#C9B37D]/65 text-[#1D5434] neu-tint-raised'
+                              : isSubActive
+                                ? 'bg-[#FAF1D4]/94 hover:bg-[#FFF8E4] border-[#486B2F]/40 text-[#23471E] neu-tint-raised'
+                                : 'bg-[#FAF1D4]/82 hover:bg-[#FAF1D4]/94 border-[#C9B37D]/50 text-[#23471E] neu-tint-recessed';
+
+                      const iconBadgeClass =
+                        theme === 'starry'
+                          ? isSubDone
+                            ? 'bg-[#6EE7B7]/25 text-[#A7F3D0] border-2 border-[#6EE7B7]/55'
+                            : isSubActive
+                              ? 'bg-[#FDE68A]/25 text-[#FDE68A] border-2 border-[#FDE68A]/60'
+                              : 'bg-white/12 text-[#E2E8F0] border-2 border-white/25'
+                          : theme === 'dark'
+                            ? isSubDone
+                              ? 'bg-[#F4CE54]/22 text-[#FDE68A] border-2 border-[#F4CE54]/50'
+                              : isSubActive
+                                ? 'bg-[#6EE7B7]/22 text-[#A7F3D0] border-2 border-[#6EE7B7]/55'
+                                : 'bg-white/10 text-[#D6D3CB] border-2 border-white/22'
+                            : isSubDone
+                              ? 'bg-[#3E6644] text-[#FBF3DA] border-2 border-[#FFFDF8]/90 shadow-xs'
+                              : isSubActive
+                                ? 'bg-[#5C7E38] text-[#FAF6E6] border-2 border-[#FFFDF8]/90 shadow-xs'
+                                : 'bg-[#E8DFC0]/90 text-[#23471E] border-2 border-[#C9B37D]/55';
 
                       return (
                         <div
@@ -1065,24 +1112,20 @@ export const QuestMapScreen: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setSelectedSubQuest({ quest, sideQuest: sq })}
-                            className={`medallion-tappable group flex items-center gap-3 cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2DD4BF]/60 rounded-2xl ${
-                              pos.labelSide === 'left' ? 'flex-row-reverse text-right' : 'flex-row text-left'
+                            className={`quest-reveal-icon group min-h-[48px] py-1.5 rounded-full border surface-frosted flex items-center gap-2.5 cursor-pointer transition-all duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2DD4BF]/60 ${pillToneClass} ${
+                              pos.labelSide === 'left'
+                                ? 'flex-row-reverse text-right pl-4 pr-1.5'
+                                : 'flex-row text-left pl-1.5 pr-4'
                             }`}
                           >
                             <div
                               ref={(el) => {
                                 circleRefs.current[subRefKey] = el;
                               }}
-                              className={`quest-reveal-icon relative w-12 h-12 rounded-full shrink-0 border-[3px] flex items-center justify-center group-hover:scale-105 ${
-                                isSubDone
-                                  ? 'bg-[#F4CE54] border-[#FFFDF8] text-[#1E325C] shadow-[2px_4px_0_#D99B26]'
-                                  : isSubActive
-                                    ? 'bg-[#14746F] border-[#FFFDF8] text-[#FFFDF8] shadow-[2px_4px_0_#0F5652]'
-                                    : 'bg-[#FAF7F0] dark:bg-[#1E293B] border-[#FFFDF8] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1] shadow-[2px_4px_0_#94A3B8] dark:shadow-[2px_4px_0_rgba(15,23,42,0.85)]'
-                              }`}
+                              className={`relative w-10 h-10 rounded-full shrink-0 flex items-center justify-center transition-transform duration-150 group-hover:scale-105 ${iconBadgeClass}`}
                             >
                               {isSubDone ? (
-                                <Check className="w-5 h-5" strokeWidth={3} />
+                                <Check className="w-4 h-4" strokeWidth={3} />
                               ) : (
                                 <span className="font-friendly text-sm font-bold tabular-nums leading-none">
                                   {sqIdx + 1}
@@ -1090,11 +1133,11 @@ export const QuestMapScreen: React.FC = () => {
                               )}
                             </div>
 
-                            <div className="quest-reveal-label max-w-[185px] sm:max-w-[235px] px-3 py-1.5 rounded-xl bg-[#FFFDF8] dark:bg-[#1E1B4B] border border-[#CBD5E1]/85 dark:border-white/15 shadow-xs">
-                              <p className="font-friendly text-xs font-bold text-[#1E325C] dark:text-[#F8FAFC] leading-snug">
+                            <div className="max-w-[170px] sm:max-w-[225px] min-w-0">
+                              <p className="font-friendly text-xs sm:text-[13px] font-bold leading-snug">
                                 {sq.title}
                               </p>
-                              <p className="font-friendly text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] leading-tight mt-0.5">
+                              <p className="font-friendly text-xs font-semibold leading-tight mt-0.5 opacity-80">
                                 {isSubDone ? 'Done' : `Avg ${sq.avgTime}`}
                               </p>
                             </div>

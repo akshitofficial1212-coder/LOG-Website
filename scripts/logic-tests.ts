@@ -138,8 +138,6 @@ import {
   formatTourSay,
   getSlideProgress,
   INITIAL_TOUR_STATE,
-  isMapGatedForTour,
-  isMicGatedForTour,
   isSlideComplete,
   parseStoredTourState,
   TOUR_STEPS,
@@ -1301,25 +1299,20 @@ check('mascots: three companions exist with WebP assets on disk and valid ratios
   assert.equal(resolveMascot('unknown').kind, 'fox');
 });
 
-check('tour: 9 steps, clamped persistence, gating, and slide threshold math', () => {
-  assert.equal(TOUR_STEPS.length, 9);
+check('tour: 3 value steps, safe legacy migration, and slide threshold math', () => {
+  assert.equal(TOUR_STEPS.length, 3);
   assert.equal(clampTourStep(-4), 0);
   assert.equal(clampTourStep(99), TOUR_STEPS.length - 1);
   assert.deepEqual(parseStoredTourState(null), INITIAL_TOUR_STATE);
-  assert.deepEqual(parseStoredTourState('{"active":true,"step":4}'), { active: true, step: 4 });
-  assert.deepEqual(parseStoredTourState('{"active":true,"step":999}'), {
-    active: true,
-    step: TOUR_STEPS.length - 1,
-  });
+  assert.deepEqual(parseStoredTourState('{"active":true,"step":1}'), { active: true, step: 1 });
+  assert.deepEqual(parseStoredTourState('{"active":true,"step":5}'), INITIAL_TOUR_STATE);
+  assert.deepEqual(parseStoredTourState('{"active":true,"step":999}'), INITIAL_TOUR_STATE);
+  assert.deepEqual(parseStoredTourState('{"active":true,"step":-2}'), { active: true, step: 0 });
+  assert.deepEqual(parseStoredTourState('{"active":true,"step":"bad"}'), { active: true, step: 0 });
 
   const stepped = advanceTourState({ active: true, step: 0 });
   assert.deepEqual(stepped, { active: true, step: 1 });
   assert.deepEqual(advanceTourState({ active: true, step: TOUR_STEPS.length - 1 }), INITIAL_TOUR_STATE);
-
-  assert.equal(isMapGatedForTour({ active: true, step: 1 }), true);
-  assert.equal(isMapGatedForTour({ active: true, step: 2 }), false);
-  assert.equal(isMicGatedForTour({ active: true, step: 3 }), true);
-  assert.equal(isMicGatedForTour({ active: true, step: 4 }), false);
 
   assert.ok(formatTourSay("Hi, I'm {name}.", 'lion').includes('Arial'));
   assert.ok(formatTourSay("Hi, I'm {name}.", 'owl').includes('Voxx'));

@@ -18,8 +18,8 @@ const TOTAL_STEPS = 3;
 const STEP_LABELS = ['Your child', 'Grown-ups & languages', 'Consent'] as const;
 const SLIDE_COPY = [
   {
-    heading: 'Your child',
-    helper: 'Date of birth is enough to begin.',
+    heading: 'Your child’s book, by voice',
+    helper: 'Hold your baby, not a keyboard. Speak a moment out loud—Jaya files it under the right milestone and turns each year into a keepsake Passport on your device.',
   },
   {
     heading: 'Grown-ups & language',
@@ -30,6 +30,62 @@ const SLIDE_COPY = [
     helper: 'They’ll guide you around.',
   },
 ] as const;
+
+const IntroSketchCard: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
+  <div
+    className={`relative rounded-[28px] bg-[#FDE4D3] dark:bg-[#2B2644] ${
+      compact ? 'p-4 mx-auto max-w-[300px]' : 'p-7 xl:p-9 w-full max-w-[420px]'
+    } flex flex-col items-center justify-center shadow-lg border border-[#F2CBB0]/70 dark:border-white/10`}
+  >
+    {/* Subtle tilted cotton-paper sketch card */}
+    <div
+      className={`relative w-full bg-[#FFFDF8] rounded-[20px] shadow-[0_14px_34px_rgba(62,40,22,0.12)] border border-black/[0.05] -rotate-[2.5deg] ${
+        compact ? 'px-5 pt-4 pb-6' : 'px-8 pt-8 pb-11'
+      } flex flex-col items-center justify-center`}
+    >
+      <svg
+        viewBox="0 0 220 148"
+        className={`${compact ? 'w-36 h-24' : 'w-56 h-40'} text-[#2A2926]`}
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {/* Minimal hand-drawn keepsake book & tiny botanical line sketch */}
+        <path d="M36 112 C62 102, 86 102, 110 112 C134 102, 158 102, 184 112" strokeWidth="1.35" opacity="0.82" />
+        <path d="M36 112 V48 C62 38, 86 38, 110 48 V112" strokeWidth="1.25" opacity="0.72" />
+        <path d="M184 112 V48 C158 38, 134 38, 110 48" strokeWidth="1.25" opacity="0.72" />
+        <path d="M52 62 C68 57, 82 57, 96 63" strokeWidth="1" opacity="0.38" />
+        <path d="M52 74 C68 69, 82 69, 96 75" strokeWidth="1" opacity="0.38" />
+        <path d="M52 86 C64 82, 76 82, 88 86" strokeWidth="1" opacity="0.32" />
+        {/* Right-page milestone sprout & gentle swirl */}
+        <path d="M148 96 C148 76, 149 65, 152 54" strokeWidth="1.25" opacity="0.78" />
+        <path d="M149 79 C139 74, 135 66, 137 60 C144 62, 149 69, 149 79 Z" strokeWidth="1.15" opacity="0.7" />
+        <path d="M150 68 C160 64, 166 57, 165 50 C158 51, 152 59, 150 68 Z" strokeWidth="1.15" opacity="0.7" />
+        {/* Delicate dotted path arc overhead */}
+        <path d="M72 34 C96 14, 128 14, 150 32" strokeWidth="1.1" strokeDasharray="3 5" opacity="0.48" />
+        <circle cx="152" cy="34" r="3.5" strokeWidth="1.1" opacity="0.65" />
+        <path d="M110 112 L110 118" strokeWidth="1.1" opacity="0.5" />
+      </svg>
+
+      {/* Dark live-voice caption bubble echoing the reference visual */}
+      <div
+        className={`absolute left-1/2 -translate-x-1/2 ${
+          compact ? '-bottom-3 px-3 py-1.5 text-[11px]' : '-bottom-4 px-4 py-2 text-xs'
+        } rounded-full bg-[#171716] text-[#FFFDF8] shadow-[0_8px_20px_rgba(20,18,16,0.28)] flex items-center gap-2 whitespace-nowrap`}
+      >
+        <span className="flex items-center gap-[2px]" aria-hidden="true">
+          <span className="w-[2px] h-2 rounded-full bg-[#7DD3FC]" />
+          <span className="w-[2px] h-3.5 rounded-full bg-[#60A5FA]" />
+          <span className="w-[2px] h-2.5 rounded-full bg-[#93C5FD]" />
+          <span className="w-[2px] h-1.5 rounded-full bg-[#7DD3FC]" />
+        </span>
+        <span className="font-friendly font-semibold tracking-tight">“First step at the park!”</span>
+      </div>
+    </div>
+  </div>
+);
 
 export const SignInScreen: React.FC = () => {
   const {
@@ -161,18 +217,38 @@ export const SignInScreen: React.FC = () => {
   return (
     <div className="min-h-[100svh] flex flex-col">
       <div className="flex-1 flex flex-col lg:grid lg:grid-cols-2 lg:items-stretch">
-        {/* Illustrated Welcome Stage */}
-        <header className="relative h-52 sm:h-60 md:h-48 lg:h-auto lg:min-h-[100svh] overflow-hidden shrink-0 flex flex-col justify-between">
-          {/* Mobile top fox cottage banner */}
-          <img
-            src={APP_IMAGES.signinCottageFox.src}
-            width={APP_IMAGES.signinCottageFox.width}
-            height={APP_IMAGES.signinCottageFox.height}
-            alt="Cozy cottage illustration for LOG"
-            decoding="async"
-            className="w-full h-full object-cover object-center lg:hidden"
-          />
-          <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/25 pointer-events-none" />
+        {/* Illustrated Split Welcome Stage */}
+        <header
+          className={`relative overflow-hidden shrink-0 flex flex-col justify-between ${
+            isWizardMode
+              ? 'bg-[#F8EAE0] dark:bg-[#1E1A36] px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-10 lg:p-10 xl:p-14 lg:min-h-[100svh]'
+              : 'h-52 sm:h-60 md:h-48 lg:h-auto lg:min-h-[100svh]'
+          }`}
+        >
+          {/* Mobile visual: Split-card voice sketch on first-run wizard; cottage banner on Profile */}
+          {isWizardMode ? (
+            <div className="lg:hidden flex flex-col items-center gap-3 pt-1 pb-2">
+              <div className="w-full max-w-md flex items-center justify-between">
+                <LogWordmark className="h-8 w-auto" />
+                <span className="font-friendly text-xs font-semibold text-[#5E4A3B] dark:text-[#DDD6FE]">
+                  Private · On this device
+                </span>
+              </div>
+              <IntroSketchCard compact />
+            </div>
+          ) : (
+            <>
+              <img
+                src={APP_IMAGES.signinCottageFox.src}
+                width={APP_IMAGES.signinCottageFox.width}
+                height={APP_IMAGES.signinCottageFox.height}
+                alt="Cozy cottage illustration for LOG"
+                decoding="async"
+                className="w-full h-full object-cover object-center lg:hidden"
+              />
+              <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/25 pointer-events-none" />
+            </>
+          )}
 
           {/* Top-left floating Back control & top-right active Profile button (one-way DPDP gate until setup + consent are saved) */}
           {profile.hasCompletedProfileSetup && Boolean(profile.consentAt) && hasOnboardingDetails(profile) && (
@@ -215,19 +291,33 @@ export const SignInScreen: React.FC = () => {
           )}
 
           {/* Desktop left storybook welcome plate */}
-          <div className="hidden lg:flex h-full w-full flex-col items-center justify-center p-10 xl:p-14 gap-6">
-            <div className="rounded-[32px] overflow-hidden shadow-2xl border-4 border-cream-card/90 max-w-lg w-full bg-cream-card/20">
-              <img
-                src={APP_IMAGES.signinCottageFox.src}
-                width={APP_IMAGES.signinCottageFox.width}
-                height={APP_IMAGES.signinCottageFox.height}
-                alt="Cozy cottage illustration for LOG"
-                loading="lazy"
-                decoding="async"
-                className="w-full h-auto object-cover"
-              />
-            </div>
-            <LogWordmark className="h-11 w-auto drop-shadow-[0_2px_10px_rgba(255,253,248,0.65)]" />
+          <div className="hidden lg:flex h-full w-full flex-col items-center justify-center p-10 xl:p-14 gap-7">
+            {isWizardMode ? (
+              <>
+                <IntroSketchCard />
+                <div className="flex flex-col items-center gap-2 text-center max-w-sm">
+                  <LogWordmark className="h-10 w-auto" />
+                  <p className="font-friendly text-sm font-medium text-[#5E4A3B] dark:text-[#DDD6FE] leading-relaxed">
+                    Speak a moment · Track milestones · Yearly Passport
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="rounded-[32px] overflow-hidden shadow-2xl border-4 border-cream-card/90 max-w-lg w-full bg-cream-card/20">
+                  <img
+                    src={APP_IMAGES.signinCottageFox.src}
+                    width={APP_IMAGES.signinCottageFox.width}
+                    height={APP_IMAGES.signinCottageFox.height}
+                    alt="Cozy cottage illustration for LOG"
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-auto object-cover"
+                  />
+                </div>
+                <LogWordmark className="h-11 w-auto drop-shadow-[0_2px_10px_rgba(255,253,248,0.65)]" />
+              </>
+            )}
           </div>
         </header>
 
@@ -253,26 +343,29 @@ export const SignInScreen: React.FC = () => {
                   </p>
                 )}
               </div>
-              <LogWordmark className="h-9 w-auto lg:hidden mt-1" />
+              <LogWordmark className={`h-9 w-auto mt-1 ${isWizardMode ? 'hidden' : 'lg:hidden'}`} />
             </div>
 
             <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
               {isWizardMode && (
-                <div className="flex flex-col gap-1.5" aria-live="polite">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-friendly text-xs font-bold uppercase tracking-wide text-meadow-green">
-                      Step {step + 1} of {TOTAL_STEPS}
-                    </span>
-                    <span className="font-friendly text-xs font-semibold text-on-surface-variant">
-                      {STEP_LABELS[step]}
-                    </span>
+                <div className="flex items-center justify-between gap-3" aria-live="polite">
+                  <div className="flex items-center gap-1.5" aria-hidden="true">
+                    {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
+                      <span
+                        key={i}
+                        className={`h-1.5 rounded-full transition-all duration-300 ${
+                          i === step
+                            ? 'w-5 bg-ink-black dark:bg-[#FDE68A]'
+                            : i < step
+                              ? 'w-1.5 bg-meadow-green'
+                              : 'w-1.5 bg-outline-variant'
+                        }`}
+                      />
+                    ))}
                   </div>
-                  <div className="chip-neu-recessed h-2 w-full rounded-full overflow-hidden" aria-hidden="true">
-                    <div
-                      className="h-full rounded-full bg-meadow-green transition-[width] duration-300"
-                      style={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }}
-                    />
-                  </div>
+                  <span className="font-friendly text-xs font-semibold text-on-surface-variant">
+                    {STEP_LABELS[step]} · {step + 1} of {TOTAL_STEPS}
+                  </span>
                 </div>
               )}
               {showStep(0) && (<>

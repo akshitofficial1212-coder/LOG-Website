@@ -394,6 +394,7 @@ export const PassportScreen: React.FC = () => {
 
   // Touch handlers: 2-finger pinch-to-zoom, 1-finger pan (zoomed), horizontal swipe (unzoomed), double-tap focus
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    suppressNextClickRef.current = false;
     if (selectedCard) return;
     const target = e.target as HTMLElement;
     if (e.touches.length === 2) {
@@ -505,6 +506,7 @@ export const PassportScreen: React.FC = () => {
 
   // Mouse pan when zoomed
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    suppressNextClickRef.current = false;
     if (e.pointerType !== 'mouse' || zoomRef.current <= 1.05 || selectedCard) return;
     if ((e.target as HTMLElement).closest('button, input, a, [data-no-swipe]')) return;
     mouseDragRef.current = {
@@ -609,6 +611,7 @@ export const PassportScreen: React.FC = () => {
             inPlaceWall={inPlaceWall}
             onToggleWall={() => setWallOpen((v) => !v)}
             onSelectCard={(card) => setSelectedCard(card)}
+            onStartCapture={() => setScreen('capture')}
           />
         ),
         back: <Spread03Left stats={stats} theme={theme} />,
@@ -618,7 +621,7 @@ export const PassportScreen: React.FC = () => {
         back: <Spread04Left stats={stats} theme={theme} progressMap={progressMap} />,
       },
       {
-        front: <Spread04Right stats={stats} theme={theme} />,
+        front: <Spread04Right stats={stats} theme={theme} onOpenMap={() => setScreen('quests')} />,
         back: <Spread05Left stats={stats} theme={theme} />,
       },
       {
@@ -652,6 +655,7 @@ export const PassportScreen: React.FC = () => {
       setExternalAudioPlaying,
       pushToast,
       turnToSpread,
+      setScreen,
     ],
   );
 
@@ -673,17 +677,46 @@ export const PassportScreen: React.FC = () => {
 
         {/* Safe-area Top HUD: Back, Year Switcher, Zoom Pill & Export Actions */}
         <header className="safe-top-bar fixed top-0 left-0 right-0 z-50 px-3 sm:px-5 md:px-6 lg:px-8 pb-2 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-          {/* Left: Back */}
+          {/* Left: Back + Year Switcher */}
           <div className="flex items-center gap-2 pointer-events-auto">
             <button
               type="button"
               onClick={() => setScreen('quests')}
               aria-label="Back to Quest Map"
-              className="min-h-[44px] px-3 rounded-full bg-black/35 hover:bg-black/50 text-[#FFFDF8] flex items-center gap-1.5 backdrop-blur-md border border-white/15 transition-colors cursor-pointer"
+              className="min-h-[44px] px-3 rounded-full bg-black/35 hover:bg-black/50 text-[#FFFDF8] flex items-center gap-1.5 backdrop-blur-md border border-white/15 transition-colors cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft className="w-4 h-4" />
               <span className="hidden sm:inline bp-font-sans text-xs font-bold">Quest Map</span>
             </button>
+
+            {availableYears.length > 1 && (
+              <>
+                <label className="sr-only" htmlFor="passport-year-select">
+                  Passport year
+                </label>
+                <select
+                  id="passport-year-select"
+                  value={selectedYear}
+                  onChange={(e) => {
+                    const nextYr = Number(e.target.value);
+                    if (Number.isFinite(nextYr)) {
+                      setSelectedYear(nextYr);
+                      setSpreadIndex(0);
+                      setWallOpen(false);
+                      setSelectedCard(null);
+                    }
+                  }}
+                  aria-label="Choose passport year"
+                  className="min-h-[44px] pl-3.5 pr-7 rounded-full bg-black/35 hover:bg-black/50 text-[#FFFDF8] bp-font-mono text-xs font-semibold tabular-nums backdrop-blur-md border border-white/15 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4CE54]"
+                >
+                  {availableYears.map((yr) => (
+                    <option key={yr} value={yr} className="bg-[#1b1b18] text-white">
+                      {yr}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
           </div>
 
           {/* Right: Floating Zoom Pill + Letter (Cowork) */}
