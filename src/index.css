@@ -1610,6 +1610,17 @@
   background-color: var(--color-cream-card, #fffdf8) !important;
 }
 
+/* Keep the quest detail glass sheet and its scrim genuinely blurred on mobile (including .lite) */
+.quest-glass-backdrop {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.quest-glass-sheet {
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+
 /* Pause decorative background loops whenever the tab is not visible, offscreen, or behind an open modal */
 .tab-hidden .storybook-kenburns,
 .tab-hidden .storybook-cloud,

@@ -227,13 +227,14 @@ export const TourOverlay: React.FC = () => {
         ? 'Tap Allow photos once.'
         : formatTourSay(step.say, profile.mascotId);
 
-  const mood: MascotMood = isLast
-    ? 'cheer'
-    : step.advance === 'slide'
-      ? 'idle'
-      : step.advance === 'target-tap' || step.advance === 'folder'
-        ? 'point'
-        : 'talk';
+  const mood: MascotMood =
+    isLast || isFirst
+      ? 'cheer'
+      : step.advance === 'slide'
+        ? 'idle'
+        : step.advance === 'target-tap' || step.advance === 'folder'
+          ? 'point'
+          : 'talk';
 
   // Anchor the mascot directly on top of the lower tab bar (mobile/tablet) or flush on the
   // viewport bottom / sidebar spotlight edge (desktop) so the bust portrait never floats in air.
@@ -388,23 +389,50 @@ export const TourOverlay: React.FC = () => {
         <div className="flex-1 min-w-0 flex flex-col gap-2 pb-2.5 sm:pb-3.5 pointer-events-auto">
           <div
             key={tour.step}
-            className="tour-bubble-card tour-bubble-pop relative rounded-2xl rounded-bl-sm bg-cream-card border border-outline-variant px-3.5 py-2.5 flex flex-col gap-1.5"
+            className="tour-bubble-card tour-bubble-pop relative rounded-2xl rounded-bl-sm bg-cream-card border border-outline-variant px-3.5 py-2.5 flex flex-col gap-2 max-h-[60svh] overflow-y-auto"
           >
             <span
               aria-hidden="true"
               className="w-3 h-3 bg-cream-card border-l border-b border-outline-variant rotate-45 absolute -left-[7px] bottom-3.5"
             />
             <div className="flex items-center justify-between gap-2">
-              <span className="font-friendly text-xs font-bold uppercase tracking-wide text-meadow-green">
-                {mascot.name}
-              </span>
-              <span className="font-friendly text-xs font-semibold text-on-surface-variant tabular-nums">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="font-friendly text-xs font-bold uppercase tracking-wide text-meadow-green shrink-0">
+                  {mascot.name}
+                </span>
+                <span aria-hidden="true" className="text-on-surface-variant/60 text-xs">
+                  ·
+                </span>
+                <span className="font-friendly text-xs font-semibold text-on-surface-variant truncate">
+                  {step.title}
+                </span>
+              </div>
+              <span className="font-friendly text-xs font-semibold text-on-surface-variant tabular-nums shrink-0">
                 {tour.step + 1}/{TOUR_STEPS.length}
               </span>
             </div>
             <p className="font-friendly text-sm font-semibold text-ink-black leading-snug">
               {say}
             </p>
+            {step.journeySummary && step.journeySummary.length > 0 && (
+              <ol className="flex flex-col gap-1.5 rounded-xl bg-surface-low/90 border border-outline-variant/60 p-2.5">
+                {step.journeySummary.map((item, idx) => (
+                  <li key={item.label} className="flex items-start gap-2">
+                    <span className="w-5 h-5 rounded-full bg-meadow-light text-meadow-green font-friendly text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-friendly text-xs font-bold text-ink-black leading-tight">
+                        {item.label}
+                      </p>
+                      <p className="font-friendly text-xs text-on-surface-variant leading-snug mt-0.5">
+                        {item.detail}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
             <div className="flex items-center justify-between gap-2 pt-0.5">
               <button
                 type="button"
@@ -420,10 +448,10 @@ export const TourOverlay: React.FC = () => {
                 <button
                   type="button"
                   onClick={advanceTour}
-                  aria-label="Next step"
-                  className="min-w-[44px] min-h-[44px] px-4 rounded-full bg-meadow-green text-on-meadow-green font-friendly text-sm font-bold inline-flex items-center justify-center gap-1 hover:opacity-95 active:scale-95 transition-transform duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                  aria-label={step.ctaLabel ?? 'Next step'}
+                  className="min-w-[44px] min-h-[44px] px-4 rounded-full bg-meadow-green text-on-meadow-green font-friendly text-sm font-bold inline-flex items-center justify-center gap-1 hover:opacity-95 active:scale-95 transition-transform duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
                 >
-                  <span>Next</span>
+                  <span>{step.ctaLabel ?? 'Next'}</span>
                   <ChevronRight className="w-4 h-4" aria-hidden="true" />
                 </button>
               ) : isLast ? (

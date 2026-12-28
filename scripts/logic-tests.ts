@@ -1299,8 +1299,12 @@ check('mascots: three companions exist with WebP assets on disk and valid ratios
   assert.equal(resolveMascot('unknown').kind, 'fox');
 });
 
-check('tour: 3 value steps, safe legacy migration, and slide threshold math', () => {
-  assert.equal(TOUR_STEPS.length, 3);
+check('tour: 5 intro, journey & value steps, safe legacy migration, and slide threshold math', () => {
+  assert.equal(TOUR_STEPS.length, 5);
+  assert.equal(TOUR_STEPS[0]?.id, 'welcome-what-is-log');
+  assert.equal(TOUR_STEPS[0]?.target, undefined);
+  assert.equal(TOUR_STEPS[1]?.id, 'journey-overview');
+  assert.ok((TOUR_STEPS[1]?.journeySummary?.length ?? 0) >= 3);
   assert.equal(clampTourStep(-4), 0);
   assert.equal(clampTourStep(99), TOUR_STEPS.length - 1);
   assert.deepEqual(parseStoredTourState(null), INITIAL_TOUR_STATE);

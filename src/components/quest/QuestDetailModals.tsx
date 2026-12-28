@@ -227,7 +227,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
       {selectedQuest && (
         <div
           role="presentation"
-          className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-black/28 dark:bg-black/48 p-0 sm:p-4 transition-opacity duration-200 focus:outline-none ${
+          className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-black/28 dark:bg-black/48 quest-glass-backdrop p-0 sm:p-4 transition-opacity duration-200 focus:outline-none ${
             isDismissingSheet ? 'opacity-0' : 'opacity-100'
           }`}
           onClick={(e) => {
@@ -247,7 +247,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
               !sheetEntered && !isDraggingSheet && dragY === 0 && !isDismissingSheet
                 ? 'animate-sheet-enter '
                 : ''
-            }w-full max-w-2xl max-h-[88dvh] overscroll-contain overflow-y-auto rounded-t-[28px] sm:rounded-3xl bg-white/[0.01] dark:bg-white/[0.01] backdrop-blur-xl backdrop-saturate-150 border border-white/35 dark:border-white/15 shadow-[0_24px_60px_rgba(20,30,60,0.14),inset_0_1px_0_rgba(255,255,255,0.45)] p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-5`}
+            }w-full max-w-2xl max-h-[88dvh] overscroll-contain overflow-y-auto rounded-t-[28px] sm:rounded-3xl bg-white/[0.01] dark:bg-white/[0.01] quest-glass-sheet border border-white/35 dark:border-white/15 shadow-[0_24px_60px_rgba(20,30,60,0.14),inset_0_1px_0_rgba(255,255,255,0.45)] p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-5`}
             style={
               sheetEntered || isDraggingSheet || dragY !== 0 || isDismissingSheet
                 ? {
@@ -553,7 +553,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
       {selectedSubQuest && (
         <div
           role="presentation"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-black/28 dark:bg-black/48 p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-black/28 dark:bg-black/48 quest-glass-backdrop p-0 sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) onSelectSubQuest(null);
           }}
@@ -563,7 +563,7 @@ export const QuestDetailModals: React.FC<QuestDetailModalsProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="sub-quest-title"
-            className="animate-sheet-enter w-full max-w-md rounded-t-[28px] sm:rounded-3xl bg-white/[0.01] dark:bg-white/[0.01] backdrop-blur-xl backdrop-saturate-150 border border-white/35 dark:border-white/15 shadow-[0_24px_60px_rgba(20,30,60,0.14),inset_0_1px_0_rgba(255,255,255,0.45)] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-4 focus:outline-none"
+            className="animate-sheet-enter w-full max-w-md rounded-t-[28px] sm:rounded-3xl bg-white/[0.01] dark:bg-white/[0.01] quest-glass-sheet border border-white/35 dark:border-white/15 shadow-[0_24px_60px_rgba(20,30,60,0.14),inset_0_1px_0_rgba(255,255,255,0.45)] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-4 focus:outline-none"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">

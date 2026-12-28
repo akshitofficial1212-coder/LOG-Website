@@ -10,6 +10,11 @@ export interface TourState {
   step: number;
 }
 
+export interface TourJourneyItem {
+  label: string;
+  detail: string;
+}
+
 export interface TourStep {
   id: string;
   /** data-tour value of the element to spotlight; undefined = no spotlight */
@@ -19,26 +24,60 @@ export interface TourStep {
   title: string;
   say: string;
   advance: TourAdvance;
+  /** optional concise steps shown inside the mascot bubble to explain the flow */
+  journeySummary?: TourJourneyItem[];
+  /** optional label for the primary advance button on tap steps */
+  ctaLabel?: string;
   /** shown when the step needs a real action instead of tapping Next */
   hint?: string;
 }
 
 export const TOUR_STEPS: TourStep[] = [
   {
+    id: 'welcome-what-is-log',
+    screen: 'quests',
+    title: 'What LOG is about',
+    say: 'Hi, I’m {name}! LOG is your child’s voice-first keepsake book—speak everyday moments out loud, and we organize them into a timeline and yearly book right on this device.',
+    advance: 'tap',
+    ctaLabel: 'Show me how',
+  },
+  {
+    id: 'journey-overview',
+    screen: 'quests',
+    title: 'How the journey works',
+    say: 'Here’s the simple rhythm to figure everything out:',
+    advance: 'tap',
+    journeySummary: [
+      {
+        label: 'Pick a stage',
+        detail: 'Tap any circle on the path to see what’s typical, check off steps, or log teeth.',
+      },
+      {
+        label: 'Speak or jot a moment',
+        detail: 'Hands full? Say “Hey Jaya” to save a memory—it gets filed for you.',
+      },
+      {
+        label: 'Watch your book grow',
+        detail: 'Saved moments turn into a printable Yearly Passport and family keepsake pages.',
+      },
+    ],
+    ctaLabel: 'Try it out',
+  },
+  {
     id: 'current-milestone',
     screen: 'quests',
     target: 'current-milestone',
-    title: 'Current stage',
-    say: "Tap Start to see what's typical, add a note, or check off a tooth.",
+    title: 'Try a milestone',
+    say: 'This glowing circle is your child’s stage right now. Tap it to see what’s typical, check off small steps, or add a note.',
     advance: 'target-tap',
-    hint: 'Tap Start or the glowing milestone',
+    hint: 'Tap the glowing milestone',
   },
   {
     id: 'jaya-voice',
     screen: 'quests',
     target: 'jaya-mic',
-    title: 'Voice capture',
-    say: 'Hands full? Say “Hey Jaya” to save a memory in seconds.',
+    title: 'Capture by voice',
+    say: 'When something cute happens, tap Jaya (or say “Hey Jaya”) and just talk—no typing needed.',
     advance: 'wake-word',
     hint: 'Tap Enable voice, then say Hey Jaya',
   },
@@ -46,7 +85,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'passport-value',
     screen: 'quests',
     title: 'Your yearly book',
-    say: 'Every saved moment builds a printable Yearly Passport on this device.',
+    say: 'Every saved moment builds your Yearly Passport automatically—and you can invite family to add their voices too. You’re all set!',
     advance: 'tap',
   },
 ];
@@ -60,7 +99,7 @@ export function clampTourStep(step: number): number {
 
 /**
  * Parses stored tour progress safely.
- * Out-of-range indices from the legacy 9-step tour (>= TOUR_STEPS.length)
+ * Out-of-range indices from legacy tours (>= TOUR_STEPS.length)
  * resolve to INITIAL_TOUR_STATE so returning users never land on the wrap-up.
  */
 export function parseStoredTourState(raw: string | null): TourState {

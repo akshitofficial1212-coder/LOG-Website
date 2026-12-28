@@ -141,11 +141,11 @@ export const DemoShowcaseModal: React.FC = () => {
           </div>
         </section>
 
-        {/* 9-Step Walkthrough Quick Jumps */}
+        {/* Guided Walkthrough Quick Jumps */}
         <section aria-label="Guided walkthrough steps" className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-friendly text-xs font-bold uppercase tracking-wide text-meadow-green">
-              3. Guided Walkthrough (9 Steps)
+              3. Guided Walkthrough ({TOUR_STEPS.length} Steps)
             </h3>
             <button
               type="button"
