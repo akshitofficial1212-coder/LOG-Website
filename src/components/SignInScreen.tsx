@@ -239,6 +239,7 @@ export const SignInScreen: React.FC = () => {
             width={APP_IMAGES.signinCottageFox.width}
             height={APP_IMAGES.signinCottageFox.height}
             alt="Cozy cottage illustration for LOG"
+            decoding="async"
             className="w-full h-full object-cover object-center lg:hidden"
           />
           <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/25 pointer-events-none" />
@@ -292,6 +293,7 @@ export const SignInScreen: React.FC = () => {
                 height={APP_IMAGES.signinCottageFox.height}
                 alt="Cozy cottage illustration for LOG"
                 loading="lazy"
+                decoding="async"
                 className="w-full h-auto object-cover"
               />
             </div>

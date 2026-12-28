@@ -40,7 +40,7 @@ function MediaThumb({ blob, kind, onRemove }: { blob: Blob; kind: MediaKind; onR
       {url && (kind === 'video' ? (
         <video src={url} className="w-full h-full object-cover rounded-lg" muted playsInline />
       ) : (
-        <img src={url} alt="Draft attachment" className="w-full h-full object-cover rounded-lg" />
+        <img src={url} alt="Draft attachment" loading="lazy" decoding="async" className="w-full h-full object-cover rounded-lg" />
       ))}
       <button
         type="button"
@@ -216,7 +216,7 @@ export const CaptureScreen: React.FC = () => {
               setHistoryOpen(true);
             }}
             aria-label="Open chat history"
-            className="min-w-[44px] min-h-[44px] px-3 rounded-2xl bg-cream-card/86 surface-frosted border border-outline-variant/80 text-ink-black shadow-sm inline-flex items-center justify-center gap-1.5 hover:opacity-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+            className="min-w-[44px] min-h-[44px] px-3 rounded-2xl bg-cream-card/78 hover:bg-cream-card/90 backdrop-blur-md text-ink-black neu-tint-recessed inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
           >
             <History className="w-5 h-5" />
             {engine.chatHistory.length > 0 && (
@@ -292,7 +292,7 @@ export const CaptureScreen: React.FC = () => {
 
           {/* Progressive-Disclosure Draft Memory Card */}
           {engine.draft && (
-            <section className="animate-pop-in rounded-2xl bg-cream-card md:bg-cream-card/90 md:backdrop-blur-md border border-outline-variant/75 p-3.5 sm:p-4 flex flex-col gap-2.5 shadow-sm">
+            <section className="animate-pop-in rounded-2xl surface-baked border border-outline-variant/75 p-3.5 sm:p-4 flex flex-col gap-2.5 shadow-sm">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant">
                   <span className="font-friendly text-sm font-bold text-ink-black">Draft Memory</span>
@@ -355,7 +355,7 @@ export const CaptureScreen: React.FC = () => {
                       <div className="w-full max-w-[180px] h-1.5 rounded-full bg-cream-card/80 overflow-hidden">
                         <div
                           className="h-full rounded-full bg-meadow-green transition-[width] duration-75"
-                          style={{ width: `${Math.max(10, Math.round(engine.micLevel * 100))}%` }}
+                          style={{ width: 'var(--mic, 12%)' }}
                         />
                       </div>
                     )}
@@ -619,7 +619,7 @@ export const CaptureScreen: React.FC = () => {
                   <div className="w-16 h-1.5 rounded-full bg-surface-container neu-tint-recessed overflow-hidden" aria-label="Microphone level">
                     <div
                       className="h-full rounded-full bg-coral-joy transition-[width] duration-75"
-                      style={{ width: `${Math.max(12, Math.round(engine.micLevel * 100))}%` }}
+                      style={{ width: 'var(--mic, 12%)' }}
                     />
                   </div>
                   <button
@@ -701,6 +701,8 @@ export const CaptureScreen: React.FC = () => {
                 <img
                   src="/assets/icons/voice-capture.png"
                   alt="Voice mode"
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover scale-[1.38] pointer-events-none select-none"
                 />
               </button>
@@ -719,6 +721,7 @@ export const CaptureScreen: React.FC = () => {
                   height={APP_IMAGES.celebrationFox.height}
                   alt="Celebration illustration"
                   loading="lazy"
+                  decoding="async"
                   className="w-14 h-14 rounded-xl object-cover shrink-0 border border-outline-variant"
                 />
                 <p className="font-friendly text-sm font-bold text-ink-black">

@@ -56,7 +56,7 @@ export const DataRightsPanel: React.FC<DataRightsPanelProps> = ({ open, onClose 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/58 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="data-rights-title"

@@ -48,7 +48,7 @@ export const PassportMediaThumb: React.FC<{
     );
   }
 
-  return <img src={url} alt={alt} className={`object-cover ${className}`} />;
+  return <img src={url} alt={alt} loading="lazy" decoding="async" className={`object-cover ${className}`} />;
 };
 
 /* Eyebrow label pill used top-left of every spread */

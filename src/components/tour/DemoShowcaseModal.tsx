@@ -25,7 +25,7 @@ export const DemoShowcaseModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/55 md:backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/58 flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) setDemoOpen(false);
@@ -104,6 +104,8 @@ export const DemoShowcaseModal: React.FC = () => {
                     aria-hidden="true"
                     width={44}
                     height={Math.round(44 * spec.ratio)}
+                    loading="lazy"
+                    decoding="async"
                     className="w-11 h-12 object-contain object-bottom"
                   />
                   <span className="font-friendly text-xs font-bold text-ink-black">{spec.name}</span>

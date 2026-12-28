@@ -82,6 +82,10 @@ export const PassportScreen: React.FC = () => {
   }));
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const sceneRef = useRef<HTMLDivElement | null>(null);
+  const panRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const zoomRef = useRef(1);
+  const fitScaleRef = useRef(1);
 
   // Gesture refs
   const touchStartRef = useRef<{ x: number; y: number; blocked: boolean } | null>(null);
@@ -183,6 +187,24 @@ export const PassportScreen: React.FC = () => {
 
   const maxZoom = useMemo(() => Math.max(1.85, halfFocusZoom * 1.35), [halfFocusZoom]);
   const effectiveScale = fitScale * zoom;
+  fitScaleRef.current = fitScale;
+  panRef.current = pan;
+  zoomRef.current = zoom;
+
+  const applySceneTransform = useCallback(
+    (nextPan: { x: number; y: number }, nextZoom: number) => {
+      const el = sceneRef.current;
+      if (!el) return;
+      const scale = fitScaleRef.current * nextZoom;
+      el.style.transform = `translate3d(${nextPan.x}px, ${nextPan.y}px, 0) scale(${scale})`;
+      if (scale < 0.58) {
+        el.setAttribute('data-hide-micro', 'true');
+      } else {
+        el.removeAttribute('data-hide-micro');
+      }
+    },
+    [],
+  );
 
   const clampPan = useCallback(
     (x: number, y: number, z: number) => {
@@ -378,7 +400,7 @@ export const PassportScreen: React.FC = () => {
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       pinchStartDistRef.current = Math.hypot(dx, dy);
-      pinchStartZoomRef.current = zoom;
+      pinchStartZoomRef.current = zoomRef.current;
       touchStartRef.current = null;
       return;
     }
@@ -390,7 +412,7 @@ export const PassportScreen: React.FC = () => {
         y: e.touches[0].clientY,
         blocked,
       };
-      touchPanStartRef.current = { ...pan };
+      touchPanStartRef.current = { ...panRef.current };
       touchMovedRef.current = false;
     }
   };
@@ -402,8 +424,15 @@ export const PassportScreen: React.FC = () => {
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       const dist = Math.hypot(dx, dy);
       if (pinchStartDistRef.current > 10) {
-        const nextZoom = pinchStartZoomRef.current * (dist / pinchStartDistRef.current);
-        updateZoom(nextZoom);
+        const nextZoomRaw = pinchStartZoomRef.current * (dist / pinchStartDistRef.current);
+        const nextZoom = Math.max(0.65, Math.min(maxZoom, nextZoomRaw));
+        const nextPan =
+          nextZoom <= 1.05
+            ? { x: 0, y: 0 }
+            : clampPan(panRef.current.x, panRef.current.y, nextZoom);
+        zoomRef.current = nextZoom;
+        panRef.current = nextPan;
+        applySceneTransform(nextPan, nextZoom);
       }
       touchMovedRef.current = true;
       return;
@@ -415,8 +444,14 @@ export const PassportScreen: React.FC = () => {
       if (Math.hypot(dx, dy) > 8) {
         touchMovedRef.current = true;
       }
-      if (zoom > 1.05) {
-        setPan(clampPan(touchPanStartRef.current.x + dx, touchPanStartRef.current.y + dy, zoom));
+      if (zoomRef.current > 1.05) {
+        const nextPan = clampPan(
+          touchPanStartRef.current.x + dx,
+          touchPanStartRef.current.y + dy,
+          zoomRef.current,
+        );
+        panRef.current = nextPan;
+        applySceneTransform(nextPan, zoomRef.current);
       }
     }
   };
@@ -424,6 +459,7 @@ export const PassportScreen: React.FC = () => {
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
     if (e.touches.length < 2 && pinchStartDistRef.current !== null) {
       pinchStartDistRef.current = null;
+      updateZoom(zoomRef.current, panRef.current);
       return;
     }
 
@@ -431,13 +467,18 @@ export const PassportScreen: React.FC = () => {
     touchStartRef.current = null;
     if (!start || start.blocked || selectedCard) return;
 
+    if (zoomRef.current > 1.05 && touchMovedRef.current) {
+      setPan(panRef.current);
+      return;
+    }
+
     const endTouch = e.changedTouches[0];
     if (!endTouch) return;
 
     const dx = endTouch.clientX - start.x;
     const dy = endTouch.clientY - start.y;
 
-    if (zoom <= 1.05 && Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+    if (zoomRef.current <= 1.05 && Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.15) {
       if (dx < 0) goNext();
       else goPrev();
       return;
@@ -464,14 +505,14 @@ export const PassportScreen: React.FC = () => {
 
   // Mouse pan when zoomed
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'mouse' || zoom <= 1.05 || selectedCard) return;
+    if (e.pointerType !== 'mouse' || zoomRef.current <= 1.05 || selectedCard) return;
     if ((e.target as HTMLElement).closest('button, input, a, [data-no-swipe]')) return;
     mouseDragRef.current = {
       active: true,
       startX: e.clientX,
       startY: e.clientY,
-      panStartX: pan.x,
-      panStartY: pan.y,
+      panStartX: panRef.current.x,
+      panStartY: panRef.current.y,
       moved: false,
     };
   };
@@ -483,12 +524,19 @@ export const PassportScreen: React.FC = () => {
     if (Math.hypot(dx, dy) > 8) {
       mouseDragRef.current.moved = true;
     }
-    setPan(clampPan(mouseDragRef.current.panStartX + dx, mouseDragRef.current.panStartY + dy, zoom));
+    const nextPan = clampPan(
+      mouseDragRef.current.panStartX + dx,
+      mouseDragRef.current.panStartY + dy,
+      zoomRef.current,
+    );
+    panRef.current = nextPan;
+    applySceneTransform(nextPan, zoomRef.current);
   };
 
   const handlePointerUp = () => {
     if (mouseDragRef.current.active && mouseDragRef.current.moved) {
       suppressNextClickRef.current = true;
+      setPan(panRef.current);
     }
     mouseDragRef.current.active = false;
   };
@@ -695,6 +743,7 @@ export const PassportScreen: React.FC = () => {
           aria-label="Passport pages — use the Left and Right arrow keys to turn a page"
         >
           <div
+            ref={sceneRef}
             className={`bp-book-scene relative flex items-center justify-center ${
               zoom <= 1.05 ? 'transition-transform duration-500 ease-out motion-reduce:transition-none' : ''
             }`}
@@ -840,7 +889,7 @@ export const PassportScreen: React.FC = () => {
                     key={i}
                     className={`bp-leaf${isInnerLeaf ? ' bp-leaf-paper' : ''}${
                       isCurvedTurning ? ' bp-leaf-hidden-turning' : ''
-                    }${!isNearActiveSpread ? ' bp-leaf-no-transition' : ''} absolute top-0`}
+                    }${!isNearActiveSpread ? ' bp-leaf-no-transition bp-leaf-parked' : ''} absolute top-0`}
                     style={{
                       left: `${PAGE_W}px`,
                       width: `${PAGE_W}px`,

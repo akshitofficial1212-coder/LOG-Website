@@ -26,6 +26,7 @@ export const Mascot: React.FC<MascotProps> = ({
       width={size}
       height={Math.round(size * spec.ratio)}
       draggable={false}
+      loading="lazy"
       decoding="async"
       className={`mascot mascot--${mood}${perched ? ' mascot--perched' : ''} block select-none pointer-events-none ${className}`}
     />

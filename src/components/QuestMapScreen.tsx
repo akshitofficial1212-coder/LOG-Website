@@ -760,7 +760,7 @@ export const QuestMapScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowEarlierChapters((prev) => !prev)}
-              className="min-h-[40px] px-4 py-1.5 rounded-2xl bg-[#FAF7F0] md:bg-[#FAF7F0]/90 dark:bg-[#1E1B4B] dark:md:bg-[#1E1B4B]/88 md:backdrop-blur-md border border-[#14746F]/45 dark:border-[#F4CE54]/40 text-[#1E325C] dark:text-[#F8FAFC] font-friendly text-xs font-bold shadow-xs inline-flex items-center gap-2 hover:opacity-95 cursor-pointer transition-opacity"
+              className="min-h-[40px] px-4 py-1.5 rounded-2xl bg-[#FAF7F0] dark:bg-[#1E1B4B] border border-[#14746F]/45 dark:border-[#F4CE54]/40 text-[#1E325C] dark:text-[#F8FAFC] font-friendly text-xs font-bold shadow-xs inline-flex items-center gap-2 hover:opacity-95 cursor-pointer transition-opacity"
             >
               {showEarlierChapters ? (
                 <>
@@ -1041,7 +1041,7 @@ export const QuestMapScreen: React.FC = () => {
                         data-revealed="true"
                         className="quest-reveal-node flex justify-center py-2"
                       >
-                        <span className="quest-reveal-label px-5 py-2.5 rounded-2xl bg-[#FFFDF8] md:bg-[#FFFDF8]/96 md:backdrop-blur-md border-2 border-[#111111]/85 dark:border-[#F4CE54]/85 text-black font-storybook text-base sm:text-lg md:text-xl font-extrabold tracking-tight shadow-md text-center">
+                        <span className="quest-reveal-label px-5 py-2.5 rounded-2xl bg-[#FFFDF8] border-2 border-[#111111]/85 dark:border-[#F4CE54]/85 text-black font-storybook text-base sm:text-lg md:text-xl font-extrabold tracking-tight shadow-md text-center">
                           {topBannerText}
                         </span>
                       </div>
@@ -1090,7 +1090,7 @@ export const QuestMapScreen: React.FC = () => {
                               )}
                             </div>
 
-                            <div className="quest-reveal-label max-w-[185px] sm:max-w-[235px] px-3 py-1.5 rounded-xl bg-[#FFFDF8] md:bg-[#FFFDF8]/92 dark:bg-[#1E1B4B] dark:md:bg-[#1E1B4B]/88 md:backdrop-blur-sm border border-[#CBD5E1]/85 dark:border-white/15 shadow-xs">
+                            <div className="quest-reveal-label max-w-[185px] sm:max-w-[235px] px-3 py-1.5 rounded-xl bg-[#FFFDF8] dark:bg-[#1E1B4B] border border-[#CBD5E1]/85 dark:border-white/15 shadow-xs">
                               <p className="font-friendly text-xs font-bold text-[#1E325C] dark:text-[#F8FAFC] leading-snug">
                                 {sq.title}
                               </p>
@@ -1161,7 +1161,7 @@ export const QuestMapScreen: React.FC = () => {
                                 )}
                               </div>
 
-                              <div className="quest-reveal-label max-w-[215px] sm:max-w-[265px] px-3 py-1.5 rounded-xl bg-[#FFFDF8] md:bg-[#FFFDF8]/94 dark:bg-[#1E1B4B] dark:md:bg-[#1E1B4B]/90 md:backdrop-blur-sm border border-[#E85D75]/45 dark:border-[#FDA4AF]/30 shadow-xs flex items-center gap-2">
+                              <div className="quest-reveal-label max-w-[215px] sm:max-w-[265px] px-3 py-1.5 rounded-xl bg-[#FFFDF8] dark:bg-[#1E1B4B] border border-[#E85D75]/45 dark:border-[#FDA4AF]/30 shadow-xs flex items-center gap-2">
                                 <div className="min-w-0 flex-1">
                                   <p className="font-friendly text-xs font-bold text-[#1E325C] dark:text-[#F8FAFC] leading-snug">
                                     Your Moments {questEntries.length > 0 ? `(${questEntries.length})` : ''}
@@ -1284,7 +1284,7 @@ export const QuestMapScreen: React.FC = () => {
                         </div>
 
                         <span
-                          className={`quest-reveal-label px-3.5 py-1.5 rounded-2xl font-friendly text-xs font-semibold shadow-sm whitespace-nowrap md:backdrop-blur-sm ${
+                          className={`quest-reveal-label px-3.5 py-1.5 rounded-2xl font-friendly text-xs font-semibold shadow-sm whitespace-nowrap ${
                             isCurrent
                               ? 'bg-[#14746F] text-[#FFFDF8] border border-[#FFFDF8]/40'
                               : isPast

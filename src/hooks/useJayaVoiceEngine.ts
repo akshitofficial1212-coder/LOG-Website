@@ -494,7 +494,6 @@ export function useJayaVoiceEngine({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [usingFallback, setUsingFallback] = useState(false);
   const [activeInputMode, setActiveInputMode] = useState<'voice' | 'text' | null>(null);
-  const [micLevel, setMicLevel] = useState(0);
   const [recordingElapsedSec, setRecordingElapsedSec] = useState(0);
   const [photoPickerSuggested, setPhotoPickerSuggested] = useState(false);
   const [galleryFallbackReason, setGalleryFallbackReason] = useState<
@@ -605,7 +604,7 @@ export function useJayaVoiceEngine({
       window.clearTimeout(maxTimerRef.current);
       maxTimerRef.current = null;
     }
-    setMicLevel(0);
+    document.documentElement.style.setProperty('--mic', '12%');
   }, []);
 
   const stopWakeListener = useCallback(() => {
@@ -665,7 +664,7 @@ export function useJayaVoiceEngine({
       }
       voiceMemStopRecRef.current = null;
     }
-    setMicLevel(0);
+    document.documentElement.style.setProperty('--mic', '12%');
     setRecordingElapsedSec(0);
   }, []);
 
@@ -2436,7 +2435,10 @@ export function useJayaVoiceEngine({
           silenceMs: 1850,
           noSpeechTimeoutMs: 9000,
           minSpeechThreshold: 14,
-          onLevel: (level) => setMicLevel(level),
+          onLevel: (level) => {
+            const pct = `${Math.max(12, Math.round(level * 100))}%`;
+            document.documentElement.style.setProperty('--mic', pct);
+          },
           onSilenceEnd: () => finishUtteranceRecording(),
           onNoSpeechTimeout: () => finishUtteranceRecording(),
         });
@@ -3279,7 +3281,10 @@ export function useJayaVoiceEngine({
         silenceMs: 2400,
         noSpeechTimeoutMs: 12000,
         minSpeechThreshold: 14,
-        onLevel: (level) => setMicLevel(level),
+        onLevel: (level) => {
+          const pct = `${Math.max(12, Math.round(level * 100))}%`;
+          document.documentElement.style.setProperty('--mic', pct);
+        },
         onSilenceEnd: () => stopVoiceMemoryRecording(),
         onNoSpeechTimeout: () => stopVoiceMemoryRecording(),
       });
@@ -3464,7 +3469,6 @@ export function useJayaVoiceEngine({
     recordingElapsedSec,
     isSpeaking,
     activeInputMode,
-    micLevel,
     usingFallback,
     voiceSource,
     lastSarvamError,

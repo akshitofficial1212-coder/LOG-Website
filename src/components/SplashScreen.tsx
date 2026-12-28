@@ -13,7 +13,6 @@ const TARGET_LOADERS: Partial<Record<AppScreen, () => Promise<unknown>>> = {
   quests: () => import('./QuestMapScreen'),
   family: () => import('./FamilyCircleScreen'),
   passport: () => import('./PassportScreen'),
-  profile: () => import('./SignInScreen'),
 };
 
 export const SplashScreen: React.FC = () => {
@@ -93,7 +92,7 @@ export const SplashScreen: React.FC = () => {
         {/* Bottom meadow loading progress */}
         <footer className="relative z-10 flex flex-col items-center gap-3 pb-2">
           <div
-            className="w-full max-w-xs bg-cream-card md:bg-cream-card/90 md:backdrop-blur-md border border-outline-variant rounded-full p-1 shadow-md"
+            className="w-full max-w-xs surface-baked border border-outline-variant rounded-full p-1 shadow-md"
             role="progressbar"
             aria-label="Loading LOG"
           >
@@ -107,7 +106,7 @@ export const SplashScreen: React.FC = () => {
       {/* Desktop: Balanced 2-column atmospheric storybook arrival */}
       <div className="hidden lg:grid lg:grid-cols-2 min-h-[100svh] w-full items-stretch">
         <div className="flex flex-col items-center justify-center px-12 xl:px-20 text-center">
-          <div className="max-w-md w-full rounded-[32px] bg-cream-card/84 md:backdrop-blur-md border border-outline-variant/80 px-10 py-11 shadow-xl flex flex-col items-center gap-6">
+          <div className="max-w-md w-full rounded-[32px] surface-baked border border-outline-variant/80 px-10 py-11 shadow-xl flex flex-col items-center gap-6">
             <div className="flex flex-col items-center gap-2">
               <h1 className="leading-none">
                 <LogWordmark className="h-16 xl:h-20 w-auto" />
@@ -140,6 +139,7 @@ export const SplashScreen: React.FC = () => {
               height={APP_IMAGES.loadingSplashFox.height}
               alt="LOG storybook cottage illustration"
               loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover object-bottom select-none pointer-events-none"
             />
           </div>

@@ -89,6 +89,8 @@ export const DotMatrixMascotLogo: React.FC<{
       alt=""
       width={384}
       height={384}
+      loading="lazy"
+      decoding="async"
       aria-hidden="true"
       draggable={false}
       className={`${sizeClass} block object-contain select-none pointer-events-none`}

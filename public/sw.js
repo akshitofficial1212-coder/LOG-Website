@@ -1,4 +1,4 @@
-const CACHE_NAME = 'log-app-shell-v4';
+const CACHE_NAME = 'log-app-shell-v5';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.json',
@@ -50,6 +50,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
+  if (/^\/(src|@vite|@fs|@id|node_modules)\//.test(url.pathname)) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(

@@ -86,6 +86,8 @@ const BUTTERFLIES = [
 ];
 
 export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, theme }) => {
+  const backdropRootRef = useRef<HTMLDivElement | null>(null);
+  const butterflyLayerRef = useRef<HTMLDivElement | null>(null);
   const layerRef = useRef<HTMLDivElement | null>(null);
   const burstContainerRef = useRef<HTMLDivElement | null>(null);
   const butterflyRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -149,23 +151,45 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
         rafId = 0;
         return;
       }
-      currentX += (targetX - currentX) * 0.12;
-      currentY += (targetY - currentY) * 0.12;
+      const dx = targetX - currentX;
+      const dy = targetY - currentY;
+      if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) {
+        rafId = 0;
+        return;
+      }
+      currentX += dx * 0.12;
+      currentY += dy * 0.12;
       el.style.setProperty('--parallax-x', `${currentX.toFixed(2)}px`);
       el.style.setProperty('--parallax-y', `${currentY.toFixed(2)}px`);
       rafId = window.requestAnimationFrame(tick);
     };
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible' && rafId === 0) {
+    const scheduleTick = () => {
+      if (rafId === 0 && document.visibilityState === 'visible') {
         rafId = window.requestAnimationFrame(tick);
-      } else if (document.visibilityState !== 'visible' && rafId !== 0) {
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        scheduleTick();
+      } else if (rafId !== 0) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
-    if (document.visibilityState === 'visible') {
-      rafId = window.requestAnimationFrame(tick);
+
+    // Pause offscreen backdrop loops via IntersectionObserver (e.g. when covered/scrolled away)
+    let io: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined' && backdropRootRef.current) {
+      io = new IntersectionObserver(
+        ([entry]) => {
+          const asleep = !entry.isIntersecting;
+          backdropRootRef.current?.classList.toggle('storybook-asleep', asleep);
+          butterflyLayerRef.current?.classList.toggle('storybook-asleep', asleep);
+        },
+        { rootMargin: '120px' },
+      );
+      io.observe(backdropRootRef.current);
     }
 
     const handlePointerMove = (e: PointerEvent) => {
@@ -175,6 +199,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
       const ny = clamp((e.clientY / window.innerHeight - 0.5) * 2, -1, 1);
       targetX = -nx * 16;
       targetY = -ny * 12;
+      scheduleTick();
     };
 
     const handleTouchMove = (e: TouchEvent) => {
@@ -184,6 +209,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
       const ny = clamp((t.clientY / window.innerHeight - 0.5) * 2, -1, 1);
       targetX = -nx * 16;
       targetY = -ny * 12;
+      scheduleTick();
     };
 
     const applyTilt = (rawX: number, rawY: number) => {
@@ -199,6 +225,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
       const deltaY = clamp((rawY - baseTiltY) / 24, -1, 1);
       targetX = -deltaX * 22;
       targetY = -deltaY * 16;
+      scheduleTick();
     };
 
     const handleOrientation = (e: DeviceOrientationEvent) => {
@@ -281,6 +308,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
 
     return () => {
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      io?.disconnect();
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('touchmove', handleTouchMove);
@@ -557,13 +585,14 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
   return (
     <>
       <div
+        ref={backdropRootRef}
         aria-hidden="true"
         className="fixed inset-0 z-0 overflow-hidden pointer-events-none select-none print:hidden [contain:paint]"
       >
         {/* Full-screen cross-fading cartoon scene layer with parallax & slow Ken Burns drift */}
         <div
           ref={layerRef}
-          className="storybook-parallax-stage absolute -inset-8 will-change-transform"
+          className="storybook-parallax-stage absolute -inset-8"
         >
           {(Object.keys(SCENE_IMAGE) as AppScreen[]).map((key) => {
             const isCurrent = key === activeKey;
@@ -678,6 +707,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
       {/* Interactive storybook butterflies floating cleanly above medallions (below nav & modals) */}
       {showButterflies && (
         <div
+          ref={butterflyLayerRef}
           aria-hidden="true"
           className="fixed inset-0 z-[15] overflow-hidden pointer-events-none select-none print:hidden [contain:paint]"
         >
@@ -690,7 +720,7 @@ export const StorybookBackdrop: React.FC<StorybookBackdropProps> = ({ screen, th
                 ref={(el) => {
                   butterflyRefs.current[idx] = el;
                 }}
-                className="absolute will-change-transform"
+                className="absolute"
                 style={{ top: bf.top, left: bf.left }}
               >
                 <div

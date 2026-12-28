@@ -70,7 +70,7 @@ export const CaptureHistoryDrawer: React.FC<CaptureHistoryDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#171513]/36 dark:bg-black/55 backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 flex justify-end bg-[#171513]/42 dark:bg-black/58"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -328,7 +328,7 @@ export const CaptureHistoryDrawer: React.FC<CaptureHistoryDrawerProps> = ({
                   return (
                     <div
                       key={item.id}
-                      className="hd-neu-raised rounded-2xl px-4 py-3.5 flex flex-col gap-1.5"
+                      className="cv-list-row hd-neu-raised rounded-2xl px-4 py-3.5 flex flex-col gap-1.5"
                     >
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="font-friendly text-[13px] font-semibold text-[var(--hd-ink)] truncate">
@@ -378,7 +378,7 @@ export const CaptureHistoryDrawer: React.FC<CaptureHistoryDrawerProps> = ({
               return (
                 <div
                   key={session.id}
-                  className={`rounded-2xl px-3.5 py-3 flex items-center gap-3 ${
+                  className={`cv-list-row rounded-2xl px-3.5 py-3 flex items-center gap-3 ${
                     isCurrent
                       ? 'hd-neu-pressed'
                       : 'hd-neu-raised hd-neu-card-interactive'

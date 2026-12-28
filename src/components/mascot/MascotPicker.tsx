@@ -58,6 +58,7 @@ export const MascotPicker: React.FC<MascotPickerProps> = ({ value, onChange }) =
                 width={94}
                 height={Math.round(94 * spec.ratio)}
                 draggable={false}
+                loading="lazy"
                 decoding="async"
                 className="mascot-picker-pop relative block w-[94px] h-[108px] object-contain object-bottom -mb-[10px]"
               />

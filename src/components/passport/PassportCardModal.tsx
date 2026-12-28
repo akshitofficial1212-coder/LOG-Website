@@ -28,7 +28,7 @@ export const PassportCardModal: React.FC<PassportCardModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] bg-black/62 flex items-center justify-center p-4"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -67,6 +67,8 @@ export const PassportCardModal: React.FC<PassportCardModalProps> = ({
               <img
                 src={cardMediaUrl}
                 alt={selectedCard.title}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover"
               />
             )

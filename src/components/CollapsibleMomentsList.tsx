@@ -144,6 +144,8 @@ const MomentMediaThumb: React.FC<{ blob: Blob; kind: MediaKind }> = ({ blob, kin
     <img
       src={url}
       alt="Saved moment attachment"
+      loading="lazy"
+      decoding="async"
       className="w-full h-28 object-cover rounded-xl border border-outline-variant/80"
     />
   );
@@ -187,7 +189,7 @@ export const CollapsibleMomentsList: React.FC<CollapsibleMomentsListProps> = ({
         return (
           <div
             key={entry.id}
-            className="rounded-xl bg-white/[0.01] dark:bg-white/[0.01] backdrop-blur-md border border-white/35 dark:border-white/15 overflow-hidden transition-colors"
+            className="cv-list-row rounded-xl bg-white/8 dark:bg-white/6 border border-white/35 dark:border-white/15 overflow-hidden transition-colors"
           >
             <button
               type="button"

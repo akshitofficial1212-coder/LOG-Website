@@ -112,6 +112,8 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 <img
                   src="/assets/icons/voice-nav.webp"
                   alt="Speak with Jaya"
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover scale-[1.86] pointer-events-none select-none"
                 />
               </span>
@@ -124,7 +126,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
         {/* Bottom Cozy Cottage Family Summary */}
         <div className="p-4 flex flex-col gap-2">
-          <div className="rounded-2xl overflow-hidden bg-surface-lowest md:bg-surface-lowest/85 md:backdrop-blur-sm border border-outline-variant/80 flex flex-col shadow-xs">
+          <div className="rounded-2xl overflow-hidden surface-baked border border-outline-variant/80 flex flex-col shadow-xs">
             <div className="h-20 w-full overflow-hidden relative">
               <img
                 src={APP_IMAGES.cottageFoxRoom.src}
@@ -132,6 +134,7 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 height={APP_IMAGES.cottageFoxRoom.height}
                 alt="Cozy LOG fox cottage"
                 loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover object-center"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-surface-lowest via-transparent to-transparent" />
@@ -218,18 +221,18 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               onClick={() => setScreen('family')}
               aria-current={screen === 'family' ? 'page' : undefined}
               aria-label="Family circle"
-              className={`min-h-[44px] px-3 rounded-full border inline-flex items-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
+              className={`min-h-[44px] px-3 rounded-full inline-flex items-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
                 screen === 'family'
                   ? theme === 'starry'
-                    ? 'bg-[#FDE68A]/20 border-[#FDE68A]/60 text-[#FDE68A]'
+                    ? 'bg-[#FDE68A]/20 text-[#FDE68A] neu-tint-raised'
                     : theme === 'dark'
-                      ? 'bg-[#6EE7B7]/16 border-[#6EE7B7]/50 text-[#A7F3D0]'
-                      : 'bg-meadow-light border-meadow-green/60 text-meadow-green shadow-2xs'
+                      ? 'bg-[#6EE7B7]/16 text-[#A7F3D0] neu-tint-raised'
+                      : 'bg-meadow-light/95 text-meadow-green neu-tint-raised'
                   : theme === 'starry'
-                    ? 'bg-white/10 hover:bg-white/18 border-[#FDE68A]/30 text-[#F8FAFC]'
+                    ? 'bg-white/10 hover:bg-white/18 text-[#F8FAFC] neu-tint-recessed'
                     : theme === 'dark'
-                      ? 'bg-white/8 hover:bg-white/15 border-white/16 text-[#F5F1E8]'
-                      : 'bg-cream-card/80 hover:bg-cream-card border-outline-variant/85 text-ink-black shadow-2xs'
+                      ? 'bg-white/8 hover:bg-white/15 text-[#F5F1E8] neu-tint-recessed'
+                      : 'bg-cream-card/72 hover:bg-cream-card/88 text-ink-black neu-tint-recessed'
               }`}
             >
               <Users className="w-4 h-4 shrink-0" strokeWidth={screen === 'family' ? 2.4 : 2} />
@@ -240,12 +243,12 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               onClick={() => setScreen('profile')}
               aria-label="Family profile"
-              className={`min-h-[44px] px-3 rounded-full border inline-flex items-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
+              className={`min-h-[44px] px-3 rounded-full inline-flex items-center gap-1.5 font-friendly text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2 ${
                 theme === 'starry'
-                  ? 'bg-white/10 hover:bg-white/18 border-[#FDE68A]/30 text-[#F8FAFC]'
+                  ? 'bg-white/10 hover:bg-white/18 text-[#F8FAFC] neu-tint-recessed'
                   : theme === 'dark'
-                    ? 'bg-white/8 hover:bg-white/15 border-white/16 text-[#F5F1E8]'
-                    : 'bg-cream-card/80 hover:bg-cream-card border-outline-variant/85 text-ink-black shadow-2xs'
+                    ? 'bg-white/8 hover:bg-white/15 text-[#F5F1E8] neu-tint-recessed'
+                    : 'bg-cream-card/72 hover:bg-cream-card/88 text-ink-black neu-tint-recessed'
               }`}
             >
               <UserRound className="w-4 h-4 shrink-0" />
@@ -261,22 +264,14 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <nav
         data-tour="bottom-bar"
         aria-label="LOG mobile navigation"
-        className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 safe-bottom-bar surface-frosted px-3 grid grid-cols-[1fr_auto_1fr] items-center transition-colors duration-300 ${
-          screen === 'capture'
-            ? theme === 'starry'
-              ? 'border-t border-white/10 bg-[#262358]/92'
-              : theme === 'dark'
-                ? 'border-t border-white/10 bg-[#1F1E2A]/92'
-                : 'border-t border-outline-variant/45 bg-cream-card/92'
-            : `border-t ${
-                theme === 'starry'
-                  ? 'bg-[linear-gradient(180deg,rgba(30,27,75,0.78)_0%,rgba(18,16,52,0.94)_100%)] border-[#FDE68A]/24 shadow-[0_-10px_28px_rgba(10,8,32,0.45)]'
-                  : theme === 'dark'
-                    ? 'bg-[linear-gradient(180deg,rgba(28,30,38,0.8)_0%,rgba(17,18,24,0.94)_100%)] border-white/14 shadow-[0_-10px_28px_rgba(0,0,0,0.42)]'
-                    : screen === 'passport'
-                      ? 'bg-[linear-gradient(180deg,rgba(114,158,92,0.76)_0%,rgba(62,102,68,0.91)_100%)] border-[#345C3B]/45 shadow-[0_-10px_28px_rgba(26,52,30,0.22)]'
-                      : 'bg-[linear-gradient(180deg,rgba(138,162,78,0.74)_0%,rgba(92,126,56,0.9)_100%)] border-[#486B2F]/45 shadow-[0_-10px_28px_rgba(38,58,24,0.22)]'
-              }`
+        className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 safe-bottom-bar surface-frosted px-3 grid grid-cols-[1fr_auto_1fr] items-center transition-colors duration-300 border-t ${
+          theme === 'starry'
+            ? 'bg-[linear-gradient(180deg,rgba(30,27,75,0.78)_0%,rgba(18,16,52,0.94)_100%)] border-[#FDE68A]/24 shadow-[0_-10px_28px_rgba(10,8,32,0.45)]'
+            : theme === 'dark'
+              ? 'bg-[linear-gradient(180deg,rgba(28,30,38,0.8)_0%,rgba(17,18,24,0.94)_100%)] border-white/14 shadow-[0_-10px_28px_rgba(0,0,0,0.42)]'
+              : screen === 'passport'
+                ? 'bg-[linear-gradient(180deg,rgba(114,158,92,0.76)_0%,rgba(62,102,68,0.91)_100%)] border-[#345C3B]/45 shadow-[0_-10px_28px_rgba(26,52,30,0.22)]'
+                : 'bg-[linear-gradient(180deg,rgba(138,162,78,0.74)_0%,rgba(92,126,56,0.9)_100%)] border-[#486B2F]/45 shadow-[0_-10px_28px_rgba(38,58,24,0.22)]'
         }`}
       >
         {NAV_ITEMS.slice(0, 1).map(({ id, label, icon: Icon }) => {
@@ -286,19 +281,15 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               ? 'bg-[#FDE68A]/20 text-[#FDE68A] ring-1 ring-[#FDE68A]/45'
               : theme === 'dark'
                 ? 'bg-[#6EE7B7]/16 text-[#A7F3D0] ring-1 ring-[#6EE7B7]/35'
-                : screen === 'capture'
-                  ? 'bg-[#FFF3DE] text-[#8C3712] shadow-xs'
-                  : screen === 'passport'
-                    ? 'bg-[#FBF3DA]/94 text-[#1D5434] shadow-xs'
-                    : 'bg-[#FAF1D4]/94 text-[#23471E] shadow-xs';
+                : screen === 'passport'
+                  ? 'bg-[#FBF3DA]/94 text-[#1D5434] shadow-xs'
+                  : 'bg-[#FAF1D4]/94 text-[#23471E] shadow-xs';
           const inactiveClass =
             theme === 'starry'
               ? 'text-[#E2E8F0]/82 hover:text-[#FFFDF8]'
               : theme === 'dark'
                 ? 'text-[#D6D3CB]/82 hover:text-[#FFFDF8]'
-                : screen === 'capture'
-                  ? 'text-ink-black/75 hover:text-ink-black'
-                  : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]';
+                : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]';
           return (
             <button
               key={id}
@@ -349,6 +340,8 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <img
                 src="/assets/icons/voice-nav.webp"
                 alt="Voice mode"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover scale-[1.86] pointer-events-none select-none"
               />
             </span>
@@ -363,19 +356,15 @@ export const NavShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 ? 'bg-[#FDE68A]/20 text-[#FDE68A] ring-1 ring-[#FDE68A]/45'
                 : theme === 'dark'
                   ? 'bg-[#6EE7B7]/16 text-[#A7F3D0] ring-1 ring-[#6EE7B7]/35'
-                  : screen === 'capture'
-                    ? 'bg-[#FFF3DE] text-[#8C3712] shadow-xs'
-                    : screen === 'passport'
-                      ? 'bg-[#FBF3DA]/94 text-[#1D5434] shadow-xs'
-                      : 'bg-[#FAF1D4]/94 text-[#23471E] shadow-xs';
+                  : screen === 'passport'
+                    ? 'bg-[#FBF3DA]/94 text-[#1D5434] shadow-xs'
+                    : 'bg-[#FAF1D4]/94 text-[#23471E] shadow-xs';
             const inactiveClass =
               theme === 'starry'
                 ? 'text-[#E2E8F0]/82 hover:text-[#FFFDF8]'
                 : theme === 'dark'
                   ? 'text-[#D6D3CB]/82 hover:text-[#FFFDF8]'
-                  : screen === 'capture'
-                    ? 'text-ink-black/75 hover:text-ink-black'
-                    : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]';
+                  : 'text-[#FAF6E6]/92 hover:text-[#FFFDF8] drop-shadow-[0_1px_1px_rgba(24,38,16,0.45)]';
             return (
               <button
                 key={id}

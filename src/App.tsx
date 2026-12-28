@@ -3,30 +3,29 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { CaptureScreen } from './components/CaptureScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { NavShell } from './components/NavShell';
+import { SignInScreen } from './components/SignInScreen';
 import { SplashScreen } from './components/SplashScreen';
 import { StorybookBackdrop } from './components/StorybookBackdrop';
 import { ToastBanner } from './components/ToastBanner';
 import { LogProvider, useLog } from './context/LogContext';
 import { useLiteMode } from './hooks/useLiteMode';
+import { lazyWithRetry } from './lib/lazyWithRetry';
 import { isMapGatedForTour } from './lib/tourSteps';
 import { DemoShowcaseModal } from './components/tour/DemoShowcaseModal';
 import { TourOverlay } from './components/tour/TourOverlay';
 
-// Secondary views load on demand and prefetch on idle right after first paint.
-const QuestMapScreen = lazy(() =>
+// Secondary views load on demand (with transient retry) and prefetch on idle right after first paint.
+const QuestMapScreen = lazyWithRetry(() =>
   import('./components/QuestMapScreen').then((m) => ({ default: m.QuestMapScreen })),
 );
-const PassportScreen = lazy(() =>
+const PassportScreen = lazyWithRetry(() =>
   import('./components/PassportScreen').then((m) => ({ default: m.PassportScreen })),
 );
-const SignInScreen = lazy(() =>
-  import('./components/SignInScreen').then((m) => ({ default: m.SignInScreen })),
-);
-const FamilyCircleScreen = lazy(() =>
+const FamilyCircleScreen = lazyWithRetry(() =>
   import('./components/FamilyCircleScreen').then((m) => ({ default: m.FamilyCircleScreen })),
 );
 
@@ -52,10 +51,9 @@ function LogRouter() {
   // Warm every lazy screen chunk on idle after first paint so navigation opens immediately.
   useEffect(() => {
     const warm = () => {
-      void import('./components/QuestMapScreen');
-      void import('./components/PassportScreen');
-      void import('./components/FamilyCircleScreen');
-      void import('./components/SignInScreen');
+      void import('./components/QuestMapScreen').catch(() => undefined);
+      void import('./components/PassportScreen').catch(() => undefined);
+      void import('./components/FamilyCircleScreen').catch(() => undefined);
     };
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
@@ -89,9 +87,7 @@ function LogRouter() {
       if (screen === 'profile') {
         return (
           <ErrorBoundary variant="screen" resetKey={screen} onNavigateHome={() => setScreen('quests')}>
-            <Suspense fallback={<ScreenFallback />}>
-              <SignInScreen />
-            </Suspense>
+            <SignInScreen />
           </ErrorBoundary>
         );
       }
