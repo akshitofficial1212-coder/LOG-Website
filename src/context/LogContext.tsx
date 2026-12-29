@@ -92,9 +92,10 @@ interface LogContextValue {
     verificationReason?: string;
     createdAt?: string;
     isSample?: boolean;
+    dobOverride?: string;
   }) => Promise<JournalEntry>;
   removeEntry: (id: string) => Promise<void>;
-  seedSampleData: () => Promise<void>;
+  seedSampleData: (options?: { enterDemo?: boolean }) => Promise<void>;
   clearSampleData: () => Promise<void>;
   toggleSideQuest: (questId: string, sideQuestId: string) => Promise<void>;
   toggleTooth: (questId: string, toothId: string, status?: VerificationStatus) => Promise<void>;
@@ -559,6 +560,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       linkedEntryId?: string,
       atIso?: string,
       isSample?: boolean,
+      dobOverride?: string,
     ) => {
       const milestone = getMilestoneById(questId);
       if (!milestone) return;
@@ -568,7 +570,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const updated: MilestoneProgress = {
         questId,
         achievedAt,
-        ageAtAchievementMonths: calculateAgeMonths(profile.dob, achievedAt),
+        ageAtAchievementMonths: calculateAgeMonths(dobOverride ?? profile.dob, achievedAt),
         linkedEntryId: linkedEntryId ?? existing?.linkedEntryId,
         status,
         verificationReason: reason ?? existing?.verificationReason,
@@ -608,6 +610,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       verificationReason?: string;
       createdAt?: string;
       isSample?: boolean;
+      dobOverride?: string;
     }) => {
       const saved = await saveJournalEntry({
         id: makeUniqueEntryId(),
@@ -640,6 +643,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           saved.id,
           saved.createdAt,
           input.isSample,
+          input.dobOverride,
         );
       } else {
         triggerHaptic('commit');
@@ -687,9 +691,17 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [entries, progressMap, sampleRevision],
   );
 
-  const seedSampleData = useCallback(async () => {
-    if (seedingSampleRef.current || hasSampleData) return;
-    if (!profile.consentAt) {
+  const seedSampleData = useCallback(async (options?: { enterDemo?: boolean }) => {
+    const enterDemo = Boolean(options?.enterDemo);
+    if (seedingSampleRef.current) return;
+    if (hasSampleData) {
+      if (enterDemo) {
+        setOnboardingPreview(false);
+        setScreen('quests');
+      }
+      return;
+    }
+    if (!enterDemo && !profile.consentAt) {
       pushToast({
         title: 'Parental consent required first',
         subtitle: 'Confirm consent in Family Profile before loading sample memories.',
@@ -705,6 +717,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const mm = String(fourteenMonthsAgo.getMonth() + 1).padStart(2, '0');
       const dd = String(fourteenMonthsAgo.getDate()).padStart(2, '0');
       const defaultDob = `${yyyy}-${mm}-${dd}`;
+      const nowIso = new Date().toISOString();
 
       const nextProfile: FamilyProfile = {
         ...profile,
@@ -716,6 +729,13 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           profile.primaryParentName.trim() || profile.motherName.trim() || 'Priya',
         languageCode: profile.languageCode || 'en-IN',
         secondParentLanguageCode: profile.secondParentLanguageCode || 'hi-IN',
+        ...(enterDemo
+          ? {
+              consentAt: profile.consentAt || nowIso,
+              consentPolicyVersion: profile.consentPolicyVersion || CURRENT_CONSENT_POLICY_VERSION,
+              hasCompletedProfileSetup: true,
+            }
+          : {}),
       };
       saveFamilyProfile(nextProfile);
       setProfile(nextProfile);
@@ -736,6 +756,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         verificationStatus: 'verified',
         createdAt: daysAgoIso(210),
         isSample: true,
+        dobOverride: nextProfile.dob,
       });
       await commitEntry({
         format: 'text',
@@ -746,6 +767,7 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         verificationStatus: 'verified',
         createdAt: daysAgoIso(60),
         isSample: true,
+        dobOverride: nextProfile.dob,
       });
       await commitEntry({
         format: 'text',
@@ -754,14 +776,19 @@ export const LogProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         mediaTypes: [],
         milestoneId: 'q-3-3',
         verificationStatus: 'verified',
-        createdAt: new Date().toISOString(),
+        createdAt: nowIso,
         isSample: true,
+        dobOverride: nextProfile.dob,
       });
 
       const ageMonths = calculateAgeMonths(nextProfile.dob);
       seedSampleFamilyData(nextProfile, ageMonths, getWeekKey());
       recordLocalFunnelEvent('sample_seeded');
       setSampleRevision((r) => r + 1);
+      if (enterDemo) {
+        setOnboardingPreview(false);
+        setScreen('quests');
+      }
       triggerHaptic('success');
       pushToast({
         title: `Loaded ${child}’s sample journey`,

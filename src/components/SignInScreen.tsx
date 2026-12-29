@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Compass, Loader2, Phone, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Compass, Loader2, Phone, Sparkles, UserRound, Users } from 'lucide-react';
 import { useLog } from '../context/LogContext';
 import { formatChildAge, hasOnboardingDetails } from '../lib/guardrails';
 import { APP_IMAGES } from '../lib/images';
@@ -90,6 +90,9 @@ const IntroSketchCard: React.FC<{ compact?: boolean }> = ({ compact = false }) =
 export const SignInScreen: React.FC = () => {
   const {
     profile,
+    entries,
+    hasSampleData,
+    seedSampleData,
     setScreen,
     updateProfile,
     sarvamConfigured,
@@ -138,6 +141,7 @@ export const SignInScreen: React.FC = () => {
   const [consentError, setConsentError] = useState('');
   const [detailsError, setDetailsError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [seedingSample, setSeedingSample] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [dataRightsOpen, setDataRightsOpen] = useState(false);
   const [jayaPhoneNumber, setJayaPhoneNumber] = useState<string | null>(null);
@@ -676,6 +680,38 @@ export const SignInScreen: React.FC = () => {
                     <span>Next</span>
                     <ChevronRight className="w-4 h-4" aria-hidden="true" />
                   </button>
+                </div>
+              )}
+              {isWizardMode && !hasSampleData && entries.length === 0 && (
+                <div className="flex flex-col items-center gap-1.5 pt-2 border-t border-outline-variant/60">
+                  <button
+                    type="button"
+                    disabled={seedingSample}
+                    onClick={async () => {
+                      setSeedingSample(true);
+                      try {
+                        await seedSampleData({ enterDemo: true });
+                      } finally {
+                        setSeedingSample(false);
+                      }
+                    }}
+                    className="chip-neu-raised min-h-[48px] w-full px-4 rounded-xl text-ink-black font-friendly text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-70 transition-opacity cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-meadow-green focus-visible:ring-offset-2"
+                  >
+                    {seedingSample ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-meadow-green shrink-0" aria-hidden="true" />
+                        <span>Loading sample book…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4 text-meadow-green shrink-0" aria-hidden="true" />
+                        <span>Try with sample data</span>
+                      </>
+                    )}
+                  </button>
+                  <p className="font-friendly text-xs text-on-surface-variant text-center">
+                    Opens a fictional sample family on this device — clear anytime.
+                  </p>
                 </div>
               )}
               {!isWizardMode && (
